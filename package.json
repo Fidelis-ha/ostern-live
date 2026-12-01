@@ -1,0 +1,26 @@
+{
+  "name": "ostern-live-story-cam",
+  "private": true,
+  "version": "1.0.0",
+  "description": "ostern-live.de – First-Person Story-Cam 3D-Browserspiel (Jerusalemer Nachbarschaftshof am Brunnen)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "dev:http": "vite --mode http",
+    "build": "tsc && vite build",
+    "preview": "vite preview --host",
+    "voices": "python scripts/generate_voices.py",
+    "render:demo": "node scripts/render_demo_clip.mjs"
+  },
+  "dependencies": {
+    "idb": "^8.0.2",
+    "three": "^0.174.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.174.0",
+    "@vitejs/plugin-basic-ssl": "^1.2.0",
+    "playwright": "^1.51.1",
+    "typescript": "^5.7.3",
+    "vite": "^6.2.0"
+  }
+}

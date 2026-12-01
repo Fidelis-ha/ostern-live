@@ -1,0 +1,285 @@
+<!DOCTYPE html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#121110" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <title>ostern-live.de · Story-Cam im Hof am Brunnen</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Fullscreen 3D Canvas -->
+      <canvas id="world-canvas"></canvas>
+
+      <!-- Widescreen Desktop/Landscape Blur Masks outside central 9:16 frame -->
+      <div id="widescreen-backdrop-left" class="widescreen-blur-wing" aria-hidden="true"></div>
+      <div id="widescreen-backdrop-right" class="widescreen-blur-wing" aria-hidden="true"></div>
+
+      <!-- Desktop Widescreen Subtle Context Hint -->
+      <div id="desktop-side-caption" aria-hidden="true">
+        <div class="brand-pill">ostern-live.de</div>
+        <p>WASD / Bodenklick zum Gehen · Ziehen zum Umschauen</p>
+      </div>
+
+      <!-- Central 9:16 Smartphone Frame -->
+      <div id="phone-shell">
+        <div id="phone-notch" aria-hidden="true">
+          <span class="notch-speaker"></span>
+          <span class="notch-cam"></span>
+        </div>
+
+        <!-- Sharp 9:16 Story-Cam Viewport UI -->
+        <div id="story-viewport">
+          <!-- Top Story Camera Bar -->
+          <header id="cam-topbar">
+            <div class="cam-live-badge">
+              <span id="rec-dot" class="rec-dot"></span>
+              <span id="cam-status-label">STORY · 08:14</span>
+              <span id="rec-timer" class="rec-timer hidden">00:00</span>
+            </div>
+
+            <div class="cam-top-actions">
+              <button id="btn-control-mode" class="icon-pill-btn" title="Steuerungsmodus wechseln">
+                <span id="control-mode-icon" class="svg-icon-wrap">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="3"/></svg>
+                </span>
+                <span id="control-mode-text">Joystick</span>
+              </button>
+              <button id="btn-audio-mute" class="icon-circle-btn" title="Ton an/aus" aria-label="Ton umschalten">
+                <svg id="svg-vol-on" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+                <svg id="svg-vol-off" class="hidden" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><line x1="23" y1="9" x2="17" y2="15"/><line x1="17" y1="9" x2="23" y2="15"/></svg>
+              </button>
+              <button id="btn-open-intro" class="icon-circle-btn" title="Info & Demo-Clip" aria-label="Menü & Demo-Clip">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="20" height="20" rx="4"/><polygon points="10 8 16 12 10 16 10 8"/></svg>
+              </button>
+            </div>
+          </header>
+
+          <!-- Center Focus Reticle & NPC Proximity Prompt -->
+          <div id="reticle-zone">
+            <div id="cam-reticle"></div>
+            <button id="btn-interact-npc" class="interact-pill hidden">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="#e5b879" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
+              <span id="interact-npc-label">Ansprechen / Filmen</span>
+            </button>
+          </div>
+
+          <!-- Burn-in / Live Story Stickers visible during Demo or live preview -->
+          <div id="live-sticker-layer"></div>
+
+          <!-- Passive Overheard / Active Dialogue Live Subtitles -->
+          <div id="subtitle-box" class="subtitle-box hidden">
+            <div id="subtitle-speaker" class="subtitle-speaker"></div>
+            <div id="subtitle-text" class="subtitle-text"></div>
+          </div>
+
+          <!-- Charisma Dialogue Choices Sheet -->
+          <div id="dialogue-sheet" class="dialogue-sheet hidden">
+            <div class="dialogue-header">
+              <span id="dialogue-npc-title">Gespräch vor der Kamera</span>
+              <button id="btn-close-dialogue" class="dialogue-close-btn" aria-label="Gespräch beenden">✕</button>
+            </div>
+            <div id="dialogue-options" class="dialogue-options"></div>
+          </div>
+
+          <!-- Virtual Thumb Joystick (Mode A) -->
+          <div id="joystick-zone" class="joystick-zone">
+            <div id="joystick-base" class="joystick-base">
+              <div id="joystick-stick" class="joystick-stick"></div>
+            </div>
+          </div>
+
+          <!-- Mode B Hint Badge -->
+          <div id="tapwalk-hint" class="mode-hint hidden">
+            Tippe auf den Boden zum Gehen · Schwenke Smartphone oder ziehe zum Umschauen
+          </div>
+
+          <!-- Bottom Instagram-Style Camera Controls -->
+          <footer id="cam-bottombar">
+            <div class="zoom-row">
+              <button id="btn-zoom-1x" class="zoom-pill active">1x</button>
+              <button id="btn-zoom-2x" class="zoom-pill">2x</button>
+            </div>
+
+            <div class="shutter-row">
+              <button id="btn-open-archive" class="archive-thumb-btn" title="Deine Storys">
+                <div id="archive-thumb-preview" class="archive-thumb-preview">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="currentColor"><polygon points="7 5 19 12 7 19 7 5"/></svg>
+                </div>
+                <span class="archive-label">Deine Storys <b id="archive-count">1</b></span>
+              </button>
+
+              <button id="btn-shutter" class="shutter-btn" aria-label="Story aufnehmen">
+                <svg class="shutter-progress-ring" viewBox="0 0 88 88">
+                  <circle class="ring-bg" cx="44" cy="44" r="40" />
+                  <circle id="shutter-ring-progress" class="ring-fg" cx="44" cy="44" r="40" />
+                </svg>
+                <span class="shutter-inner"></span>
+              </button>
+
+              <div class="cam-mode-tag">
+                <span class="mode-active">STORY</span>
+                <span class="mode-sub">9:16 LIVE</span>
+              </div>
+            </div>
+          </footer>
+
+          <!-- Start / Welcome Minimalist Overlay -->
+          <div id="start-overlay" class="modal-overlay">
+            <div class="start-card">
+              <div class="start-eyebrow">JERUSALEM · FRÜHJAHR · 08:14 UHR</div>
+              <h1>ostern-live.de</h1>
+              <p class="start-lead">
+                Du stehst mit deiner Smartphone-Kamera mitten in einem gewöhnlichen Nachbarschaftshof.
+                Überall geht der laute Alltag weiter – nur am steinernen Wassertrog steht für zwei Menschen die Welt still.
+              </p>
+              <div class="start-actions">
+                <button id="btn-start-play" class="primary-cta-btn">
+                  <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                  Selbst erkunden &amp; filmen
+                </button>
+                <button id="btn-start-demo" class="secondary-cta-btn">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor"><polygon points="6 4 20 12 6 20 6 4"/></svg>
+                  Demo-Clip ansehen (22 Sek.)
+                </button>
+              </div>
+              <div id="loading-status" class="loading-status">Lade 3D-Hof &amp; Stimmen…</div>
+            </div>
+          </div>
+
+          <!-- Demo-Clip End Overlay -->
+          <div id="demo-end-overlay" class="modal-overlay hidden">
+            <div class="start-card compact">
+              <div class="start-eyebrow">DEMO-STORY BEENDET</div>
+              <h2>Die Welt dreht sich weiter.<br />Für manche steht sie still.</h2>
+              <div class="start-actions">
+                <button id="btn-demo-play-now" class="primary-cta-btn">
+                  Selbst im Hof erkunden
+                </button>
+                <button id="btn-demo-whatsapp" class="secondary-cta-btn">
+                  Als WhatsApp-Status speichern
+                </button>
+                <button id="btn-demo-replay" class="ghost-cta-btn">
+                  Nochmal ansehen
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Instagram-Style Story Editor Modal -->
+          <div id="story-editor" class="fullscreen-panel hidden">
+            <video id="editor-preview-video" playsinline loop></video>
+            <div id="editor-overlay-stage" class="editor-overlay-stage"></div>
+
+            <header class="editor-topbar">
+              <button id="btn-editor-discard" class="icon-circle-btn" title="Verwerfen">✕</button>
+              <div class="editor-tools">
+                <button id="btn-editor-text" class="editor-tool-btn" title="Text hinzufügen">Aa</button>
+                <button id="btn-editor-stickers" class="editor-tool-btn" title="Sticker hinzufügen" aria-label="Sticker">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 10c0 7-9 13-9 13s-9-6-9-13a9 9 0 0 1 18 0z"/><circle cx="12" cy="10" r="3"/></svg>
+                </button>
+                <button id="btn-editor-audio" class="editor-tool-btn active" title="Originalton an/aus">TON</button>
+                <button id="btn-editor-subs" class="editor-tool-btn active" title="Untertitel einbrennen">CC</button>
+              </div>
+            </header>
+
+            <!-- Text Input Drawer -->
+            <div id="editor-text-drawer" class="editor-drawer hidden">
+              <input
+                id="editor-text-input"
+                type="text"
+                maxlength="90"
+                placeholder="Dein Gedanke zur Szene…"
+              />
+              <div class="font-style-row">
+                <button data-font="modern" class="font-chip active">Klar</button>
+                <button data-font="serif" class="font-chip">Editorial</button>
+                <button data-font="typewriter" class="font-chip">Notiz</button>
+              </div>
+              <button id="btn-add-text-confirm" class="primary-cta-btn small">Hinzufügen</button>
+            </div>
+
+            <!-- Sticker Picker Drawer -->
+            <div id="editor-sticker-drawer" class="editor-drawer hidden">
+              <div class="sticker-grid">
+                <button class="sticker-choice" data-sticker="Jerusalem · Hof am Brunnen">
+                  Jerusalem · Hof am Brunnen
+                </button>
+                <button class="sticker-choice" data-sticker="08:14 Uhr · Sonntagmorgen">
+                  08:14 Uhr · Sonntagmorgen
+                </button>
+                <button class="sticker-choice" data-sticker="Alle machen einfach weiter…">
+                  Alle machen einfach weiter…
+                </button>
+                <button class="sticker-choice" data-sticker="Der Krug läuft einfach über.">
+                  Der Krug läuft einfach über.
+                </button>
+              </div>
+            </div>
+
+            <!-- Trim + Post Footer -->
+            <footer class="editor-bottombar">
+              <div class="trim-bar">
+                <label>Schnitt:</label>
+                <input id="trim-start" type="range" min="0" max="90" value="0" />
+                <input id="trim-end" type="range" min="10" max="100" value="100" />
+                <span id="trim-label">Volle Länge</span>
+              </div>
+              <div class="editor-publish-row">
+                <button id="btn-save-story" class="primary-cta-btn">
+                  Lokal posten (Deine Storys)
+                </button>
+                <button id="btn-export-whatsapp" class="whatsapp-btn">
+                  WhatsApp-Status
+                </button>
+              </div>
+              <div id="editor-render-status" class="editor-render-status hidden">
+                Brenne Overlays ins 9:16-Video ein…
+              </div>
+            </footer>
+          </div>
+
+          <!-- Local Story Archive Player ("Deine Storys") -->
+          <div id="story-archive-player" class="fullscreen-panel hidden">
+            <div id="archive-progress-bars" class="archive-progress-bars"></div>
+            <header class="archive-topbar">
+              <div class="archive-author">
+                <span class="author-avatar">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="4"/><path d="M4 7h3l2-2h6l2 2h3a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2z"/></svg>
+                </span>
+                <div>
+                  <div id="archive-story-title" class="author-name">Deine Story</div>
+                  <div id="archive-story-meta" class="author-meta">Lokal auf deinem Gerät</div>
+                </div>
+              </div>
+              <div class="archive-top-btns">
+                <button id="btn-archive-delete" class="icon-circle-btn" title="Story löschen" aria-label="Story löschen">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/></svg>
+                </button>
+                <button id="btn-archive-close" class="icon-circle-btn" title="Schließen">✕</button>
+              </div>
+            </header>
+
+            <div id="archive-tap-area" class="archive-tap-area">
+              <video id="archive-video" playsinline></video>
+            </div>
+
+            <footer class="archive-bottombar">
+              <button id="btn-archive-share" class="whatsapp-btn full">
+                Für WhatsApp-Status speichern / teilen
+              </button>
+            </footer>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
