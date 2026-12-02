@@ -1,0 +1,105 @@
+{
+  "lightmapScale": 4.5,
+  "atlases": {
+    "lm_ground_trough": [
+      "ENV_Ground",
+      "ENV_GroundStones",
+      "ENV_WaterTrough"
+    ],
+    "lm_facade": [
+      "ENV_HouseLimestone",
+      "ENV_WallMortarCore",
+      "ENV_HouseTimber",
+      "ENV_RoomInterior"
+    ]
+  },
+  "sun": {
+    "positionDirection": [
+      0.6001,
+      0.7241,
+      0.34
+    ],
+    "intensity": 5.4,
+    "color": "#fffaf0"
+  },
+  "lightProbeSH": [
+    [
+      1.54794,
+      1.70709,
+      1.90249
+    ],
+    [
+      -0.1359,
+      0.07366,
+      0.40372
+    ],
+    [
+      -0.21412,
+      -0.23603,
+      -0.23777
+    ],
+    [
+      0.64873,
+      0.72136,
+      0.73454
+    ],
+    [
+      0.40459,
+      0.47321,
+      0.51971
+    ],
+    [
+      -0.12923,
+      -0.1517,
+      -0.16654
+    ],
+    [
+      -0.41316,
+      -0.44968,
+      -0.43364
+    ],
+    [
+      -0.26708,
+      -0.29504,
+      -0.30375
+    ],
+    [
+      0.37429,
+      0.41639,
+      0.43471
+    ]
+  ],
+  "camera": {
+    "position": [
+      -0.58,
+      1.62,
+      2.95
+    ],
+    "target": [
+      0.68,
+      1.32,
+      -0.9
+    ],
+    "fovVerticalDeg": 71.08,
+    "eyeHeight": 1.62
+  },
+  "headCloseupCamera": {
+    "position": [
+      -0.3234,
+      1.495,
+      1.4848
+    ],
+    "target": [
+      -0.0742,
+      1.47,
+      0.8696
+    ],
+    "fovVerticalDeg": 31.89
+  },
+  "messengerSpawn": [
+    -0.06,
+    -0.015,
+    0.82
+  ],
+  "messengerRotYDeg": -16.0
+}
