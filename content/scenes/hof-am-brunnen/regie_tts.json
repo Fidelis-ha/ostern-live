@@ -1,0 +1,572 @@
+{
+  "sceneId": "hof-am-brunnen",
+  "sprache": "de-DE",
+  "version": "1.0.0",
+  "gesamtZeilen": 42,
+  "empfohleneModelle": {
+    "primaer": "gemini-3.8-flash-tts",
+    "alternative": "gemini-2.5-pro-preview-tts",
+    "fallback": "gemini-2.5-flash-preview-tts"
+  },
+  "hinweisRegie": "Alle Aufnahmen trocken (ohne kuenstlichen Hall, Raumklang entsteht in der Engine), dokumentarisches natuerliches Deutsch ohne Theater-Pathos. Inline-Tags wie [short pause], [sigh], [breath] oder [chuckle] werden je nach TTS-Modell als Stilhinweis im Prompt oder als Inline-Cue uebergeben.",
+  "sprecher": {
+    "NPC_Messenger": {
+      "anzeigename": "Botin am Wassertrog (Maria, Mutter des Jakobus)",
+      "alter": "ca. 36 Jahre",
+      "geschlecht": "weiblich",
+      "klangfarbe": "Warm, ausdrucksstark, leicht rauchig bei Aufregung; glaubwuerdige Alltagsstimme ohne Buehnenpathos",
+      "tempo": "Zuegig bis atemlos, kurze gedraengte Phrasen mit hoerbaren Atemzuegen",
+      "sprechnotiz": "Kommt gerade gerannt vom Grab. Zwischen Zittern, Fassungslosigkeit und unerschuettlicher Gewissheit.",
+      "castingKandidaten": [
+        {
+          "voice": "Sulafat",
+          "charakter": "Warm, voll, emotional tragfaehig – stark fuer intensive Nahaufnahmen"
+        },
+        {
+          "voice": "Kore",
+          "charakter": "Klar, fest, eindringlich – betont Glaubwuerdigkeit und Ernsthaftigkeit"
+        },
+        {
+          "voice": "Zephyr",
+          "charakter": "Beweglich, hell-expressiv – sehr natuerlich fuer atemlose Dringlichkeit"
+        }
+      ]
+    },
+    "NPC_Listener": {
+      "anzeigename": "Erstarrter Mann am Trog (Jona)",
+      "alter": "ca. 35 Jahre",
+      "geschlecht": "maennlich",
+      "klangfarbe": "Tief-mittel, gedeckt, unaufgeregt, leicht belegt durch innere Erschuetterung",
+      "tempo": "Sehr ruhig und langsam, bewusste Pausen zwischen kurzen Saetzen",
+      "sprechnotiz": "Kein Drama, kein Pathos. Gerade die leise Sachlichkeit macht den Stillstand spuerbar.",
+      "castingKandidaten": [
+        {
+          "voice": "Enceladus",
+          "charakter": "Leicht hauchig, zurueckgenommen, intim – ideal fuer stillen Schock"
+        },
+        {
+          "voice": "Charon",
+          "charakter": "Tief, geerdet, ruhig – starke ruhige Praesenz im Kontrast zum Hof"
+        },
+        {
+          "voice": "Umbriel",
+          "charakter": "Unaufgeregt, natuerlich-alltaeglich, glaubwuerdig zurueckhaltend"
+        }
+      ]
+    },
+    "NPC_Well_1": {
+      "anzeigename": "Nachbarin am Brunnen (Wortfuehrerin)",
+      "alter": "ca. 38 Jahre",
+      "geschlecht": "weiblich",
+      "klangfarbe": "Klar, lebhaft, offener Klang, leicht amuesiert-energisch",
+      "tempo": "Flott, gespraechig, fliessender Alltagsrhythmus",
+      "sprechnotiz": "Repraesentiert den lebendigen Morgenalltag im Hof.",
+      "castingKandidaten": [
+        {
+          "voice": "Laomedeia",
+          "charakter": "Lebhaft, warm, schwungvoll – passt ideal zum Brunnengespraech"
+        },
+        {
+          "voice": "Aoede",
+          "charakter": "Leicht, ausdrucksvoll, natuerlich gespraechig"
+        },
+        {
+          "voice": "Autonoe",
+          "charakter": "Hell, direkt, pragmatisch-wach"
+        }
+      ]
+    },
+    "NPC_Well_2": {
+      "anzeigename": "Zweite Nachbarin am Brunnen",
+      "alter": "ca. 30 Jahre",
+      "geschlecht": "weiblich",
+      "klangfarbe": "Hell, freundlich, locker, lacht leicht mit",
+      "tempo": "Zuegig, locker-neckend",
+      "sprechnotiz": "Bei spaeterer Studio-Aufnahme mit 6 Sprechern ggf. Doppelbesetzung mit NPC_Passerby_2.",
+      "castingKandidaten": [
+        {
+          "voice": "Leda",
+          "charakter": "Juenger, frisch, schlagfertig-natuerlich"
+        },
+        {
+          "voice": "Callirrhoe",
+          "charakter": "Entspannt, locker, warme Alltagsstimme"
+        },
+        {
+          "voice": "Pulcherrima",
+          "charakter": "Praesent, lebendig, humorvoller Unterton"
+        }
+      ]
+    },
+    "NPC_Well_3": {
+      "anzeigename": "Dritte Nachbarin am Brunnen",
+      "alter": "ca. 44 Jahre",
+      "geschlecht": "weiblich",
+      "klangfarbe": "Etwas tiefer, trocken-humorig, bodenstaendig",
+      "tempo": "Mittel, leicht seufzend aber wohlwollend",
+      "sprechnotiz": "Bei spaeterer Studio-Aufnahme ggf. Doppelbesetzung mit NPC_Grain (etwas flotter gesprochen).",
+      "castingKandidaten": [
+        {
+          "voice": "Erinome",
+          "charakter": "Klar, geerdet, trockener Alltagston"
+        },
+        {
+          "voice": "Gacrux",
+          "charakter": "Reifer, ruhig-bodenstaendig"
+        },
+        {
+          "voice": "Despina",
+          "charakter": "Ausgeglichen, natuerlich, unaufgeregt"
+        }
+      ]
+    },
+    "NPC_Carpenter": {
+      "anzeigename": "Handwerker an der Werkbank",
+      "alter": "ca. 48 Jahre",
+      "geschlecht": "maennlich",
+      "klangfarbe": "Rau, tief, knorrig-pragmatisch, geerdete Handwerkerstimme",
+      "tempo": "Ruhig bis knapp, taktet sich am Hobelrhythmus entlang",
+      "sprechnotiz": "Brummig aber nicht feindselig; man hoert den Stolz auf ordentliche Arbeit.",
+      "castingKandidaten": [
+        {
+          "voice": "Algenib",
+          "charakter": "Rau, markant, kantig – perfekt fuer einen erfahrenen Zimmermann"
+        },
+        {
+          "voice": "Orus",
+          "charakter": "Fest, tief-resonant, sachlich-direkt"
+        },
+        {
+          "voice": "Fenrir",
+          "charakter": "Kraeftig, erdig, direkt und ungeschoent"
+        }
+      ]
+    },
+    "NPC_Grain": {
+      "anzeigename": "Frau beim Getreidesortieren",
+      "alter": "ca. 56 Jahre",
+      "geschlecht": "weiblich",
+      "klangfarbe": "Warm, sanft, reif, ruhiger beruhigender Grundton",
+      "tempo": "Gemaechlich, bedacht, weiche Uebergaenge",
+      "sprechnotiz": "Beobachtet still und feinfuehlig, ohne sentimental zu werden.",
+      "castingKandidaten": [
+        {
+          "voice": "Vindemiatrix",
+          "charakter": "Sanft, warm, nachdenklich – ideale ruhige Beobachterin"
+        },
+        {
+          "voice": "Achernar",
+          "charakter": "Weich, freundlich, bodenstaendig"
+        },
+        {
+          "voice": "Gacrux",
+          "charakter": "Reife, ruhige, verlaessliche Klangfarbe"
+        }
+      ]
+    },
+    "NPC_Passerby_1": {
+      "anzeigename": "Passant auf dem Hofweg",
+      "alter": "ca. 34 Jahre",
+      "geschlecht": "maennlich",
+      "klangfarbe": "Offen, alltaeglich, mittlerer Bariton",
+      "tempo": "Zuegig, wie jemand, der nebenbei im Gehen spricht",
+      "sprechnotiz": "Bei spaeterer Studio-Aufnahme ggf. Doppelbesetzung mit NPC_Passerby_3.",
+      "castingKandidaten": [
+        {
+          "voice": "Puck",
+          "charakter": "Lebhaft, natuerlich, unkompliziert im Gespraech"
+        },
+        {
+          "voice": "Achird",
+          "charakter": "Freundlich, alltagsnah, beweglich"
+        },
+        {
+          "voice": "Sadachbia",
+          "charakter": "Flott, wach, natuerliches Sprechtempo"
+        }
+      ]
+    },
+    "NPC_Passerby_2": {
+      "anzeigename": "Passantin mit Korb",
+      "alter": "ca. 29 Jahre",
+      "geschlecht": "weiblich",
+      "klangfarbe": "Freundlich, hell-mittel, alltaeglich",
+      "tempo": "Flott im Vorbeigehen",
+      "sprechnotiz": "Nur eine kurze Hintergrundzeile im Voruebergehen.",
+      "castingKandidaten": [
+        {
+          "voice": "Callirrhoe",
+          "charakter": "Leicht, natuerlich, unbeschwert"
+        },
+        {
+          "voice": "Leda",
+          "charakter": "Frisch, lebendig, alltaeglich"
+        },
+        {
+          "voice": "Despina",
+          "charakter": "Klar, ruhig-freundlich"
+        }
+      ]
+    },
+    "NPC_Passerby_3": {
+      "anzeigename": "Aelterer Passant vom Tor",
+      "alter": "ca. 52 Jahre",
+      "geschlecht": "maennlich",
+      "klangfarbe": "Gedaempft, trocken, leicht beobachtend",
+      "tempo": "Ruhig, halblaut im Vorbeigehen",
+      "sprechnotiz": "Beilaeufige Randbemerkung ohne Verschwoerungspathos.",
+      "castingKandidaten": [
+        {
+          "voice": "Schedar",
+          "charakter": "Ruhig, nuechtern, gleichmaessig"
+        },
+        {
+          "voice": "Iapetus",
+          "charakter": "Klar, geerdet, sachlich-ruhig"
+        },
+        {
+          "voice": "Rasalgethi",
+          "charakter": "Abgewogen, trocken-beobachtend"
+        }
+      ]
+    }
+  },
+  "zeilen": [
+    {
+      "id": "well1_overhear_01",
+      "speaker": "NPC_Well_1",
+      "text": "Zwei Münzen mehr für ein Maß Gerste! Die Händler tun so, als wäre immer noch Festwoche.",
+      "regie": "Lebhaft, leicht empoert ueber Marktpreise, aber mit alltaeglichem Schwung am Brunnen; flotte Sprache, kein Geschrei.",
+      "tags": ["[exhale]", "[short pause]"],
+      "zielDauerSek": 3.5
+    },
+    {
+      "id": "well2_overhear_01",
+      "speaker": "NPC_Well_2",
+      "text": "Ach, lass die reden – reich mir lieber den zweiten Krug, sonst steh ich mittags noch hier.",
+      "regie": "Gelassen, warm, leicht abwinkend mit kleinem Laecheln in der Stimme; beilaeufig beim Wasserschöpfen.",
+      "tags": ["[soft laugh]"],
+      "zielDauerSek": 3.8
+    },
+    {
+      "id": "well3_overhear_01",
+      "speaker": "NPC_Well_3",
+      "text": "Meine Kinder sind schon wieder über den ganzen Hof gerannt. Einmal ruhig Wasser holen, mehr will ich gar nicht.",
+      "regie": "Trocken-humorig, kurzes gutmuetiges Seufzen nach dem ersten Satz, bodenstaendiger Alltagston.",
+      "tags": ["[sigh]", "[short pause]"],
+      "zielDauerSek": 4.2
+    },
+    {
+      "id": "well1_overhear_02",
+      "speaker": "NPC_Well_1",
+      "text": "Schau mal rüber zum Trog… die stehen da immer noch wie angewurzelt. Bestimmt wieder irgendein Gerücht vom Tor.",
+      "regie": "Stimme leicht gesenkt, neugierig und etwas kopfschuettelnd; kleine Pause nach 'Trog', dann beilaeufig abtuend.",
+      "tags": ["[short pause]"],
+      "zielDauerSek": 4.5
+    },
+    {
+      "id": "carpenter_overhear_01",
+      "speaker": "NPC_Carpenter",
+      "text": "Zwei Fingerbreit runter, dann schließt die Tür endlich. Trockenes Olivenholz verzeiht keinen schiefen Zug.",
+      "regie": "Halblaut zu sich selbst gesprochen waehrend der Arbeit, konzentriert, tief und sachlich; leichte koerperliche Anstrengung.",
+      "tags": ["[exhale]", "[short pause]"],
+      "zielDauerSek": 3.6
+    },
+    {
+      "id": "carpenter_overhear_02",
+      "speaker": "NPC_Carpenter",
+      "text": "Schon wieder stumpf, das Eisen… wenn ich heute nicht fertig werde, steht der Nachbar morgen früh wieder vor der Tür.",
+      "regie": "Brummig, leicht genervt vom Werkzeug, trockener Pragmatismus, ruhiges Tempo.",
+      "tags": ["[sigh]", "[short pause]"],
+      "zielDauerSek": 4.6
+    },
+    {
+      "id": "carpenter_overhear_03",
+      "speaker": "NPC_Carpenter",
+      "text": "Seit Freitag redet die halbe Stadt durcheinander. Aber vom Reden allein hält noch kein Riegel.",
+      "regie": "Nuechtern, knorrig, ohne Zynismus; betont sachlich auf 'Riegel'.",
+      "tags": ["[short pause]"],
+      "zielDauerSek": 4.0
+    },
+    {
+      "id": "grain_overhear_01",
+      "speaker": "NPC_Grain",
+      "text": "Immer diese kleinen Steinchen zwischen der Gerste… wenn man nicht jede Handvoll verliest, knirscht heut Abend das Brot.",
+      "regie": "Ruhig, gemaechlich, zu sich selbst murmelnd beim Sortieren; warmer, geduldiger Klang.",
+      "tags": ["[short pause]"],
+      "zielDauerSek": 4.5
+    },
+    {
+      "id": "grain_overhear_02",
+      "speaker": "NPC_Grain",
+      "text": "Raus da, ihr Hühner – der Korb ist nicht für euch. Sucht euch eure Körner auf dem Boden.",
+      "regie": "Sanft scheuchend, mit leichtem Schmunzeln in der Stimme, absolut freundlich und entspannt.",
+      "tags": ["[chuckle]"],
+      "zielDauerSek": 4.0
+    },
+    {
+      "id": "grain_overhear_03",
+      "speaker": "NPC_Grain",
+      "text": "Komischer Morgen… die Sonne steht hoch wie immer, und trotzdem liegt irgendwas in der Luft.",
+      "regie": "Gedankenverloren, leise und aufmerksam, nachdenkliche Pause nach 'Morgen'.",
+      "tags": ["[short pause]", "[quietly]"],
+      "zielDauerSek": 4.5
+    },
+    {
+      "id": "passerby1_overhear_01",
+      "speaker": "NPC_Passerby_1",
+      "text": "Komm, wir müssen zum Markt am Oberen Tor, bevor die Pilger wieder alles aufgekauft haben.",
+      "regie": "Zuegig im Gehen gesprochen, praktisch und wach, natuerliche Lautstaerke im Freien.",
+      "tags": [],
+      "zielDauerSek": 3.8
+    },
+    {
+      "id": "passerby2_overhear_01",
+      "speaker": "NPC_Passerby_2",
+      "text": "Hast du das frische Fladenbrot schon geholt? Meine Schwester kommt noch vor Mittag mit den Kindern vorbei.",
+      "regie": "Freundlich, alltaeglich, locker im Vorbeigehen gefragt.",
+      "tags": [],
+      "zielDauerSek": 4.2
+    },
+    {
+      "id": "passerby3_overhear_01",
+      "speaker": "NPC_Passerby_3",
+      "text": "Am Tor standen vorhin wieder römische Wachen und tuschelten. Irgendwas soll draußen bei den Gräbern gewesen sein.",
+      "regie": "Etwas gedaempft, trocken und beilaeufig im Voruebergehen, wie eine knappe Beobachtung ohne Sensationslust.",
+      "tags": ["[short pause]"],
+      "zielDauerSek": 4.5
+    },
+    {
+      "id": "passerby1_overhear_02",
+      "speaker": "NPC_Passerby_1",
+      "text": "Häng die Tücher lieber höher auf die Leine, sonst streift die Ziege wieder dran vorbei.",
+      "regie": "Kurz quer ueber den Hof gerufen, pragmatisch, freundlich-bestimmt, ohne zu schreien.",
+      "tags": [],
+      "zielDauerSek": 3.6
+    },
+    {
+      "id": "messenger_overhear_01",
+      "speaker": "NPC_Messenger",
+      "text": "Der schwere Stein war weggerollt! Das Grab war offen – und die Leinentücher lagen einfach leer da!",
+      "regie": "Atemlos, gehetzt, dringlich; man hoert, dass sie gerannt ist. Kurze Atempause vor dem Gedankenstrich, Stimme vor Fassungslosigkeit leicht angehoben.",
+      "tags": ["[breath]", "[short pause]"],
+      "zielDauerSek": 4.0
+    },
+    {
+      "id": "listener_overhear_01",
+      "speaker": "NPC_Listener",
+      "text": "Warte… langsam. Du zitterst ja am ganzen Leib. Wir haben doch am Freitag gesehen, wie sie ihn hineingelegt haben…",
+      "regie": "Sehr leise, stockend, tief erschuettert; versucht vergeblich, sie und sich selbst zu bremsen. Stimme verebbt am Ende.",
+      "tags": ["[short pause]", "[quietly]"],
+      "zielDauerSek": 5.0
+    },
+    {
+      "id": "messenger_overhear_02",
+      "speaker": "NPC_Messenger",
+      "text": "Ich weiß! Ich war selbst mit den anderen Frauen dort, im ersten Licht, mit den Salbölen. Wir wussten nicht mal, wer uns den Stein wegrollen sollte.",
+      "regie": "Schnell, beharrlich, konkret; ringt um Luft und will unbedingt verstanden werden. Realistisch, nicht theatralisch.",
+      "tags": ["[breath]"],
+      "zielDauerSek": 5.8
+    },
+    {
+      "id": "listener_overhear_02",
+      "speaker": "NPC_Listener",
+      "text": "Und… und dann? Hat ihn jemand fortgebracht?",
+      "regie": "Ganz leise, fast fluesternd, zoegernd; echte fassungslose Frage mit kurzer Pause nach dem ersten 'Und'.",
+      "tags": ["[hesitates]", "[quietly]"],
+      "zielDauerSek": 3.4
+    },
+    {
+      "id": "messenger_overhear_03",
+      "speaker": "NPC_Messenger",
+      "text": "Nein! Da waren Stimmen, hell wie der Morgen – sie sagten, er ist nicht bei den Toten. Und auf dem Rückweg stand er plötzlich selbst vor uns. Er lebt!",
+      "regie": "Startet energisch mit 'Nein!', wird dann staunend und bricht am Ende bei 'Er lebt!' leicht zwischen Traenen und unbaendiger Gewissheit.",
+      "tags": ["[breath]", "[short pause]"],
+      "zielDauerSek": 6.2
+    },
+    {
+      "id": "well1_react_01",
+      "speaker": "NPC_Well_1",
+      "text": "Nanu – was hältst du da in der Hand? Ein schwarzer Spiegel? Willst du uns etwa beim Wasserschleppen abmalen?",
+      "regie": "Ueberrascht, neugierig und direkt amuesiert; spricht den Fremden offen und locker an.",
+      "tags": ["[chuckle]", "[short pause]"],
+      "zielDauerSek": 4.2
+    },
+    {
+      "id": "well1_reply_01",
+      "speaker": "NPC_Well_1",
+      "text": "Ha, da hast du recht! Ohne uns wüsste der halbe Hof nicht mal, wo oben und unten ist.",
+      "regie": "Lacht kurz herzlich auf, sichtlich geschmeichelt, lebhafter selbstbewusster Ton.",
+      "tags": ["[soft laugh]"],
+      "zielDauerSek": 4.2
+    },
+    {
+      "id": "well2_reply_01",
+      "speaker": "NPC_Well_2",
+      "text": "Hör nicht auf sie – sie redet nur gern, damit jemand anders ihren Krug trägt!",
+      "regie": "Neckend, warmes Mitlachen, ruft froehlich dazwischen.",
+      "tags": ["[chuckle]"],
+      "zielDauerSek": 3.5
+    },
+    {
+      "id": "well1_reply_02",
+      "speaker": "NPC_Well_1",
+      "text": "Nach dem Sabbat und dem ganzen Festtrubel ist man froh, wenn wieder Ordnung einkehrt. Wasser holen, Brot backen, Wäsche raus – ganz normal eben.",
+      "regie": "Warm, bodenstaendig, zufrieden mit dem normalen Alltag; natuerlicher Aufzaehlungsrhythmus.",
+      "tags": ["[short pause]"],
+      "zielDauerSek": 5.8
+    },
+    {
+      "id": "well1_reply_03",
+      "speaker": "NPC_Well_1",
+      "text": "Keine Ahnung, sie kam vorhin völlig außer Atem durch den Durchgang gerannt. Irgendwas vom Garten draußen vor dem Tor – aber ehrlich gesagt, die Wäsche trocknet sich nicht von allein.",
+      "regie": "Erst kurz erklaerend mit Blick zum Trog, dann pragmatisch abwinkend und wieder ganz im Alltag.",
+      "tags": ["[short pause]", "[exhale]"],
+      "zielDauerSek": 6.8
+    },
+    {
+      "id": "carpenter_react_01",
+      "speaker": "NPC_Carpenter",
+      "text": "He, steh mir nicht im Licht – ich brauch den Schatten nicht auf dem Brett. Was ist das überhaupt für ein leuchtendes Kästchen?",
+      "regie": "Brummig, direkt, blickt skeptisch von der Werkbank hoch; kein Aerger, eher trockene Handwerker-Direktheit.",
+      "tags": ["[short pause]"],
+      "zielDauerSek": 5.0
+    },
+    {
+      "id": "carpenter_reply_01",
+      "speaker": "NPC_Carpenter",
+      "text": "Na gut, solange du mir nicht auf die Späne trittst. Schau her: saubere Zapfen, ehrliches Holz. In Jerusalem wird jeden Tag viel geredet – aber eine Tür muss schließen.",
+      "regie": "Wird merklich wohlwollender, knorriger Stolz auf sein Handwerk; klare, geerdete Betonung auf dem letzten Satz.",
+      "tags": ["[exhale]", "[short pause]"],
+      "zielDauerSek": 6.5
+    },
+    {
+      "id": "carpenter_reply_02",
+      "speaker": "NPC_Carpenter",
+      "text": "Unruhe, ja – seit dem Festtag rennt ständig jemand mit großen Augen durch die Gassen. Aber ich kenn das. Morgen braucht trotzdem jeder wieder Brot und ein dichtes Dach.",
+      "regie": "Ruhig, sachlich, erfahren; wuerdigt die Frage kurz und kehrt mental zur Arbeit zurueck.",
+      "tags": ["[short pause]"],
+      "zielDauerSek": 6.2
+    },
+    {
+      "id": "carpenter_reply_03",
+      "speaker": "NPC_Carpenter",
+      "text": "Den kenn ich, ja – eigentlich ein ruhiger, fleißiger Kerl. Keine Ahnung, was die Frau ihm da erzählt hat, dass er einfach seinen Krug vergisst. Aber das müssen die unter sich klären.",
+      "regie": "Einen Moment lang ehrlich verwundert und etwas leiser, dann wieder nuechtern-sachlich abschliessend.",
+      "tags": ["[short pause]"],
+      "zielDauerSek": 7.0
+    },
+    {
+      "id": "grain_react_01",
+      "speaker": "NPC_Grain",
+      "text": "Nanu – was hältst du mir denn da für ein glänzendes Täfelchen hin? Willst du mir etwa beim Körnerzählen helfen?",
+      "regie": "Sanft ueberrascht, freundlich-neugierig, leises warmes Schmunzeln beim zweiten Satz.",
+      "tags": ["[soft laugh]"],
+      "zielDauerSek": 4.8
+    },
+    {
+      "id": "grain_reply_01",
+      "speaker": "NPC_Grain",
+      "text": "Bleib ruhig einen Moment stehen, Gesellschaft beim Verlesen tut gut. Wenn die Hände beschäftigt sind, wird der Kopf ein bisschen klarer – nach dieser schweren Woche.",
+      "regie": "Ruhig, einladend, warm; am Ende bei 'schweren Woche' etwas leiser und ernster.",
+      "tags": ["[short pause]", "[sigh]"],
+      "zielDauerSek": 6.0
+    },
+    {
+      "id": "grain_reply_02",
+      "speaker": "NPC_Grain",
+      "text": "Ich hör nur Fetzen, aber schau ihr ins Gesicht. Niemand rennt so durch die Stadt wegen eines bloßen Gerüchts. Sie zittert – und gleichzeitig leuchtet sie von innen.",
+      "regie": "Aufmerksam, gesammelte Ruhe, leise beruehrt ohne Kitsch; kurze Pause vor 'und gleichzeitig'.",
+      "tags": ["[short pause]", "[quietly]"],
+      "zielDauerSek": 6.8
+    },
+    {
+      "id": "passerby1_react_01",
+      "speaker": "NPC_Passerby_1",
+      "text": "Hoppla, fast wär ich in dich reingelaufen! Was ist denn das für ein Ding in deiner Hand?",
+      "regie": "Kurz verdutzt, freundlich-lachend, sofort offen und neugierig.",
+      "tags": ["[chuckle]"],
+      "zielDauerSek": 3.8
+    },
+    {
+      "id": "passerby1_reply_01",
+      "speaker": "NPC_Passerby_1",
+      "text": "Na, dann lauf aber nicht zu langsam! Nach dem Fest gibt es genug aufzuräumen – die Stadt wartet auf niemanden.",
+      "regie": "Schmunzelnd, pragmatisch, schon halb wieder im Weitergehen.",
+      "tags": ["[soft laugh]"],
+      "zielDauerSek": 4.5
+    },
+    {
+      "id": "passerby1_reply_02",
+      "speaker": "NPC_Passerby_1",
+      "text": "Ach, nach Pessach brodelt Jerusalem immer. Manche sagen, eine Frau hätte drüben am Trog gerade was Unerhörtes erzählt – aber ich muss weiter.",
+      "regie": "Achselzuckend, alltaeglich-eilig, nickt kurz Richtung Trog.",
+      "tags": ["[short pause]"],
+      "zielDauerSek": 5.4
+    },
+    {
+      "id": "messenger_react_01",
+      "speaker": "NPC_Messenger",
+      "text": "Warte – du bleibst stehen? Glaubst du mir wenigstens? Alle anderen laufen einfach vorbei…",
+      "regie": "Atemlos, flehend, wendet sich abrupt direkt an den Spieler. Kurzer Schimmer von Erleichterung bei 'du bleibst stehen?', Stimme bricht am Ende bei 'einfach vorbei…' leicht vor Hilflosigkeit.",
+      "tags": ["[breath]", "[short pause]"],
+      "zielDauerSek": 3.6
+    },
+    {
+      "id": "messenger_reply_01",
+      "speaker": "NPC_Messenger",
+      "text": "Danke, dass du nicht weggehst. Wir gingen im Morgengrauen zum Grab – wir wollten ihm nur den letzten Dienst tun. Aber der Stein war fort, das Grab leer… und dann begegnete er uns lebendig auf dem Weg.",
+      "regie": "Ehrliche Erleichterung im ersten Satz, dann dringlich und klar erzaehlt, noch leicht ausser Atem; kleine Pause vor 'und dann', tief glaubwuerdig ohne Predigtton.",
+      "tags": ["[exhale]", "[short pause]"],
+      "zielDauerSek": 8.2
+    },
+    {
+      "id": "messenger_reply_02",
+      "speaker": "NPC_Messenger",
+      "text": "Ich weiß nicht, was für ein seltsames Ding du da hältst – aber zeig nicht nur mich! Schau dir den Hof an: Sie schöpfen Wasser, sie hobeln Holz, als wäre heute ein Tag wie gestern. Nichts ist mehr wie gestern!",
+      "regie": "Aufgewuehlt, direkt in die Kamera gesprochen, deutet in den Hof; der letzte Satz kommt klar, dringlich und voller innerer Erschuetterung.",
+      "tags": ["[breath]", "[short pause]"],
+      "zielDauerSek": 8.5
+    },
+    {
+      "id": "messenger_reply_03",
+      "speaker": "NPC_Messenger",
+      "text": "Zu den anderen, die sich eingeschlossen haben. Manche werden denken, ich rede irre. Aber ich hab ihn gesehen – ich kann doch nicht einfach still bleiben.",
+      "regie": "Etwas gefasster, aber noch zitternd; ruhige, feste Entschlossenheit ohne Pathos.",
+      "tags": ["[sigh]", "[short pause]"],
+      "zielDauerSek": 6.2
+    },
+    {
+      "id": "listener_react_01",
+      "speaker": "NPC_Listener",
+      "text": "Was… was hältst du mir da entgegen? Nein, schon gut… ich glaub, ich hab gerade vergessen, was ich hier eigentlich tun wollte.",
+      "regie": "Sehr langsam, benommen, schaut kurz verwirrt auf das Geraet und winkt dann muede-ruhig ab. Leise, fast wie im Halbschlaf.",
+      "tags": ["[hesitates]", "[short pause]", "[quietly]"],
+      "zielDauerSek": 5.4
+    },
+    {
+      "id": "listener_reply_01",
+      "speaker": "NPC_Listener",
+      "text": "Lass ihn laufen. Heute Morgen war mir das noch wichtig. Jetzt nicht mehr.",
+      "regie": "Sehr ruhig, tief, voellig unaufgeregt und klar. Nach 'Lass ihn laufen.' eine deutliche ruhige Pause, nach 'noch wichtig.' ein kurzer Atemzug, dann leise und fest 'Jetzt nicht mehr.' – kein Pathos, nur Stille.",
+      "tags": ["[short pause]", "[quietly]"],
+      "zielDauerSek": 4.0
+    },
+    {
+      "id": "listener_reply_02",
+      "speaker": "NPC_Listener",
+      "text": "Am Freitag stand ich weit hinten und hab zugesehen, wie alles endete. Heute Morgen hab ich meinen Krug genommen und mir gesagt: Mach einfach weiter. Und jetzt steht sie hier und sagt, das Grab ist leer.",
+      "regie": "Ruhig, tief, ungeschminkt ehrlich; spuerbare Schwere bei 'Freitag', dann nuechternes Durchatmen, am Ende stilles Staunen ohne Drama.",
+      "tags": ["[sigh]", "[short pause]"],
+      "zielDauerSek": 8.2
+    },
+    {
+      "id": "listener_reply_03",
+      "speaker": "NPC_Listener",
+      "text": "Weil man nicht einfach wieder in seinen alten Tag zurückgeht, wenn das stimmt. Wenn er lebt… dann stimmt nichts mehr von dem, womit ich mich gestern abgefunden habe.",
+      "regie": "Ganz ruhig, direkt und nah gesprochen; deutliche bedeutungsvolle Pause nach 'Wenn er lebt…', klar und unsentimental.",
+      "tags": ["[short pause]", "[quietly]"],
+      "zielDauerSek": 6.5
+    }
+  ]
+}
