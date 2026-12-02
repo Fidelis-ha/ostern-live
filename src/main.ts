@@ -227,7 +227,7 @@ class OsternLiveApp {
   private async loadEnvironmentHdri(): Promise<void> {
     try {
       const rgbe = new RGBELoader();
-      const hdrTex = await rgbe.loadAsync('/assets/hdri/morning_sky.hdr');
+      const hdrTex = await rgbe.loadAsync('/shared/hdri/morning_sky.hdr');
       const pmrem = new THREE.PMREMGenerator(this.renderer);
       pmrem.compileEquirectangularShader();
       const envRT = pmrem.fromEquirectangular(hdrTex);
@@ -271,8 +271,8 @@ class OsternLiveApp {
     const texLoader = new THREE.TextureLoader();
 
     const [gltf, groundAoTex] = await Promise.all([
-      loader.loadAsync('/assets/innenhof.glb'),
-      texLoader.loadAsync('/assets/courtyard_ao.jpg').catch(() => null),
+      loader.loadAsync('/scenes/hof-am-brunnen/legacy/innenhof.glb'),
+      texLoader.loadAsync('/scenes/hof-am-brunnen/legacy/courtyard_ao.jpg').catch(() => null),
     ]);
     if (groundAoTex) {
       groundAoTex.colorSpace = THREE.NoColorSpace;

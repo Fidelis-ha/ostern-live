@@ -55,7 +55,7 @@ export class CourtyardSoundscape {
   }
 
   public async preloadManifest(): Promise<void> {
-    const res = await fetch('/assets/audio/voices/voices_manifest.json');
+    const res = await fetch('/scenes/hof-am-brunnen/legacy/audio/voices/voices_manifest.json');
     this.manifest = (await res.json()) as VoicesManifest;
   }
 
@@ -85,7 +85,7 @@ export class CourtyardSoundscape {
 
     // 1. Global bustling courtyard open-air murmur
     try {
-      const murmurBuf = await this.loadBuffer('/assets/audio/ambient/courtyard_murmur.mp3');
+      const murmurBuf = await this.loadBuffer('/scenes/hof-am-brunnen/legacy/audio/ambient/courtyard_murmur.mp3');
       this.globalMurmur = new THREE.Audio(this.listener);
       this.globalMurmur.setBuffer(murmurBuf);
       this.globalMurmur.setLoop(true);
@@ -97,7 +97,7 @@ export class CourtyardSoundscape {
 
     // 2. Footstep sample
     try {
-      this.footstepBuffer = await this.loadBuffer('/assets/audio/ambient/footstep_earth.mp3');
+      this.footstepBuffer = await this.loadBuffer('/scenes/hof-am-brunnen/legacy/audio/ambient/footstep_earth.mp3');
       this.footstepAudio = new THREE.Audio(this.listener);
       this.footstepAudio.setBuffer(this.footstepBuffer);
       this.footstepAudio.setVolume(0.24);
@@ -116,21 +116,21 @@ export class CourtyardSoundscape {
       {
         zone: 'WaterTrough',
         pos: new THREE.Vector3(1.15, 0.72, 4.15),
-        ambientUrl: '/assets/audio/ambient/water_spill_loop.mp3',
+        ambientUrl: '/scenes/hof-am-brunnen/legacy/audio/ambient/water_spill_loop.mp3',
         refDist: 1.6,
         vol: 0.78,
       },
       {
         zone: 'CourtyardWell',
         pos: new THREE.Vector3(-0.15, 1.25, -1.85),
-        ambientUrl: '/assets/audio/ambient/chickens_goat_loop.mp3',
+        ambientUrl: '/scenes/hof-am-brunnen/legacy/audio/ambient/chickens_goat_loop.mp3',
         refDist: 2.6,
         vol: 0.52,
       },
       {
         zone: 'CarpenterBench',
         pos: new THREE.Vector3(4.05, 1.05, -2.15),
-        ambientUrl: '/assets/audio/ambient/carpenter_work_loop.mp3',
+        ambientUrl: '/scenes/hof-am-brunnen/legacy/audio/ambient/carpenter_work_loop.mp3',
         refDist: 2.4,
         vol: 0.68,
       },

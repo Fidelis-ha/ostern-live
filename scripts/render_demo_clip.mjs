@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const EXPORTS_DIR = path.join(ROOT, 'exports');
-const PUBLIC_DEMO_DIR = path.join(ROOT, 'public', 'assets', 'demo');
+const PUBLIC_DEMO_DIR = path.join(ROOT, 'public', 'scenes', 'hof-am-brunnen', 'legacy', 'demo');
 
 function findFfmpeg() {
   const localAppData = process.env.LOCALAPPDATA || '';
@@ -107,8 +107,8 @@ async function main() {
     const outMp4 = path.join(EXPORTS_DIR, 'ostern-live-demo-9x16.mp4');
     const pubMp4 = path.join(PUBLIC_DEMO_DIR, 'ostern-live-demo-9x16.mp4');
 
-    const ambDir = path.join(ROOT, 'public', 'assets', 'audio', 'ambient');
-    const voxDir = path.join(ROOT, 'public', 'assets', 'audio', 'voices');
+    const ambDir = path.join(ROOT, 'public', 'scenes', 'hof-am-brunnen', 'legacy', 'audio', 'ambient');
+    const voxDir = path.join(ROOT, 'public', 'scenes', 'hof-am-brunnen', 'legacy', 'audio', 'voices');
 
     const args = [
       '-y',
