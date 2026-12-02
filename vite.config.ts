@@ -1,19 +1,19 @@
 import { defineConfig } from 'vite';
-import basicSsl from '@vitejs/plugin-basic-ssl';
 
-export default defineConfig(({ mode }) => {
-  const useHttpOnly = mode === 'http' || process.env.VITE_NO_SSL === '1';
-
+export default defineConfig(() => {
   return {
-    plugins: useHttpOnly ? [] : [basicSsl()],
+    plugins: [],
     server: {
-      host: true,
-      port: 5173,
+      host: '0.0.0.0',
+      port: 3000,
       strictPort: false,
+      allowedHosts: true,
+      hmr: process.env.DISABLE_HMR !== 'true',
     },
     preview: {
-      host: true,
-      port: 4173,
+      host: '0.0.0.0',
+      port: 3000,
+      allowedHosts: true,
     },
     build: {
       target: 'es2022',
