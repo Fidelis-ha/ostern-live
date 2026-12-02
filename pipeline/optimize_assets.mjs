@@ -68,8 +68,8 @@ function findToktx() {
 }
 
 function runGltfTransformCli(args, envExtra = {}) {
-  const npxCmd = process.platform === 'win32' ? 'npx.cmd' : 'npx';
-  execFileSync(npxCmd, ['gltf-transform', ...args], {
+  const cliScript = path.resolve(process.cwd(), 'node_modules/@gltf-transform/cli/bin/cli.js');
+  execFileSync(process.execPath, [cliScript, ...args], {
     stdio: 'inherit',
     env: { ...process.env, ...envExtra },
   });
@@ -100,7 +100,11 @@ async function optimizeTier(inputPath, outPath, tierName, cfg, toktxBin, skipKtx
 
   const transforms = [
     dedup(),
-    prune(),
+    prune({
+      keepAttributes: true,
+      keepLeaves: true,
+      propertyTypes: ['TEXTURE', 'MATERIAL', 'MESH'],
+    }),
     instance({ min: 2 }),
   ];
 
@@ -117,7 +121,7 @@ async function optimizeTier(inputPath, outPath, tierName, cfg, toktxBin, skipKtx
     console.warn(`[${tierName}] sharp not installed; texture resize will be handled by gltf-transform CLI if available.`);
   }
 
-  if (meshoptEncoder) {
+  if (meshoptEncoder && (skipKtx2 || !toktxBin)) {
     transforms.push(meshopt({ encoder: meshoptEncoder, level: 'medium' }));
   }
 
@@ -134,37 +138,44 @@ async function optimizeTier(inputPath, outPath, tierName, cfg, toktxBin, skipKtx
       : {};
 
     const tmpUastc = outPath.replace(/\.glb$/i, '.uastc_tmp.glb');
-    // 1. UASTC for linear data maps (normal, occlusion, metallicRoughness, lightmaps)
+    const tmpEtc1s = outPath.replace(/\.glb$/i, '.etc1s_tmp.glb');
+    // 1. UASTC (+ RDO + Zstd) for normal & occlusion maps
     runGltfTransformCli(
       [
         'uastc',
         tmpMid,
         tmpUastc,
         '--slots',
-        '{normalTexture,occlusionTexture,metallicRoughnessTexture}',
+        '{normalTexture,occlusionTexture}',
         '--level',
         String(cfg.uastcLevel),
+        '--rdo',
+        '--rdo-lambda',
+        '1.5',
         '--zstd',
         '18',
       ],
       envWithToktx,
     );
-    // 2. ETC1S for sRGB color/albedo maps (baseColor, emissive)
+    // 2. ETC1S for sRGB color/albedo maps & scalar metallicRoughness maps
     runGltfTransformCli(
       [
         'etc1s',
         tmpUastc,
-        outPath,
+        tmpEtc1s,
         '--slots',
-        '{baseColorTexture,emissiveTexture}',
+        '{baseColorTexture,emissiveTexture,metallicRoughnessTexture}',
         '--quality',
         String(cfg.etc1sQuality),
       ],
       envWithToktx,
     );
+    // 3. Apply Meshopt compression AFTER KTX2 so EXT_meshopt_compression is preserved in final GLB
+    runGltfTransformCli(['meshopt', tmpEtc1s, outPath, '--level', 'medium'], envWithToktx);
 
     fs.rmSync(tmpMid, { force: true });
     fs.rmSync(tmpUastc, { force: true });
+    fs.rmSync(tmpEtc1s, { force: true });
   } else if (!skipKtx2 && !toktxBin) {
     console.warn(`[${tierName}] toktx not found; skipped KTX2 transcoding. Install KTX-Software on G:\\tools\\KTX-Software.`);
   }
