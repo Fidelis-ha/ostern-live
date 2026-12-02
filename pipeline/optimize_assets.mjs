@@ -1,0 +1,211 @@
+#!/usr/bin/env node
+/**
+ * Asset Optimization Pipeline (PROJEKT_BIBEL.md §2 & §6)
+ *
+ * Processes a source GLB into quality tiers (low=512, medium=1024, high=2048):
+ *   - dedup, prune, GPU instancing (EXT_mesh_gpu_instancing)
+ *   - Meshopt compression (EXT_meshopt_compression)
+ *   - KTX2 textures via toktx / @gltf-transform/cli:
+ *       * UASTC for normal / occlusion / metallicRoughness / lightmap textures
+ *       * ETC1S for baseColor / albedo textures
+ *
+ * Usage:
+ *   node pipeline/optimize_assets.mjs --input <src.glb> --out-dir <dir> [--name env] [--tiers low,medium,high] [--skip-ktx2]
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { NodeIO } from '@gltf-transform/core';
+import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
+import { dedup, prune, instance, meshopt, textureCompress } from '@gltf-transform/functions';
+
+const TIER_CONFIG = {
+  low: { suffix: 'low', maxTexSize: 512, etc1sQuality: 128, uastcLevel: 2 },
+  medium: { suffix: 'med', maxTexSize: 1024, etc1sQuality: 192, uastcLevel: 2 },
+  high: { suffix: 'high', maxTexSize: 2048, etc1sQuality: 224, uastcLevel: 3 },
+};
+
+function parseArgs(argv) {
+  const opts = {
+    input: null,
+    outDir: null,
+    name: null,
+    tiers: ['low', 'medium', 'high'],
+    skipKtx2: false,
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i];
+    if (a === '--input' || a === '-i') opts.input = argv[++i];
+    else if (a === '--out-dir' || a === '-o') opts.outDir = argv[++i];
+    else if (a === '--name' || a === '-n') opts.name = argv[++i];
+    else if (a === '--tiers') opts.tiers = argv[++i].split(',').map((s) => s.trim()).filter(Boolean);
+    else if (a === '--skip-ktx2') opts.skipKtx2 = true;
+    else if (a === '--help' || a === '-h') {
+      console.log('Usage: node pipeline/optimize_assets.mjs --input <src.glb> --out-dir <dir> [--name env] [--tiers low,medium,high] [--skip-ktx2]');
+      process.exit(0);
+    }
+  }
+  return opts;
+}
+
+function findToktx() {
+  const candidates = [
+    process.env.TOKTX_PATH,
+    'G:\\tools\\KTX-Software\\bin\\toktx.exe',
+    'G:\\tools\\ktx\\bin\\toktx.exe',
+    'toktx',
+  ].filter(Boolean);
+  for (const bin of candidates) {
+    try {
+      const res = spawnSync(bin, ['--version'], { stdio: 'pipe' });
+      if (res.status === 0) return bin;
+    } catch {
+      // try next
+    }
+  }
+  return null;
+}
+
+function runGltfTransformCli(args, envExtra = {}) {
+  const npxCmd = process.platform === 'win32' ? 'npx.cmd' : 'npx';
+  execFileSync(npxCmd, ['gltf-transform', ...args], {
+    stdio: 'inherit',
+    env: { ...process.env, ...envExtra },
+  });
+}
+
+async function optimizeTier(inputPath, outPath, tierName, cfg, toktxBin, skipKtx2) {
+  console.log(`\n[${tierName}] Optimizing ${path.basename(inputPath)} -> ${path.basename(outPath)} (maxTex=${cfg.maxTexSize}px)...`);
+
+  let meshoptEncoder = null;
+  let meshoptDecoder = null;
+  try {
+    const mod = await import('meshoptimizer');
+    meshoptEncoder = mod.MeshoptEncoder;
+    meshoptDecoder = mod.MeshoptDecoder;
+    await meshoptEncoder.ready;
+    await meshoptDecoder.ready;
+  } catch {
+    console.warn(`[${tierName}] meshoptimizer package not found; skipping meshopt compression in JS pass.`);
+  }
+
+  const io = new NodeIO().registerExtensions(ALL_EXTENSIONS);
+  const deps = {};
+  if (meshoptEncoder) deps['meshopt.encoder'] = meshoptEncoder;
+  if (meshoptDecoder) deps['meshopt.decoder'] = meshoptDecoder;
+  if (Object.keys(deps).length > 0) io.registerDependencies(deps);
+
+  const doc = await io.read(inputPath);
+
+  const transforms = [
+    dedup(),
+    prune(),
+    instance({ min: 2 }),
+  ];
+
+  // Resize textures to tier max resolution if sharp is available
+  try {
+    const sharpMod = await import('sharp');
+    transforms.push(
+      textureCompress({
+        encoder: sharpMod.default,
+        resize: [cfg.maxTexSize, cfg.maxTexSize],
+      }),
+    );
+  } catch {
+    console.warn(`[${tierName}] sharp not installed; texture resize will be handled by gltf-transform CLI if available.`);
+  }
+
+  if (meshoptEncoder) {
+    transforms.push(meshopt({ encoder: meshoptEncoder, level: 'medium' }));
+  }
+
+  await doc.transform(...transforms);
+
+  const tmpMid = skipKtx2 || !toktxBin ? outPath : outPath.replace(/\.glb$/i, '.pre_ktx2.glb');
+  await io.write(tmpMid, doc);
+
+  if (!skipKtx2 && toktxBin) {
+    const toktxDir = path.dirname(toktxBin);
+    const pathSep = process.platform === 'win32' ? ';' : ':';
+    const envWithToktx = toktxDir && toktxDir !== '.'
+      ? { PATH: `${toktxDir}${pathSep}${process.env.PATH || ''}` }
+      : {};
+
+    const tmpUastc = outPath.replace(/\.glb$/i, '.uastc_tmp.glb');
+    // 1. UASTC for linear data maps (normal, occlusion, metallicRoughness, lightmaps)
+    runGltfTransformCli(
+      [
+        'uastc',
+        tmpMid,
+        tmpUastc,
+        '--slots',
+        '{normalTexture,occlusionTexture,metallicRoughnessTexture}',
+        '--level',
+        String(cfg.uastcLevel),
+        '--zstd',
+        '18',
+      ],
+      envWithToktx,
+    );
+    // 2. ETC1S for sRGB color/albedo maps (baseColor, emissive)
+    runGltfTransformCli(
+      [
+        'etc1s',
+        tmpUastc,
+        outPath,
+        '--slots',
+        '{baseColorTexture,emissiveTexture}',
+        '--quality',
+        String(cfg.etc1sQuality),
+      ],
+      envWithToktx,
+    );
+
+    fs.rmSync(tmpMid, { force: true });
+    fs.rmSync(tmpUastc, { force: true });
+  } else if (!skipKtx2 && !toktxBin) {
+    console.warn(`[${tierName}] toktx not found; skipped KTX2 transcoding. Install KTX-Software on G:\\tools\\KTX-Software.`);
+  }
+
+  const sizeMb = (fs.statSync(outPath).size / (1024 * 1024)).toFixed(2);
+  console.log(`[${tierName}] Wrote ${outPath} (${sizeMb} MB)`);
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2));
+  if (!opts.input || !opts.outDir) {
+    console.error('ERROR: --input and --out-dir are required.');
+    console.error('Example: node pipeline/optimize_assets.mjs --input blender/env_raw.glb --out-dir public/scenes/hof-am-brunnen --name env');
+    process.exit(1);
+  }
+
+  const inputPath = path.resolve(process.cwd(), opts.input);
+  const outDir = path.resolve(process.cwd(), opts.outDir);
+  const baseName = opts.name || path.basename(inputPath, path.extname(inputPath));
+
+  if (!fs.existsSync(inputPath)) {
+    console.error(`ERROR: Input GLB not found: ${inputPath}`);
+    process.exit(1);
+  }
+
+  fs.mkdirSync(outDir, { recursive: true });
+  const toktxBin = findToktx();
+  console.log(`toktx: ${toktxBin ?? 'NOT FOUND (KTX2 pass will be skipped)'}`);
+
+  for (const tier of opts.tiers) {
+    const cfg = TIER_CONFIG[tier];
+    if (!cfg) {
+      console.error(`ERROR: Unknown tier "${tier}". Valid tiers: low, medium, high`);
+      process.exit(1);
+    }
+    const outPath = path.join(outDir, `${baseName}_${cfg.suffix}.glb`);
+    await optimizeTier(inputPath, outPath, tier, cfg, toktxBin, opts.skipKtx2);
+  }
+}
+
+main().catch((err) => {
+  console.error(err);
+  process.exit(1);
+});
