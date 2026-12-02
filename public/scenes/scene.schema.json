@@ -1,0 +1,219 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://ostern-live.de/schemas/scene.schema.json",
+  "title": "ostern-live.de Scene Manifest",
+  "description": "Schema for public/scenes/<sceneId>/scene.json according to PROJEKT_BIBEL.md §4 and §5.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "title",
+    "timeOfDay",
+    "location",
+    "environment",
+    "characters",
+    "zones",
+    "audio",
+    "player"
+  ],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[a-z0-9]+(?:-[a-z0-9]+)*$",
+      "description": "Kebab-case scene ID matching public/scenes/<id>/."
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "timeOfDay": {
+      "type": "string",
+      "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$",
+      "description": "24-hour HH:MM time string."
+    },
+    "location": {
+      "type": "string",
+      "minLength": 1
+    },
+    "legacy": {
+      "type": "boolean",
+      "description": "True when referencing pre-M1 legacy assets."
+    },
+    "environment": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["tiers", "hdri", "sun"],
+      "properties": {
+        "tiers": {
+          "$ref": "#/$defs/tierMap"
+        },
+        "lightmaps": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "low": { "type": "string", "minLength": 1 },
+            "medium": { "type": "string", "minLength": 1 },
+            "high": { "type": "string", "minLength": 1 }
+          }
+        },
+        "lightmapIntensity": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5
+        },
+        "hdri": {
+          "type": "string",
+          "minLength": 1
+        },
+        "groundAo": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sun": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["direction", "intensity", "color"],
+          "properties": {
+            "direction": {
+              "type": "array",
+              "items": { "type": "number" },
+              "minItems": 3,
+              "maxItems": 3
+            },
+            "intensity": {
+              "type": "number",
+              "minimum": 0
+            },
+            "color": {
+              "type": "string",
+              "pattern": "^#[0-9a-fA-F]{6}$"
+            }
+          }
+        }
+      }
+    },
+    "characters": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "asset", "spawn", "defaultClip", "role"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^(NPC|ANIMAL)_[A-Za-z0-9_]+$"
+          },
+          "asset": {
+            "type": "string",
+            "minLength": 1
+          },
+          "tierAssets": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "low": { "type": "string", "minLength": 1 },
+              "medium": { "type": "string", "minLength": 1 },
+              "high": { "type": "string", "minLength": 1 }
+            }
+          },
+          "spawn": {
+            "type": "string",
+            "minLength": 1
+          },
+          "defaultClip": {
+            "type": "string",
+            "minLength": 1
+          },
+          "voiceSet": {
+            "type": "string",
+            "minLength": 1
+          },
+          "role": {
+            "type": "string",
+            "enum": ["hero", "npc", "passerby", "animal"]
+          }
+        }
+      }
+    },
+    "zones": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["id", "poi", "radius"],
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "poi": {
+            "type": "string",
+            "minLength": 1
+          },
+          "radius": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          },
+          "ambient": {
+            "type": "array",
+            "items": { "type": "string", "minLength": 1 }
+          }
+        }
+      }
+    },
+    "dialog": {
+      "type": "string",
+      "minLength": 1
+    },
+    "audio": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["voices"],
+      "properties": {
+        "voices": {
+          "type": "string",
+          "minLength": 1
+        },
+        "ambient": {
+          "type": "string",
+          "minLength": 1
+        }
+      }
+    },
+    "player": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["spawn", "eyeHeight"],
+      "properties": {
+        "spawn": {
+          "type": "string",
+          "minLength": 1
+        },
+        "eyeHeight": {
+          "type": "number",
+          "minimum": 0.5,
+          "maximum": 2.5
+        }
+      }
+    },
+    "demo": {
+      "type": "string",
+      "minLength": 1
+    }
+  },
+  "$defs": {
+    "tierMap": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["low", "medium", "high"],
+      "properties": {
+        "low": { "type": "string", "minLength": 1 },
+        "medium": { "type": "string", "minLength": 1 },
+        "high": { "type": "string", "minLength": 1 }
+      }
+    }
+  }
+}

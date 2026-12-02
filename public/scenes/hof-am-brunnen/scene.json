@@ -1,0 +1,134 @@
+{
+  "$schema": "../scene.schema.json",
+  "id": "hof-am-brunnen",
+  "title": "Hof am Brunnen",
+  "timeOfDay": "08:14",
+  "location": "Jerusalem · Hof am Brunnen",
+  "legacy": true,
+  "environment": {
+    "tiers": {
+      "low": "legacy/innenhof.glb",
+      "medium": "legacy/innenhof.glb",
+      "high": "legacy/innenhof.glb"
+    },
+    "lightmapIntensity": 1.0,
+    "hdri": "../../shared/hdri/morning_sky.hdr",
+    "groundAo": "legacy/courtyard_ao.jpg",
+    "sun": {
+      "direction": [-0.4, -0.8, -0.3],
+      "intensity": 3.2,
+      "color": "#fff6ea"
+    }
+  },
+  "characters": [
+    {
+      "id": "NPC_Messenger",
+      "asset": "legacy/innenhof.glb",
+      "spawn": "NPC_Messenger",
+      "defaultClip": "Talk_Urgent",
+      "voiceSet": "messenger",
+      "role": "hero"
+    },
+    {
+      "id": "NPC_Listener",
+      "asset": "legacy/innenhof.glb",
+      "spawn": "NPC_Listener",
+      "defaultClip": "Idle_Still",
+      "voiceSet": "listener",
+      "role": "hero"
+    },
+    {
+      "id": "NPC_Well_1",
+      "asset": "legacy/innenhof.glb",
+      "spawn": "NPC_Well_1",
+      "defaultClip": "Chat_Well_1",
+      "voiceSet": "well",
+      "role": "npc"
+    },
+    {
+      "id": "NPC_Well_2",
+      "asset": "legacy/innenhof.glb",
+      "spawn": "NPC_Well_2",
+      "defaultClip": "Chat_Well_2",
+      "voiceSet": "well",
+      "role": "npc"
+    },
+    {
+      "id": "NPC_Well_3",
+      "asset": "legacy/innenhof.glb",
+      "spawn": "NPC_Well_3",
+      "defaultClip": "Chat_Well_3",
+      "role": "npc"
+    },
+    {
+      "id": "NPC_Carpenter",
+      "asset": "legacy/innenhof.glb",
+      "spawn": "NPC_Carpenter",
+      "defaultClip": "Work_Carpenter",
+      "voiceSet": "carpenter",
+      "role": "npc"
+    },
+    {
+      "id": "NPC_Grain",
+      "asset": "legacy/innenhof.glb",
+      "spawn": "NPC_Grain",
+      "defaultClip": "Sort_Grain",
+      "voiceSet": "grain",
+      "role": "npc"
+    },
+    {
+      "id": "NPC_Helper",
+      "asset": "legacy/innenhof.glb",
+      "spawn": "NPC_Helper",
+      "defaultClip": "Idle_Helper",
+      "role": "npc"
+    },
+    {
+      "id": "NPC_Passerby_1",
+      "asset": "legacy/innenhof.glb",
+      "spawn": "NPC_Passerby_1",
+      "defaultClip": "Walk_Passerby_1",
+      "role": "passerby"
+    },
+    {
+      "id": "NPC_Passerby_2",
+      "asset": "legacy/innenhof.glb",
+      "spawn": "NPC_Passerby_2",
+      "defaultClip": "Walk_Passerby_2",
+      "role": "passerby"
+    }
+  ],
+  "zones": [
+    {
+      "id": "WaterTrough",
+      "poi": "WaterTrough",
+      "radius": 3.5,
+      "ambient": ["water_spill_loop"]
+    },
+    {
+      "id": "CourtyardWell",
+      "poi": "CourtyardWell",
+      "radius": 3.5,
+      "ambient": ["chickens_goat_loop"]
+    },
+    {
+      "id": "CarpenterBench",
+      "poi": "CarpenterBench",
+      "radius": 3.5,
+      "ambient": ["carpenter_work_loop"]
+    },
+    {
+      "id": "GrainCorner",
+      "poi": "GrainCorner",
+      "radius": 3.5
+    }
+  ],
+  "audio": {
+    "voices": "legacy/audio/voices/voices_manifest.json"
+  },
+  "player": {
+    "spawn": "SPAWN_Player",
+    "eyeHeight": 1.62
+  },
+  "demo": "legacy/demo/ostern-live-demo-9x16.mp4"
+}
