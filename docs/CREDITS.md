@@ -16,7 +16,20 @@
 | **Visemes 01** (`visemes01.zip`) | `blender/mh_cc0_packs/visemes01/`, `G:\tools\mpfb2_data\` | Mika Suominen (MakeHuman Community) | **CC0 1.0** (laut `packs/visemes01.json`) | Geprüft |
 | **Rohdaten `blender/mpfb_data/`** (`base.obj`, `*.target.gz`, `brown_eye.png`, `mpfb_*.jpg`, `sss.png`) | `blender/mpfb_data/` | MakeHuman / MPFB2 Base Data | **CC0 1.0** (MPFB2/MakeHuman CC0-Daten) | Legacy-Ablage; ab M1 über echte MPFB2-Extension ersetzen |
 
-## 2. 3D-Umgebung, Props & Texturen (`public/scenes/hof-am-brunnen/legacy/`, `blender/`)
+## 2. M0 Look-Spike – Poly Haven & MPFB2 CC0-Assets (`public/scenes/hof-am-brunnen/spike/`, `blender/hof-am-brunnen_master.blend`)
+
+| Asset | Pfad / Verwendung | Quelle / Urheber | Lizenz | Status |
+|---|---|---|---|---|
+| **HDRI `qwantani_morning_puresky`** (2K) | `blender/spike_tex/qwantani_morning_puresky_2k.hdr` (Cycles-Weltlicht, Lightmap-Bake & SH-LightProbe) | Jarod Guest – `https://polyhaven.com/a/qwantani_morning_puresky` | **CC0 1.0** | Geprüft (M0) |
+| **PBR-Textur `rock_surface`** (2K) | Kalkstein-Quadermauerwerk (`MAT_Limestone`), Wassertrog (`MAT_TroughStone`), Tonkrug-Feinkorn (`MAT_TerracottaClay`) | Amal Kumar – `https://polyhaven.com/a/rock_surface` | **CC0 1.0** | Geprüft (M0) |
+| **PBR-Textur `plaster_stone_wall_02`** (2K) | Kalkmörtel-Kern (`MAT_LimeMortar`) & Kalkstein-Mikrostruktur | Charlotte Baglioni – `https://polyhaven.com/a/plaster_stone_wall_02` | **CC0 1.0** | Geprüft (M0) |
+| **PBR-Textur `dirt`** (2K) | Gestampfte, staubige Hoferde mit Steinchen (`MAT_DustyEarth`) | Charlotte Baglioni – `https://polyhaven.com/a/dirt` | **CC0 1.0** | Geprüft (M0) |
+| **PBR-Textur `plank_flooring_03`** (2K) | Verwittertes Holzvordach, Holzsturz, Tür & Fenstergitter (`MAT_WeatheredTimber`) | Jenelle van Heerden, Matterfield – `https://polyhaven.com/a/plank_flooring_03` | **CC0 1.0** | Geprüft (M0) |
+| **PBR-Textur `riet_01`** (2K) | Geflochtene Körbe (`PROP_Basket_1`, `PROP_Basket_2`, `MAT_WovenWicker`) | Rob Tuytel – `https://polyhaven.com/a/riet_01` | **CC0 1.0** | Geprüft (M0) |
+| **MPFB2 Sub-Assets `NPC_Messenger` (Büste)** | `messenger_bust_{low,med,high}.glb` (`young_caucasian_female2`, `middleage_caucasian_female`, `eyes/high-poly`, `eyelashes02`, `eyebrow002`, `ponytail01`, `teeth_shape01`, `tongue01`, `faceunits01`, `visemes01`) | MakeHuman Community / Mika Suominen (`makehumancommunity.org`) | **CC0 1.0** | Geprüft (M0) |
+| **Eigenmodellierte M0-Geometrie & Prozedur-Leinen** | `ENV_*`, `PROP_SpilledPitcher`, `PROP_Basket_1..2`, `NPC_Messenger_Headscarf`, `NPC_Messenger_Tunic` | Eigenwerk in Blender 5.3 (`hof-am-brunnen_master.blend`) | Projektlizenz (MIT) | Geprüft (M0) |
+
+## 3. Legacy-3D-Umgebung, Props & Texturen (`public/scenes/hof-am-brunnen/legacy/`, `blender/innenhof_master.blend`)
 
 | Asset | Pfad | Quelle / Urheber | Lizenz | Status |
 |---|---|---|---|---|
