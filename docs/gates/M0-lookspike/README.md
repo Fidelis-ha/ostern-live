@@ -1,5 +1,9 @@
 # Gate-Protokoll M0 „Look-Spike“ (`ostern-live.de`)
 
+> [!IMPORTANT]
+> **Gate-Abnahme (03.12.2026): Bedingte Freigabe → Korrekturschleife M0.5 (`Prompt 02b`, `DEC-012`, `DEC-013`).**
+> Architektur-Lichtstimmung, neutrale Kalkstein-Farbkalibrierung und Budgets sind bestätigt. Vor dem Ausbau von M2/M3 werden im M0.5-Korrektur-Spike gezielt behoben: (1) einheitliche realistische Charakter-Pipeline für **alle 10 Personen** statt nur 2 Helden inkl. Stoff-Kopftuch, Haaransatz, Lid-Occlusion & 3-m-Gesichts-Schatten-Frustum, (2) Lehmputz-Übergänge, lokale Trog-Reflection-Probe + transparenter Wasserstrahl, lesbarer Türinnenraum & gebackene Prop-AO, (3) echter Hardware-WebGPU-Nachweis, korrekter DrawCall-Zähler, `mediaRecorderBytes > 0` in jedem Lauf sowie Git-Prüfung auf Vollständigkeit von `env_med.glb`/`env_high.glb`.
+
 - **Datum:** 02.12.2026
 - **Rolle:** 3D-Artist & Technical Artist (Carbon)
 - **Master-Quelldatei (lokal, nicht in Git):** `blender/hof-am-brunnen_master.blend` (Collections: `ENV`, `PROPS`, `NPC`, `HELPERS`)

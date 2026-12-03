@@ -100,6 +100,7 @@ async function optimizeTier(inputPath, outPath, tierName, cfg, toktxBin, skipKtx
 
   const transforms = [
     dedup(),
+    // Preserve UV1 (lightmaps), COLOR_0 (weathering), and morph-target/shapekey attributes on rigged characters
     prune({
       keepAttributes: true,
       keepLeaves: true,
@@ -139,14 +140,14 @@ async function optimizeTier(inputPath, outPath, tierName, cfg, toktxBin, skipKtx
 
     const tmpUastc = outPath.replace(/\.glb$/i, '.uastc_tmp.glb');
     const tmpEtc1s = outPath.replace(/\.glb$/i, '.etc1s_tmp.glb');
-    // 1. UASTC (+ RDO + Zstd) for normal & occlusion maps
+    // 1. UASTC (+ RDO + Zstd) for non-color data maps: normal, occlusion & metallicRoughness (Bibel §2 / DEC-004)
     runGltfTransformCli(
       [
         'uastc',
         tmpMid,
         tmpUastc,
         '--slots',
-        '{normalTexture,occlusionTexture}',
+        '{normalTexture,occlusionTexture,metallicRoughnessTexture}',
         '--level',
         String(cfg.uastcLevel),
         '--rdo',
@@ -157,14 +158,14 @@ async function optimizeTier(inputPath, outPath, tierName, cfg, toktxBin, skipKtx
       ],
       envWithToktx,
     );
-    // 2. ETC1S for sRGB color/albedo maps & scalar metallicRoughness maps
+    // 2. ETC1S for sRGB color/albedo & emissive maps
     runGltfTransformCli(
       [
         'etc1s',
         tmpUastc,
         tmpEtc1s,
         '--slots',
-        '{baseColorTexture,emissiveTexture,metallicRoughnessTexture}',
+        '{baseColorTexture,emissiveTexture}',
         '--quality',
         String(cfg.etc1sQuality),
       ],

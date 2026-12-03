@@ -2,7 +2,7 @@
 
 > Dieses Dokument ist der **gemeinsame Vertrag** zwischen allen Agenten (Antigravity/Carbon, AI Studio/Neon, Hydrogen, OpenCode/DeepSeek).
 > Wer davon abweichen will, schreibt einen Änderungsvorschlag in `docs/DECISIONS.md` und wartet auf Freigabe des Projektleiters.
-> Stand: 02.12.2026 · Ziel: Präsentations-Demo bis 31.01.2027, öffentliche Vollversion (mehrere Szenen) zu Ostern (28.03.2027).
+> Stand: 03.12.2026 · Ziel: Präsentations-Demo bis 31.01.2027, öffentliche Vollversion (mehrere Szenen) zu Ostern (28.03.2027).
 
 ---
 
@@ -119,29 +119,30 @@ Jede Szene ist ein eigenständiges Paket unter `public/scenes/<sceneId>/`. Die E
 | Stufe | Zielgeräte | Renderauflösung | Schatten | Post | Env-Texturen | Figuren |
 |---|---|---|---|---|---|---|
 | **Low** | ältere Geräte, Stromsparmodus | DPR 1.0, dynamisch bis 0.7 | Lightmap + Blob-Schatten | keine | 512 | LOD1/LOD2 |
-| **Medium** (Referenz: Galaxy A54/A55, Pixel 7a, iPhone 12) | 30 FPS stabil | DPR 1.5, dynamisch | Lightmap + Echtzeit-Sonnenschatten nur für Figuren (1024) | SMAA | 1K | Helden LOD0 nah / LOD1 fern, NPC LOD1 |
+| **Medium** (Referenz: Galaxy A54/A55, Pixel 7a, iPhone 12) | 30 FPS stabil | DPR 1.5, dynamisch | Lightmap + Echtzeit-Sonnenschatten für Figuren (1024, lokaler 3–4-m-Gesichts-Frustum) | SMAA | 1K | Helden LOD0 nah / LOD1 fern · Nebenfiguren LOD0 nah / LOD1 mittel / LOD2 fern |
 | **High** | aktuelle Flaggschiffe, Desktop | DPR 2.0 | 2048, weich | SMAA + GTAO | 2K Hauptbereich | LOD0 |
 | **Ultra** (nur HQ-Export, offline) | jedes Gerät, nicht in Echtzeit | 1080×1920, 2× Supersampling | 4096, weich | GTAO hoch, SSR auf Wasser, 8 temporale Subframes | 2K | LOD0 überall |
 
 - Stufe wird beim Start per `detect-gpu` + Netz (`effectiveType`, `saveData`) gewählt und zur Laufzeit per FPS-Regler (Auflösung zuerst, dann Effekte) angepasst. Nutzer kann manuell überschreiben.
 - **Budgets Medium:** sichtbare Dreiecke ≤ 300k, Draw Calls ≤ 150, GPU-Texturspeicher ≤ 180 MB.
-- **Polygone:** Helden LOD0 ≤ 35k (inkl. Kleidung/Haar), LOD1 ≤ 12k · Hintergrund-NPC LOD0 ≤ 12k, LOD1 ≤ 5k, LOD2 ≤ 2k · Umgebung Medium ≤ 150k.
+- **Polygone:** Helden LOD0 ≤ 32k (inkl. Kleidung/Haar), LOD1 ≤ 12k · Realistische Nebenfiguren LOD0 ≤ 20k (Nahbereich), LOD1 ≤ 10k (4–12 m), LOD2 ≤ 3k (> 15 m) · Umgebung Medium ≤ 150k.
 - **Download:** bis spielbar ≤ 15 MB (Low/Medium-Basis), Medium komplett ≤ 45 MB, High ≤ 90 MB; Rest wird nachgestreamt.
 
 ## 7. Licht-Pipeline
 
-- Umgebung: Licht (Sonne + HDRI-Himmel + Bounce + AO) in **Blender Cycles auf UV1 gebacken** → Lightmaps (KTX2). Kein Echtzeit-Schatten für statische Geometrie.
-- Figuren & bewegte Objekte: Sonne als `DirectionalLight` (Schatten nur auf Boden-Shadowcatcher), indirektes Licht über Light-Probe (SH aus HDRI + gebackener Hof-Umgebung).
+- Umgebung: Licht (Sonne + HDRI-Himmel + Bounce + AO) in **Blender Cycles auf UV1 gebacken** → Lightmaps (KTX2). Kein Echtzeit-Schatten für statische Geometrie. Bewegliche `PROP_*`-Objekte erhalten eine eigene gebackene Objekt-AO (`occlusionTexture`) auf UV0.
+- Reflektierende Wasserflächen (Steintrog, Brunnen): lokale gebackene **Umgebungs-Reflection-Probe (CubeMap / PMREM)** direkt an der Wasserposition, damit heller Himmel vs. verschattete Kalksteinwand realistisch im Wasser spiegeln.
+- Figuren & bewegte Objekte: Sonne als `DirectionalLight` mit **dediziertem lokalem `1024×1024`-Schatten-Frustum (3–4 m Radius um die nahe Dialog-Figur / Spieler)** für echte Selbstverschattung im Gesicht (Kopftuchkante, Augenhöhlen, Nase, Oberlippe) sowie Schatten auf dem Boden-Shadowcatcher; indirektes Licht über Light-Probe (L2-SH aus HDRI + gebackener Hof-Umgebung).
 - Weißabgleich neutral (Tageslicht ~5600 K), Belichtung so, dass Kalkstein hell-grau-beige wirkt (Referenz: Konzeptbild), ACES/AgX-Tonemapping neutral, **kein Grading**.
 
-## 8. Figuren-Spezifikation (MPFB2, professionell aufgewertet)
+## 8. Figuren-Spezifikation (einheitlicher Fotorealismus für alle 10 Personen)
 
-- Basis MPFB2 (Blender), individuelle Proportionen & Gesichter nach Referenzblättern (Nano Banana Pro), mediterrane/levantinische Erscheinung, Alter/Typ je Rolle.
-- Haut: hochwertige Haut-Albedo/Normal/Roughness inkl. Poren, Subsurface-Anmutung über Farbe (kein echtes SSS in Echtzeit), Augen mit Cornea-Glanz, Wimpern, Augenbrauen als Haarkarten.
-- Haare/Bärte: Haarkarten (Hair Cards) mit Alpha, keine Partikelhaare im Export.
-- Kleidung: in Blender modelliert + Cloth-Simulation für natürlichen Faltenwurf (gebacken), Leinen/Wolle-PBR mit Abnutzung, Staub am Saum; Kleidung auf dasselbe Skelett geskinnt.
-- Rig: MPFB2-Standard-Skelett (einheitlich für alle Figuren → Animationen teilbar), Gesichts-Shapekeys gemäß Abschnitt 5.
-- Animationen: Video-Mocap aus Veo-Referenzvideos (Rokoko Vision Free / GVHMR), ergänzt durch Mixamo; Blickrichtung (Kopf/Augen) wird zur Laufzeit per Look-At überlagert.
+- **Kein Stilbruch zwischen Helden und Nebenfiguren:** Alle 10 Figuren nutzen **dieselbe realistische Charakter-Pipeline** und **dasselbe einheitliche Skelett** (Details siehe `docs/DECISIONS.md` `DEC-012`). Die Budget-Skalierung erfolgt ausschließlich über LODs (`LOD0`/`LOD1`/`LOD2`) und Textur-Tiers (`2K` Heldenkopf / `1K` Nebenfiguren-Kopf + geteilte Kleidungs-Atlanten).
+- **Basis-Pipeline (Option A, Standard ab M0.5 – 0 € & GitHub-kompatibel):** Sauberes, topologie-identisches **CC0-Master-Kopf- & Körper-Template** (auf Basis *Blender Studio Human Base Meshes CC0* oder geprüfter *Sketchfab CC-BY*-Kopfscans) mit **eigener 1:1-Kopf-UV-Insel** (volle 2K/1K-Texeldichte nur für Kopf/Hals statt ~420 px Full-Body-UV). Optionale 3D-Formübertragung (`Shrinkwrap`/Morph) aus kostenlosen Open-Weights-KI-Modellen (*Hunyuan3D 2.1* / *TRELLIS*) anhand der 30 Referenzfotos in `docs/art/refs/characters/`. *(Fallback Option B – Reallusion CC4/5 1-Monats-Abo – nur falls Gate M0.5 im Close-up < 1,2 m nicht überzeugt; proprietäre GLBs dürfen in diesem Fall NICHT ins öffentliche GitHub, sondern nur privat + über Cloudflare R2 ausgeliefert werden.)*
+- **Gesichts- & Augen-Realismus:** Asymmetrische levantinische Gesichtszüge nach Figurenkarten, Poren-/Fältchen-Normals, Haut-Farbzonen + dezenter TSL-Terminator-Warmton (kein echtes Echtzeit-SSS), ausmodellierte Lidkante & Tränenkarunkel, dunkle obere **Lid-Occlusion-Karte** (gegen unnatürlich leuchtende Augen), feuchte Cornea (`IOR 1.376`) und realistisch abgedunkelte Mundhöhle mit natürlichen Zähnen.
+- **Haare & Kleidung:** Sichtbarer Haaransatz bzw. Unterhaube unter dem Kopftuch (Haarkarten mit Alpha, keine Partikelhaare); mehrlagig drapierte, per Cloth-Simulation gefaltete Kleidung des 1. Jh. mit grober Leinen-/Woll-Webstruktur-PBR, Falten-AO und Staub am Saum – niemals glatte, texturlose Hüllen.
+- **Rig & Animationen:** Einheitliches Master-Skelett für alle 10 Figuren (Animationen 100 % teilbar), alle 16 Rhubarb-/ARKit-Gesichts-Shapekeys gemäß Abschnitt 5 (einmal auf dem Master-Kopf gebaut und topologie-identisch geteilt). Video-Mocap aus Veo-Referenzvideos (Rokoko Vision Free / GVHMR), ergänzt durch Mixamo; Blickrichtung (Kopf/Augen) wird zur Laufzeit per Look-At überlagert.
+- **Lizenz-Schutz (zwingend):** Keine Non-Commercial-Assets (*3DScanStore Free*, *FLAME-NC/MICA/HRN+InsightFace*, *Meshy/Tripo Free*) und keine EULA-beschränkten Assets (*MetaHuman*, *CC4*) in einem öffentlichen GitHub-Repository.
 
 ## 9. Dialog-, Audio- & Untertitel-Spezifikation
 

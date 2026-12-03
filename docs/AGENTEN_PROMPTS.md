@@ -11,15 +11,16 @@ Grundlage: [PROJEKT_BIBEL.md](./PROJEKT_BIBEL.md) · Plan: [ostern-live_Konzept.
 |---|---|---|---|---|---|
 | 01 | Fundament & Repo-Umbau | Neon · Antigravity | M0 | – | 03, 04 |
 | 02 | Look-Spike | Carbon · Antigravity + Blender-MCP | M0 | 01 | 03, 04 |
+| 02b | M0.5 Korrektur-Spike (Look, Master-Figur & WebGPU) | Carbon · Antigravity + Blender-MCP | M0.5 | 02, 04, DEC-012/013 | 05, 06, 11 |
 | 03 | Drehbuch & Ink-Dialoge | Neon · AI Studio | M1 | Bibel gepusht | 01, 02 |
 | 04 | Art-Bible & Referenzbilder | Neon + Nano Banana Pro · AI Studio | M1 | Bibel gepusht | 01–03 |
-| 05 | Veo-Mocap-Referenzvideos | Veo · Gemini-App/Flow (du) | M1 | 04 | 06, 07 |
-| 06 | Stimmen & Lippensync-Pipeline | Hydrogen · Antigravity | M1 | 03 freigegeben | 07, 11 |
-| 07 | Umgebung komplett | Carbon · Antigravity + Blender-MCP | M2 | Gate 02 | 06, 08, 11–13 |
-| 08 | Hauptfiguren | Carbon · Antigravity + Blender-MCP | M3 | 04, Gate 02 | 11–13 |
-| 09 | Hintergrund-NPCs & Tiere | Carbon · Antigravity + Blender-MCP | M3 | 08 | 11–13 |
+| 05 | Veo-Mocap-Referenzvideos | Veo · Gemini-App/Flow (du) | M1 | 04 | 02b, 06, 07, 11 |
+| 06 | Stimmen & Lippensync-Pipeline | Hydrogen · Antigravity | M1 | 03 freigegeben | 02b, 05, 07, 11 |
+| 07 | Umgebung komplett | Carbon · Antigravity + Blender-MCP | M2 | Gate 02b (M0.5) | 06, 08, 11–13 |
+| 08 | Hauptfiguren (Master-Pipeline) | Carbon · Antigravity + Blender-MCP | M3 | 04, Gate 02b (M0.5) | 11–13 |
+| 09 | Alle weiteren 8 realistischen Personen & Tiere | Carbon · Antigravity + Blender-MCP | M3 | 08 | 11–13 |
 | 10 | Mocap-Retargeting & Animationen | Carbon · Antigravity + Blender-MCP | M3 | 05, 08, 09 | 11–13 |
-| 11 | Engine-Refactor, Rendering, Steuerung | Neon · AI Studio | M4 | 01 | 07–10 |
+| 11 | Engine-Refactor, Rendering, Steuerung | Neon · AI Studio | M4 | 01 | 02b, 05–10 |
 | 12 | Dialoge, Audio-Mix, NPC-Verhalten | Neon · AI Studio | M4 | 11, 03 | 07–10 |
 | 13 | Aufnahme, HQ-Export, Editor, Archiv | Neon · AI Studio | M4 | 11 | 07–10, 12 |
 | 14 | Integration, Demo-Clip & MP4 | Neon · Antigravity | M5 | 06–13 | – |
@@ -71,6 +72,38 @@ Umfang des Spikes (in neuer Datei blender/hof-am-brunnen_master.blend, Collectio
 9. Committe Viewer, GLBs und Gate-Dateien (nicht die .blend) und pushe.
 
 Abschlussbericht: Vergleichsbilder, was bereits Konzeptbild-Niveau hat, was nicht, und eine ehrliche Einschätzung, ob MPFB2 für Nahaufnahmen reicht (inkl. Vorschlag für Plan B).
+```
+
+## 02b · M0.5 Korrektur-Spike (Look-Parität, Master-Figur & echtes WebGPU) — Carbon · Antigravity + Blender-MCP
+
+```text
+Du bist 3D-Artist & Technical Artist für ostern-live.de. Lies zuerst docs/PROJEKT_BIBEL.md (§6, §7, §8), docs/DECISIONS.md (DEC-012, DEC-013), docs/ART_BIBLE.md, docs/gates/M0-lookspike/README.md und sieh dir Konzeptbild.jpg sowie docs/art/refs/characters/npc_messenger_* genau an. git pull --rebase.
+Meilenstein M0.5 "Korrektur-Spike": Alle im M0-Audit festgestellten Lücken zum Konzeptbild-Niveau an dem bestehenden 6x6-m-Ausschnitt und an EINER realistischen Master-Figur (NPC_Messenger) schließen, BEVOR der volle Hof (07) und alle 10 Personen (08/09) gebaut werden.
+
+Teil A – Hof-Ausschnitt auf echtes Konzeptbild-Niveau heben (in blender/hof-am-brunnen_master.blend):
+1. Mauerwerk & Lehmputz: Brich das zu gleichmäßige „Ziegelraster“ auf – unregelmäßigere Steinkanten/Fugenbreiten plus fließend überlappende, verwitterte Lehmputz-Inseln (#AE9E8B) gemäß Art-Bible §2.2, sodass Stein und Putz organisch ineinander übergehen.
+2. Lesbarer Türinnenraum: Kein absolutes #000000-Loch – abgedunkelter, aber durch schwachen Bounce lesbarer Innenraum mit erkennbarer Holzbohlentür/Rahmenstruktur.
+3. Trogwasser & Wasserstrahl: Backe eine kleine lokale Umgebungs-CubeMap/Reflection-Probe direkt über ENV_WaterTrough (für klare Spiegelung von hellem Himmel #E4ECF2 vs. dunkler Kalksteinwand im mineralisch-dunklen Trogwasser #404746). Ersetze PROP_WaterStream durch einen transparent-glänzenden Alpha-/Refraktions-Wasserstrahl mit feinem Spritzwasser-Glanz am Auftreffpunkt sowie einer dunklen, feucht glänzenden Nässe-Laufspur außen am Trogrand und am Boden.
+4. Props, Objekt-AO & Alltags-Unordnung: Backe eine eigene Objekt-AO-Map (occlusionTexture auf UV0) für PROP_SpilledPitcher und PROP_Basket_1..2; überarbeite die Körbe zu warmem, geflochtenem Stroh mit leicht ausgefransten Rändern; ergänze lose Strohhalme, kleine Holzspäne, Staubübergänge am Mauerfuß und dezente Unordnung nach Konzeptbild.jpg.
+5. Lightmaps nach den Geometrie-Updates sauber neu backen (UV1, 2K/1K/512 KTX2 UASTC).
+
+Teil B – Erste realistische Master-Figur (NPC_Messenger nach DEC-012 Option A, 0 € & GitHub-kompatibel):
+WICHTIG (Lizenz-Schutz!): Nutze KEINE Non-Commercial-Assets (kein 3DScanStore Free, kein FLAME-NC/MICA/HRN mit InsightFace-NC, kein Meshy/Tripo Free) und KEINE MetaHuman-/CC4-GLBs im öffentlichen Git. Alle neuen Fremd-Assets mit Quelle & Lizenz in docs/CREDITS.md eintragen.
+1. Topologie & Kopf-UV: Baue eine saubere, wiederverwendbare Master-Kopf- & Oberkörper-Basis auf Basis der offiziellen Blender Studio Human Base Meshes (CC0) ODER eines geprüften Sketchfab-CC0/CC-BY-Kopfes (via search_assets). Dedizierte 1:1-Kopf-UV-Insel (volle 2K-Auflösung nur für Kopf/Hals – ca. 5x schärfer als MPFB2-Standard). Optional: kostenloser 3D-Formtransfer (Shrinkwrap/Morph) aus einer Open-Weights-KI-Vorlage (Hunyuan3D 2.1 / TRELLIS) anhand von docs/art/refs/characters/npc_messenger_face_front.jpg + 3quarter.jpg auf das topologie-identische Master-Mesh.
+2. Gesicht, Augen & Mund: Asymmetrische levantinische Anatomie nach Referenzblatt, CC0-Hautporen-/Fältchen-Normals, natürliche Haut-Farbzonen (keine glatte Plastik-Haut), ausmodellierte Lidkante + Tränenkarunkel, dunkle obere Lid-Occlusion-Karte (eliminiert „glühende Puppenaugen“), dunkelbraune Iris + feuchte Cornea (IOR 1.376), abgedunkelte warme Mundhöhle mit natürlichen Zähnen (kein Blaugrau!).
+3. Haare & Kleidung (Konzeptbild-Treue!): Sichtbarer dunkelbrauner Haaransatz/Scheitel (Haarkarten mit Alpha) + feine Leinen-Innenhaube unter einem mehrlagig drapierten, per Cloth-Sim gefalteten Kopftuch + Überwurf + Tunika mit grober Leinen-/Woll-Webstruktur-PBR (docs/art/refs/fabrics/ als Vorlage), Falten-AO und Staub am Saum – kein glatter Plastik-Helm!
+4. Einheitliches Master-Skelett + alle 16 Rhubarb-/ARKit-Shapekeys (viseme_A..H, viseme_X, eyeBlink_L/R, browInnerUp, browDown, mouthSmile, mouthFrown, jawOpen). Export über pipeline/optimize_assets.mjs (Shapekeys & metallicRoughness-UASTC prüfen!) nach public/scenes/hof-am-brunnen/spike/messenger_master_{low,med,high}.glb (LOD0 <= 32k Tris).
+
+Teil C – Spike-Viewer & echte WebGPU-/Mess-Korrekturen (in tools/spike-viewer/):
+1. TSL-Trogwasser an die gebackene lokale Reflection-Probe anbinden + transparenter Glanz-Wasserstrahl.
+2. Dedizierter lokaler 1024x1024 Echtzeit-Sonnenschatten-Frustum (3-4 m Radius um NPC_Messenger) aktivieren, sodass Kopftuchkante, Nase, Augenhöhlen und Oberlippe in Echtzeit echte Schatten werfen; gebackene occlusionTexture auf Props und Gesicht im TSL-Material auswerten.
+3. Messfehler aus M0 beheben:
+   - Echten Hardware-WebGPU-Prüflauf in capture_gate.mjs ausführen (Playwright channel "chrome" mit GPU/WebGPU-Flags, Backend == "WebGPU" im Protokoll nachweisen) PLUS separaten ?backend=webgl2-Fallback-Check.
+   - Korrekten DrawCall-Zähler ausgeben (nicht fehlerhafte "2").
+   - mediaRecorderBytes > 0 in JEDEM Viewport-Lauf (auch mobile_390x844) sicherstellen.
+4. Git-Hygiene & Gate M0.5: Prüfe, dass ALLE Tiers (env_low.glb, env_med.glb, env_high.glb, messenger_master_*.glb, Lightmaps) unter 25 MB sauber im Repo liegen. Lege Vergleichsbilder (Konzeptbild vs. Cycles vs. WebGPU-Viewer Hof & Nahaufnahme 390x844/1280x720), budget_report.json, runtime_metrics.json und README.md mit ausschließlich relativen Repo-Pfaden nach docs/gates/M0.5-korrekturspike/. Commit "assets:" + push.
+
+Abschlussbericht: Direktvergleiche M0 vs. M0.5 vs. Konzeptbild, Hardware-WebGPU-Nachweis, Budgets und klares Go/No-Go-Urteil für Option A (falls Option A im Close-up < 1,2 m wider Erwarten noch nicht Konzeptbild-Niveau erreicht, explizit den Wechsel auf Fallback Option B / CC4-Abo vor M3 empfehlen).
 ```
 
 ## 03 · Drehbuch & Ink-Dialoge — Neon · AI Studio
@@ -168,63 +201,67 @@ Bericht: Tabelle aller Zeilen (id, Sprecher, Dauer), Casting-Dateien zum Anhöre
 ## 07 · Umgebung komplett — Carbon · Antigravity + Blender-MCP
 
 ```text
-Du bist 3D-Environment-Artist für ostern-live.de. Lies docs/PROJEKT_BIBEL.md, docs/ART_BIBLE.md und docs/gates/M0-lookspike/ (freigegebener Look). Sieh dir Konzeptbild.jpg genau an. git pull --rebase.
-Arbeite in blender/hof-am-brunnen_master.blend weiter (der Spike-Ausschnitt ist der Qualitätsmaßstab). Nutze das Blender-MCP aktiv und prüfe nach jedem Schritt mit look gegen das Konzeptbild.
+Du bist 3D-Environment-Artist für ostern-live.de. Lies docs/PROJEKT_BIBEL.md (§6, §7), docs/DECISIONS.md (DEC-013), docs/ART_BIBLE.md und docs/gates/M0.5-korrekturspike/ (freigegebener Look). Sieh dir Konzeptbild.jpg genau an. git pull --rebase.
+Arbeite in blender/hof-am-brunnen_master.blend weiter (der M0.5-Korrektur-Spike ist der verbindliche Qualitätsmaßstab). Nutze das Blender-MCP aktiv und prüfe nach jedem Schritt mit look gegen das Konzeptbild.
 
 1. Blockout in realen Maßen (Hof ca. 18 x 24 m, Häuser 2-3 Geschosse), Layout exakt wie Konzeptbild: Trog vorne rechts, Brunnen Mitte, Werkbank rechts hinten, Getreide-Ecke links, Amphoren links vorne, Wäscheleinen quer, Durchgänge hinten. Exportiere den Blockout sofort als Greybox (public/scenes/hof-am-brunnen/env_greybox.glb) inkl. NAV_*, COL_*, POI_*, SPAWN_Player, CAM_* und AUDIO_* Empties, damit die App-Entwicklung (Prompt 11) damit testen kann. Commit + push.
-2. Modulares Architektur-Kit (Wandsegmente, Ecken, Türen, Fenster mit Holzgittern, Stürze, Treppen, Dachbalken, Vordächer), daraus den Hof bauen. Variation: kein Haus gleicht dem anderen.
-3. Materialien laut Art-Bible, keine sichtbare Kachelung, Schmutz/Staub/Abnutzung, Wasserflecken unter dem Trog und unter dem auslaufenden Krug.
-4. Props laut Konzeptbild und Bibel (Amphoren, Krüge, Körbe, Säcke, Getreide, Werkbank mit Brettern/Spänen/Werkzeug, Brunnen mit Eimer, Seil, Holzgestell, Hocker, Steine, Pflanzen). Wiederholungen als Instanzen. Wäsche und Vordachplanen per Cloth-Sim, gebacken.
-5. Tiere: realistische geriggte Ziege + Hühner über search_assets (Sketchfab, Lizenz CC0/CC-BY prüfen, in CREDITS eintragen) oder generate_3d nur nach Rückfrage (kann Credits kosten). Einfache Idle-Loops (Goat_Idle, Chicken_Peck).
-6. Licht wie im Spike, Lightmaps auf UV1 für alle ENV_*-Objekte, Bakes in 2K/1K/512 (Atlas, über Nacht ok).
-7. Drei Exportstufen (env_low/med/high.glb) über pipeline/optimize_assets.mjs, Budgets aus Bibel §6 mit pipeline/report_budget.mjs einhalten. scene.json aktualisieren, pipeline/validate_scene.mjs muss grün sein.
-8. Gate M2: 5 feste Blickpunkte (CAM_Gate_1..5, darunter exakt der Blick des Konzeptbilds) als look-Screenshots UND als Browser-Screenshots über tools/spike-viewer (390x844) neben dem Konzeptbild in docs/gates/M2/. Budget-Protokoll dazu.
-9. Nur GLBs, Lightmaps, scene.json, Gate-Dateien committen (keine .blend). Präfix "assets:".
+2. Modulares Architektur-Kit (unregelmäßig handbehauene Kalkstein-Wandsegmente mit fließenden Lehmputz-Überzügen #AE9E8B, Ecken, lesbare abgedunkelte Türinnenräume, Fenster ohne Glas mit Holzgittern, Stürze, Treppen, Dachbalken, Vordächer), daraus den Hof bauen. Variation: kein Haus gleicht dem anderen, kein gleichförmiges Ziegelraster.
+3. Materialien laut Art-Bible, keine sichtbare Kachelung, Schmutz/Staub/Abnutzung am Mauerfuß, dunkle feuchte Nässe-Laufspuren an Trog, auslaufendem Krug und Brunnen.
+4. Props laut Konzeptbild und Bibel (Amphoren, Krüge, warm geflochtene Körbe mit ausgefransten Rändern, Säcke, Getreide, Werkbank mit Brettern/Spänen/Werkzeug, Brunnen mit Eimer, Seil, Holzgestell, Hocker, Steine, Pflanzen, lose Strohhalme & Alltags-Kleinkram). Wiederholungen als GPU-Instanzen. Alle beweglichen PROP_* erhalten eine gebackene Objekt-AO-Map (occlusionTexture auf UV0). Wäsche und Vordachplanen per Cloth-Sim, gebacken.
+5. Wasser & Reflection-Probes: Lokale gebackene Umgebungs-Reflection-Probes (CubeMap/PMREM) direkt am Wassertrog und am Brunnen + transparenter Glanz-Wasserstrahl mit Spritzwasser-Highlight (wie in M0.5 bewiesen).
+6. Tiere: realistische geriggte Ziege + Hühner über search_assets (Sketchfab, Lizenz CC0/CC-BY prüfen, keine NC-Assets, in CREDITS eintragen) oder generate_3d nur nach Rückfrage (kann Credits kosten). Einfache Idle-Loops (Goat_Idle, Chicken_Peck).
+7. Licht wie im M0.5-Spike, Lightmaps auf UV1 für alle ENV_*-Objekte, Bakes in 2K/1K/512 (Atlas, über Nacht ok).
+8. Drei Exportstufen (env_low/med/high.glb) über pipeline/optimize_assets.mjs, Budgets aus Bibel §6 mit pipeline/report_budget.mjs einhalten (Medium Env <= 150k Tris). scene.json aktualisieren (inkl. Reflection-Probe-Einträge), pipeline/validate_scene.mjs muss grün sein.
+9. Gate M2: 5 feste Blickpunkte (CAM_Gate_1..5, darunter exakt der Blick des Konzeptbilds) als look-Screenshots UND als echte Hardware-WebGPU-Browser-Screenshots über tools/spike-viewer (390x844) neben dem Konzeptbild in docs/gates/M2/. Budget-Protokoll dazu.
+10. Nur GLBs (< 25 MB je Datei), Lightmaps, Probes, scene.json, Gate-Dateien (relative Pfade!) committen (keine .blend). Präfix "assets:".
 Bericht mit Vergleichsbildern, Budgets, Liste aller Fremd-Assets.
 ```
 
-## 08 · Hauptfiguren — Carbon · Antigravity + Blender-MCP
+## 08 · Hauptfiguren (Master-Pipeline) — Carbon · Antigravity + Blender-MCP
 
 ```text
-Du bist Character-Artist für ostern-live.de. Lies docs/PROJEKT_BIBEL.md (§5, §6, §8), docs/ART_BIBLE.md (Figurenkarten) und die Referenzen in docs/art/refs/characters/ sowie das Ergebnis des Kopf-Tests in docs/gates/M0-lookspike/. git pull --rebase.
-Arbeite in blender/characters_master.blend (eigene Datei; später per Link in die Szene). Nutze MPFB2 und das Blender-MCP aktiv, prüfe mit look in Nahaufnahme (Kamera auf 1,62 m, 1,2 m Abstand, 26 mm) gegen die Referenzblätter.
+Du bist Character-Artist für ostern-live.de. Lies docs/PROJEKT_BIBEL.md (§5, §6, §8), docs/DECISIONS.md (DEC-012), docs/ART_BIBLE.md (Figurenkarten) und die Referenzen in docs/art/refs/characters/ sowie das freigegebene Ergebnis aus docs/gates/M0.5-korrekturspike/. git pull --rebase.
+Arbeite in blender/characters_master.blend (eigene Datei; später per Link in die Szene). Nutze die in Gate M0.5 freigegebene realistische Master-Pipeline (Standard: DEC-012 Option A CC0-Master-Kopf/Körper + optionaler Open-Weights-Formtransfer; Fallback Option B nur nach ausdrücklicher Freigabe & strikt ohne öffentliches GitHub-Upload der GLBs). Prüfe mit look in Nahaufnahme (Kamera auf 1,62 m, 1,2 m Abstand, 26 mm) gegen die Referenzblätter.
 
-Figuren: NPC_Messenger und NPC_Listener (Nahaufnahme-Qualität, sie sprechen direkt in die Kamera).
-1. MPFB2-Basis mit individuellen Proportionen/Gesichtszügen nach Referenzblatt (levantinisch, Alter laut Figurenkarte). Keine generischen MakeHuman-Gesichter: Nase, Wangen, Kiefer, Augenlider, Asymmetrien gezielt modellieren.
-2. Haut: Albedo/Normal/Roughness mit Poren, Fältchen, Sonnenbräune, leichte Rötungen; Augen mit Cornea-Glanz und feuchter Lidkante; Zähne/Zunge; Wimpern, Brauen, Haare, Bart als Haarkarten mit Alpha.
-3. Kleidung nach Art-Bible: modellieren, Cloth-Sim in Ruhepose für natürlichen Faltenwurf, auf das MPFB2-Skelett skinnen (Gewichte prüfen in Extremposen: Arme hoch, Hände vor Brust, Drehung). Stoff-PBR aus Leinen/Wolle-Referenzen, Staub am Saum, Abnutzung. Botin: Kopftuch + Mantel; Mann: Arbeitstunika mit Gürtel, nasse Flecken am Ärmel (Krug).
-4. Gesichts-Shapekeys exakt nach Bibel §5 (viseme_A..H, viseme_X, eyeBlink_L/R, browInnerUp, browDown, mouthSmile, mouthFrown, jawOpen). Teste jede Mundform mit look.
-5. LOD0 (<= 35k Tris inkl. Kleidung/Haar) und LOD1 (<= 12k) mit gebackenen Normals; Texturen 2K (LOD0) / 1K (LOD1).
+Figuren: NPC_Messenger (finaler Ganzkörper auf Basis M0.5) und NPC_Listener (beide Nahaufnahme-Qualität, sie sprechen direkt in die Kamera).
+1. Topologie-identischer Master-Kopf & individueller Körper nach Referenzblatt (levantinisch, Alter laut Figurenkarte, asymmetrische Gesichtszüge, dedizierte 1:1-2K-Kopf-UV-Insel). Kein generisches MakeHuman-Gesicht.
+2. Haut, Augen & Mund: Poren-/Fältchen-Normals, Sonnenbräune/Hautzonen, ausmodellierte Lidkante + Tränenkarunkel, dunkle obere Lid-Occlusion-Karte, feuchte Cornea (IOR 1.376), abgedunkelte warme Mundhöhle mit natürlichen Zähnen/Zunge; Wimpern, Brauen, sichtbarer Haaransatz/Scheitel und Bart als Alpha-Haarkarten.
+3. Kleidung nach Art-Bible: mehrlagig modelliert, Cloth-Sim in Ruhepose für natürlichen Faltenwurf, auf das einheitliche Master-Skelett geskinnt (Gewichte prüfen in Extremposen: Arme hoch, Hände vor Brust, Drehung). Grobe Leinen-/Woll-PBR (docs/art/refs/fabrics/), Falten-AO, Staub am Saum, Abnutzung. Botin: sichtbare Innenhaube + mehrlagig drapiertes Kopftuch + Mantel + Tunika; Mann: Arbeitstunika mit Gürtel, nasse Flecken am Ärmel (Krug).
+4. Gesichts-Shapekeys exakt nach Bibel §5 (viseme_A..H, viseme_X, eyeBlink_L/R, browInnerUp, browDown, mouthSmile, mouthFrown, jawOpen) – durch topologie-identisches Master-Mesh direkt geteilt. Teste jede Mundform mit look.
+5. LOD0 (<= 32k Tris inkl. Kleidung/Haar) und LOD1 (<= 12k) mit gebackenen Normals & Objekt-AO; Texturen 2K Kopf / 1K Kleidung (LOD0) bzw. 1K (LOD1).
 6. Testpose + kurzer Sprechtest (eine Zeile aus public/scenes/hof-am-brunnen/audio/voices/ + lipsync.json, Shapekeys per Skript animiert) – Eevee-Render als MP4 nach docs/gates/M3/.
-7. Export: public/scenes/hof-am-brunnen/chars/messenger.glb, messenger_lod1.glb, listener.glb, listener_lod1.glb über pipeline/optimize_assets.mjs (Shapekeys müssen erhalten bleiben!). Im tools/spike-viewer zusammen mit dem Trog anzeigen und Screenshots 390x844 nach docs/gates/M3/.
-Commit "assets:" + push. Bericht mit Nahaufnahmen neben Referenzblättern und ehrlicher Einschätzung der Restmängel.
+7. Export: public/scenes/hof-am-brunnen/chars/messenger.glb, messenger_lod1.glb, listener.glb, listener_lod1.glb über pipeline/optimize_assets.mjs (Shapekeys & UASTC-Maps müssen erhalten bleiben!). Im tools/spike-viewer mit lokalem 3-m-Gesichts-Schatten-Frustum neben dem Trog anzeigen und echte WebGPU-Screenshots 390x844 nach docs/gates/M3/.
+Lizenz-Hygiene: Alle Fremd-Assets (nur CC0/CC-BY, keine NC-Modelle!) in docs/CREDITS.md eintragen. Commit "assets:" + push. Bericht mit Nahaufnahmen neben Referenzblättern und ehrlicher Einschätzung der Restmängel.
 ```
 
-## 09 · Hintergrund-NPCs & Tiere — Carbon · Antigravity + Blender-MCP
+## 09 · Alle weiteren 8 realistischen Personen & Tiere — Carbon · Antigravity + Blender-MCP
 
 ```text
-Fortsetzung von Prompt 08 (gleiche Regeln, gleiche Datei blender/characters_master.blend). Lies docs/ART_BIBLE.md (Figurenkarten). git pull --rebase.
+Fortsetzung von Prompt 08 (exakt dieselbe realistische Master-Pipeline und dasselbe einheitliche Skelett, gleiche Datei blender/characters_master.blend). Lies docs/PROJEKT_BIBEL.md (§6, §8), docs/DECISIONS.md (DEC-012) und docs/ART_BIBLE.md (Figurenkarten) sowie die Referenzen in docs/art/refs/characters/. git pull --rebase.
 Figuren: NPC_Well_1..3, NPC_Carpenter, NPC_Grain, NPC_Passerby_1..3.
-1. Gleiches MPFB2-Skelett wie die Helden (Animationen teilbar). Unterschiedliche Körper, Gesichter, Alter, Kleidung laut Figurenkarten – erkennbar verschiedene Silhouetten auf 8-15 m Distanz.
-2. Kleidung per Baukasten (Tuniken, Mäntel, Kopftücher, Gürtel, Schürze des Handwerkers) mit Farbvarianten aus der Art-Bible-Palette; Cloth-Sim in Ruhepose.
-3. Visemes auch für sprechende NPCs (Well_1, Carpenter), Blinzeln für alle.
-4. LOD0 <= 12k, LOD1 <= 5k, LOD2 <= 2k; Texturen 1K / 512; Texturatlas wo möglich, um Draw Calls zu sparen.
-5. Export je Figur nach public/scenes/hof-am-brunnen/chars/ (bzw. public/shared/characters/, wenn szenenübergreifend nutzbar – Passanten!). Budget-Report, scene.json-Einträge ergänzen, validate_scene grün.
-6. Gate: Gruppenbild aller 10 Figuren nebeneinander + Szene aus Konzeptbild-Blick mit allen Figuren an ihren POIs, docs/gates/M3/.
+
+WICHTIG: Alle 8 weiteren Personen müssen DENSELBEN realistischen Stil und dieselbe Gesichts-/Haar-/Kleidungsqualität erreichen wie die Helden (KEIN Rückfall auf künstliche Standard-MPFB2-Gesichter oder glatte Plastik-Kopftücher – im offenen Hof darf kein Stilbruch sichtbar sein!).
+1. Einheitliches Master-Kopf-Mesh (topologie-identisch) + einheitliches Master-Skelett wie die Helden (Animationen und Shapekeys 100 % teilbar). Individuelle Proportionen, Alter, Falten, Bärte und Gesichtszüge exakt nach den 24 Referenzbildern (front/3quarter/sheet) in docs/art/refs/characters/ – erkennbar verschiedene Silhouetten auf 2-15 m Distanz.
+2. Gesichts-Realismus wie in Prompt 08: eigene 1:1-1K-Kopf-UV-Insel (statt Full-Body-UV), Poren-/Fältchen-Normals, Lid-Occlusion-Karte, feuchte Cornea, abgedunkelte Mundhöhle, Alpha-Haarkarten (Haare, Brauen, Bärte, sichtbarer Haaransatz unter Kopftüchern).
+3. Kleidung per historischem 1.-Jh.-Baukasten (mehrlagige Tuniken, Mäntel, Kopftücher mit Innenhaube, Gürtel, Lederschürze des Handwerkers) mit grober Leinen-/Woll-Webstruktur-PBR und geteilten Kleidungs-Texturatlanten aus der Art-Bible-Palette; Cloth-Sim in Ruhepose + Falten-AO + Staub am Saum.
+4. Visemes (viseme_A..H, viseme_X) für alle sprechenden NPCs (mind. Well_1..3, Carpenter, Grain, Passerby_1..3 soweit Dialogzeilen vorhanden) und Blinzeln (eyeBlink_L/R) für alle 8 Figuren.
+5. Budgets nach Bibel §6 (DEC-012): LOD0 <= 20k Tris (Nahbereich < 4 m), LOD1 <= 10k (Mitteldistanz 4-12 m), LOD2 <= 3k (> 15 m); Kopf-Textur 1K (LOD0) / 512 (LOD1/LOD2), geteilte Kleidungs-Atlanten zur DrawCall- und VRAM-Ersparnis (Gesamtszene Medium <= 300k Tris, <= 180 MB VRAM).
+6. Export je Figur (LOD0/LOD1/LOD2) nach public/scenes/hof-am-brunnen/chars/ (bzw. public/shared/characters/, wenn szenenübergreifend nutzbar – Passanten!). Budget-Report, scene.json-Einträge ergänzen, validate_scene grün, docs/CREDITS.md aktualisieren.
+7. Gate M3: Nahaufnahmen (1,5 m) aller 8 Figuren neben ihren Referenzblättern + Gruppenbild aller 10 Figuren nebeneinander (Konsistenz-Check: kein Stilbruch!) + komplette Hof-Szene aus Konzeptbild-Blick mit allen 10 Figuren an ihren POIs nach docs/gates/M3/.
 Commit "assets:" + push.
 ```
 
 ## 10 · Mocap-Retargeting & Animationen — Carbon · Antigravity + Blender-MCP
 
 ```text
-Du bist Animator für ostern-live.de. Lies docs/PROJEKT_BIBEL.md (§5, §8). git pull --rebase.
-Quelle: Veo-Referenzvideos in mocap_src/ (Liste siehe Dateinamen). Ziel: natürliche, NICHT steife Bewegungen auf dem einheitlichen MPFB2-Skelett.
+Du bist Animator für ostern-live.de. Lies docs/PROJEKT_BIBEL.md (§5, §8) und docs/DECISIONS.md (DEC-012). git pull --rebase.
+Quelle: Veo-Referenzvideos in mocap_src/ (Liste siehe Dateinamen). Ziel: natürliche, NICHT steife Bewegungen auf dem einheitlichen Master-Skelett aus Gate M0.5/M3 (für alle 10 Personen identisch).
 
 1. Video-Mocap: Bevorzugt Rokoko Vision (Free, Web – der Projektleiter lädt die Videos dort hoch und legt die FBX nach mocap_fbx/; gib ihm eine genaue Schritt-für-Schritt-Anleitung, falls die FBX noch fehlen). Fallback lokal: GVHMR (Installation auf G:, CUDA, GTX 1070 8 GB) – nur nach Rückfrage installieren.
-2. Retargeting in Blender auf das MPFB2-Skelett (Rokoko-Blender-Addon oder eigenes Bone-Mapping per Skript). Cleanup: Fußgleiten entfernen (Foot-Locking), Jitter glätten, Finger aus passenden Mixamo-Handposen ergänzen, Root-Motion für Gehzyklen extrahieren.
+2. Retargeting in Blender auf das einheitliche Master-Skelett aus blender/characters_master.blend (Rokoko-Blender-Addon oder eigenes Bone-Mapping-Skript auf die tatsächlichen Master-Bone-Namen). Cleanup: Fußgleiten entfernen (Foot-Locking), Jitter glätten, Finger aus passenden Mixamo-Handposen ergänzen, Root-Motion für Gehzyklen extrahieren.
 3. Loops nahtlos machen. Clip-Namen exakt nach Bibel §5. Zusätzlich Mixamo-Ergänzungen (Idle-Varianten, Gehen) – Mixamo-Download erfordert Login: Liste dem Projektleiter die genauen Animationsnamen auf, nichts umgehen.
 4. Hauptfiguren: Messenger_Talk_Urgent_01/02, Messenger_Turn_To_Camera, Listener_Frozen_Breath, Listener_Look_Pitcher. Kopf/Augen-Bones NICHT fest animieren, wo zur Laufzeit Look-At greift (in den Clip-Metadaten dokumentieren).
-5. Animationen in die Figuren-GLBs exportieren (oder als geteilte Animations-GLB für das gemeinsame Skelett – entscheide nach Dateigröße und dokumentiere in docs/DECISIONS.md).
+5. Animationen in die Figuren-GLBs exportieren (oder als geteilte Animations-GLB für das gemeinsame Master-Skelett – entscheide nach Dateigröße und dokumentiere in docs/DECISIONS.md).
 6. Gate: pro Held ein 10-s-Eevee-Clip (Animation + Lippensync einer Zeile), plus Kontaktbogen aller Loops, docs/gates/M3/.
 Commit "assets:" + push.
 ```
@@ -232,17 +269,21 @@ Commit "assets:" + push.
 ## 11 · Engine-Refactor, Rendering & Steuerung — Neon · AI Studio
 
 ```text
-Du bist Lead-Engine-Developer für ostern-live.de. Lies im Repo zuerst docs/PROJEKT_BIBEL.md vollständig (verbindlich) und dann den bestehenden Code in src/ (main.ts ist ein 950-Zeilen-Monolith). Arbeite NUR in src/, index.html, package.json, vite.config.ts, tests/. Assets kommen von anderen Agenten; nutze bis dahin public/scenes/hof-am-brunnen/env_greybox.glb bzw. legacy/.
+Du bist Lead-Engine-Developer für ostern-live.de. Lies im Repo zuerst docs/PROJEKT_BIBEL.md vollständig (verbindlich), docs/DECISIONS.md (insb. DEC-012, DEC-013) und dann den bestehenden Code in src/ (main.ts ist ein 950-Zeilen-Monolith). Arbeite NUR in src/, index.html, package.json, vite.config.ts, tests/. Assets kommen von anderen Agenten; nutze bis dahin public/scenes/hof-am-brunnen/env_greybox.glb bzw. spike/ oder legacy/.
 
 Ziel: produktionsreife, modulare Engine, auf der später weitere Szenen laufen.
-1. Architektur: src/engine (Renderer, Qualitätsstufen, AssetLoader mit Fortschritt/Streaming, SceneRuntime die ausschließlich über scene.json arbeitet, Licht/Lightmaps, LOD-Manager), src/game (Player, Interaction, NPC), src/ui (React 19 + Zustand, nur DOM-UI), src/media (später). Keine Funktion darf verloren gehen; alte Module schrittweise migrieren und löschen.
+1. Architektur: src/engine (Renderer, Qualitätsstufen, AssetLoader mit Fortschritt/Streaming, SceneRuntime die ausschließlich über scene.json arbeitet, Licht/Lightmaps/Reflection-Probes, LOD-Manager für alle 10 Personen), src/game (Player, Interaction, NPC), src/ui (React 19 + Zustand, nur DOM-UI), src/media (später). Keine Funktion darf verloren gehen; alte Module schrittweise migrieren und löschen.
 2. ZENTRALE ENGINE-UHR (kritisch für den HQ-Export in Prompt 13): Alles (AnimationMixer, NPC-Logik, Wasser-Shader, Audio-Scheduling, Handheld-Wackeln) läuft über eine austauschbare Clock (realtime | fixed-step offline). Kein Math.random ohne Seed-RNG, kein performance.now/Date.now in Spiellogik.
-3. Renderer: three/webgpu WebGPURenderer mit automatischem WebGL2-Fallback (sauber gekapselt in src/engine/renderer.ts, ausschließlich NodeMaterial/TSL – kein klassisches GLSL-ShaderMaterial; mit Fallback-Schalter auf WebGLRenderer, falls iOS Safari bei captureStream hakt). Lightmaps (uv1, Intensität aus scene.json), Sonne mit Schatten nur für Figuren/dynamische Objekte auf Shadowcatcher, Light-Probe für Figuren, neutrales Tonemapping (AgX oder ACES neutral), KEIN Bloom/DOF/Vignette/Grading. GLB-Loader mit Meshopt + KTX2.
-4. Qualitätsstufen exakt nach Bibel §6: Start-Erkennung (detect-gpu + navigator.connection/saveData), Laufzeit-FPS-Regler (zuerst Auflösung, dann Schatten/Post), Tier-abhängige Asset-URLs aus scene.json, progressives Nachladen (erst spielbar ≤ 15 MB, dann Upgrade). Debug-Overlay (?debug=1) mit FPS, Draw Calls, Tris, Tier, Backend (WebGPU/WebGL2).
+3. Renderer: three/webgpu WebGPURenderer mit automatischem WebGL2-Fallback (sauber gekapselt in src/engine/renderer.ts, ausschließlich NodeMaterial/TSL – kein klassisches GLSL-ShaderMaterial; mit Fallback-Schalter auf WebGLRenderer, falls iOS Safari bei captureStream hakt).
+   - Lightmaps (uv1, Intensität aus scene.json) + TSL-Normal-Rekonstruktion für statische ENV_*.
+   - Lokale gebackene Umgebungs-Reflection-Probes (CubeMap/PMREM aus scene.json) für realistische Wasserflächen (Wassertrog/Brunnen) + transparenter Glanz-Wasserstrahl.
+   - Dedizierter lokaler 1024x1024 Echtzeit-Sonnenschatten-Frustum (3-4 m Radius, folgt dynamisch der nächsten Dialog-Figur bzw. dem Spieler) für echte Gesichts-Selbstverschattung (Kopftuch, Augenhöhlen, Nase) und Boden-Shadowcatcher; Light-Probe (L2-SH) + Objekt-AO (occlusionTexture) auf Figuren & dynamischen Props.
+   - Neutrales Tonemapping (AgX neutral), KEIN Bloom/DOF/Vignette/Grading. GLB-Loader mit Meshopt + KTX2.
+4. Qualitätsstufen exakt nach Bibel §6: Start-Erkennung (detect-gpu + navigator.connection/saveData), Laufzeit-FPS-Regler (zuerst Auflösung, dann Schatten/Post), Tier-abhängige Asset-URLs aus scene.json, distanzbasiertes LOD-Management für alle 10 realistischen Personen (Helden LOD0/1, Nebenfiguren LOD0/1/2), progressives Nachladen (erst spielbar <= 15 MB, dann Upgrade). Debug-Overlay (?debug=1) mit FPS, zuverlässig gezählten Draw Calls (ohne WebGPURenderer-Zählfehler!), Tris, Tier, Backend (WebGPU/WebGL2).
 5. Steuerung nach Bibel §11: Tippen/Klicken auf Boden → Navmesh-Pfad (recast-navigation aus NAV_*-Geometrie), sanfte Beschleunigung, dezenter Zielring; Kollision mit three-mesh-bvh; Gyroskop mit iOS-13+-Permission-Dialog (eigener, freundlicher Erklär-Screen), Wischen als Korrektur/Fallback, Desktop Maus-Drag + versteckt WASD. KEIN Joystick (alten entfernen). Augenhöhe 1,62 m, Handheld-Bewegung, Einstellung "Bewegung reduzieren".
 6. Layout: Hochkant Vollbild-Sucher (100dvh, safe-area); Breitbild: Szene vollflächig, außerhalb des 9:16-Streifens backdrop-filter blur(12px) + leichte Entsättigung, mittig realistischer Smartphone-Rahmen (SVG) mit der gesamten UI. Lade-Screen mit Fortschritt, Fehler-Screens (kein WebGL/WebGPU, Gyro verweigert).
 7. Startoverlay: "Selbst erkunden & filmen" / "Demo-Clip ansehen (22 Sek.)".
-8. Tests: Vitest für Clock, RNG, Tier-Auswahl, Manifest-Parsing (npm run lint, npm run test, npm run build müssen direkt in AI Studio grün sein); schreibe außerdem den Playwright-Smoke-Test (390x844, 1280x720) in tests/e2e (Ausführung erfolgt lokal in Antigravity/OpenCode, falls der AI-Studio-Container kein Chromium hat).
+8. Tests: Vitest für Clock, RNG, Tier-Auswahl, LOD-Wechsel, Manifest-Parsing (npm run lint, npm run test, npm run build müssen direkt in AI Studio grün sein); schreibe außerdem den Playwright-Smoke-Test (390x844, 1280x720) in tests/e2e inkl. Hardware-WebGPU- UND WebGL2-Fallback-Check (Ausführung erfolgt lokal in Antigravity/OpenCode, falls der AI-Studio-Container kein Chromium hat).
 Committe in kleinen Schritten mit Präfix "engine:" / "ui:" auf main. Am Ende: kurze Architektur-Doku docs/ARCHITECTURE.md (Module, Datenfluss, wie man eine neue Szene hinzufügt).
 ```
 

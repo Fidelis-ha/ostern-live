@@ -1,6 +1,6 @@
 # ostern-live.de – Asset- & Lizenz-Inventur (CREDITS)
 
-> Stand: 02.12.2026 (Meilenstein M0).
+> Stand: 03.12.2026 (Meilenstein M0 / Übergang M0.5).
 > Gemäß `docs/PROJEKT_BIBEL.md` §12 muss jedes neue Fremd-Asset vor Abschluss eines Meilensteins mit Quelle und Lizenz hier eingetragen werden.
 
 ---
@@ -38,7 +38,7 @@
 | **Gebackene Texturen (`blender/baked_tex/`)** | `blender/baked_tex/*.jpg`, `*.png` | Prozedural / in Blender gebacken aus Szene & CC0-Materialien | Eigenwerk / CC0-Basis | **OFFEN:** Prüfen, ob Fremd-Quelltexturen (z. B. AmbientCG / Poly Haven) als Basis genutzt wurden |
 | **Ground AO `courtyard_ao.jpg`** | `public/scenes/hof-am-brunnen/legacy/courtyard_ao.jpg` | In Blender aus `innenhof_master.blend` gebacken | Eigenwerk (MIT) | Geprüft |
 
-## 3. Audio & Stimmen (`public/scenes/hof-am-brunnen/legacy/audio/`)
+## 4. Audio & Stimmen (`public/scenes/hof-am-brunnen/legacy/audio/`)
 
 | Asset | Pfad | Quelle / Urheber | Lizenz | Status |
 |---|---|---|---|---|
@@ -46,7 +46,7 @@
 | **Legacy-Ambient-Loops (`ambient/*.mp3`, 5 Dateien)** | `public/scenes/hof-am-brunnen/legacy/audio/ambient/` | Prozedural synthetisiert via Python/NumPy/FFmpeg in `scripts/generate_voices.py` (teilweise gemischt mit Edge-TTS-Stimmen in `courtyard_murmur.mp3`) | Eigenwerk, **aber `courtyard_murmur.mp3` enthält Edge-TTS-Stimmen!** | **OFFEN (Pflicht vor Release):** `courtyard_murmur.mp3` neu erzeugen ohne Edge-TTS (z. B. CC0-Freesound oder eigene/Gemini-Stimmen) |
 | **Legacy-Demo-Video** | `public/scenes/hof-am-brunnen/legacy/demo/ostern-live-demo-9x16.mp4` | Gerendert aus App + Legacy-Audio (`scripts/render_demo_clip.mjs`) | Enthält Legacy-Edge-TTS-Audio | Wird mit neuen M2/M3-Assets & Gemini-TTS neu gerendert |
 
-## 4. Decoder, Bibliotheken & Pipeline-Tools
+## 5. Decoder, Bibliotheken & Pipeline-Tools
 
 | Komponente | Pfad / Paket | Quelle | Lizenz | Status |
 |---|---|---|---|---|
@@ -60,18 +60,22 @@
 | **Rhubarb Lip Sync** | `G:\tools\rhubarb\` | Daniel S. Wolf | MIT (inkl. PocketSphinx BSD-2-Clause) | Geprüft (Build-Tool) |
 | **Vitest, Vite, TypeScript, Playwright, Ajv** | `devDependencies` | Open-Source-Projekte | MIT / Apache-2.0 | Geprüft (Dev/Test-Tools) |
 
-## 5. KI-generierte Art-Referenzen (`docs/art/refs/`)
+## 6. KI-generierte Art-Referenzen (`docs/art/refs/`)
 
 | Asset-Gruppe | Pfad | Quelle / Modell | Nutzung & Hinweis | Status |
 |---|---|---|---|---|
-| **Character-Sheets, Gesichts-Nahaufnahmen, Stoffmuster & Prop-Referenzen (38/38 vollständig im Repo)** | `docs/art/refs/characters/*`, `docs/art/refs/fabrics/*`, `docs/art/refs/props/*` (Prompt-Dokumentation in `docs/art/image_prompts.md`) | **Nano Banana Pro** (Google Gemini, inkl. **SynthID**-Wasserzeichen) | **Nur als interne 3D-/Look-Vorlage!** Alle 38 Referenzen liegen fertig im Repo vor (keine API-Generierung nötig). Dienen ausschließlich als Referenz für MPFB2-Figuren, Blender-Modellierung und PBR-Texturen — **keine** Auslieferung im öffentlichen `public/`-Web-Bundle und **keine** direkte Verwendung als Spiel-Asset. | Geprüft (internes Referenzmaterial) |
+| **Character-Sheets, Gesichts-Nahaufnahmen, Stoffmuster & Prop-Referenzen (38/38 vollständig im Repo)** | `docs/art/refs/characters/*`, `docs/art/refs/fabrics/*`, `docs/art/refs/props/*` (Prompt-Dokumentation in `docs/art/image_prompts.md`) | **Nano Banana Pro** (Google Gemini, inkl. **SynthID**-Wasserzeichen) | **Nur als interne 3D-/Look-Vorlage!** Alle 38 Referenzen liegen fertig im Repo vor (keine API-Generierung nötig). Dienen ausschließlich als Referenz für Charakter-Topologie, Blender-Modellierung und PBR-Texturen — **keine** Auslieferung im öffentlichen `public/`-Web-Bundle und **keine** direkte Verwendung roher KI-Bildpixel als Spiel-Textur. | Geprüft (internes Referenzmaterial) |
 
 ---
 
-## Offene Lizenzfragen (Zusammenfassung für Projektleiter)
+## Offene Lizenzfragen & Leitplanken (ab M0.5 / `DEC-012`)
 
 1. **Edge-TTS in Legacy-Audio (`voices/*.mp3` und `courtyard_murmur.mp3`):** Darf **nicht** in die öffentliche Version auf `ostern-live.de` gelangen. Ist im Plan bereits durch Gemini TTS bzw. echte Sprecher abgedeckt; vor dem öffentlichen Launch muss der Ordner `legacy/` vollständig entfernt werden.
-2. **Herkunft von `morning_sky.hdr`:** Im Radiance-Header fehlt die Quellenangabe. Empfehlung: In M1 eine frisch heruntergeladene Poly-Haven-CC0-HDRI (mit dokumentierter URL) als `public/shared/hdri/neutral_spring_1k.ktx2` einpflegen.
-3. **Poly-Haven-Props in `innenhof_master.blend`:** Beim Neuaufbau der Szene in M1/M2 alle verwendeten Poly-Haven- / AmbientCG-Assets mit exakter URL & CC0-Nachweis hier nachtragen.
+2. **Herkunft von `morning_sky.hdr`:** Im Radiance-Header fehlt die Quellenangabe. Empfehlung: In M1/M2 durch die dokumentierte Poly-Haven-CC0-HDRI (`qwantani_morning_puresky`) als `public/shared/hdri/neutral_spring_1k.ktx2` ersetzen.
+3. **Poly-Haven-Props in `innenhof_master.blend`:** Beim Neuaufbau der Szene in M0.5/M2 alle verwendeten Poly-Haven- / AmbientCG- / Sketchfab-Assets mit exakter URL & CC0-/CC-BY-Nachweis hier nachtragen.
 4. **Konzeptbild (`Konzeptbild.jpg`) & KI-Referenzen (`docs/art/refs/`):** Interne Referenzbilder im Repo (nicht im `public/`-Web-Bundle). Die Referenzen in `docs/art/refs/` wurden mit **Nano Banana Pro (SynthID)** erzeugt und dienen ausschließlich als Vorlage für 3D-Modellierung und Look-Entwicklung.
+5. **Lizenz-Leitplanken für Figuren-Assets (`DEC-012`):**
+   - **Erlaubt (inkl. öffentlichem GitHub):** *Blender Studio Human Base Meshes* (CC0), geprüfte *Sketchfab CC0 / CC-BY*-Modelle (mit Urheber-Nennung hier in `CREDITS.md`), *Poly Haven / AmbientCG* (CC0), Open-Weights-Formtransfer via *Hunyuan3D 2.1* / *TRELLIS* (kommerziell zulässige Open-Weights, ohne NC-Abhängigkeiten).
+   - **Verboten (Non-Commercial-Falle):** *3DScanStore Free Heads* (Personal/NC only), *FLAME 2017–2020 / MICA / HRN mit InsightFace-NC-Gewichten*, *Meshy / Tripo Free Tier* (NC).
+   - **Verboten in öffentlichem GitHub (EULA):** Exportierte *MetaHuman*- und *Reallusion CC4/5*-GLBs dürfen niemals öffentlich auf GitHub abgelegt werden (bei etwaigem Fallback-Einsatz strikt `.gitignore` + Auslieferung nur über Cloudflare R2).
 

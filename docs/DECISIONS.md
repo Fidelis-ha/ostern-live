@@ -31,8 +31,8 @@
 
 ## DEC-005: Figuren-Pipeline (MPFB2 in Blender 5.3)
 - **Datum:** 02.12.2026
-- **Status:** Freigegeben (Bibel §8)
-- **Entscheidung:** Alle Figuren basieren auf der offiziellen MPFB2-Extension in Blender 5.3 mit einheitlichem Standard-Skelett, CC0-Asset-Packs, Haarkarten (keine Partikelhaare), Cloth-simulierter Kleidung und ARKit-/Rhubarb-kompatiblen Gesichts-Shapekeys (`viseme_A..H`, `viseme_X`, Blinzeln, Ausdruck).
+- **Status:** Abgelöst durch **DEC-012** (03.12.2026)
+- **Entscheidung:** Ursprünglicher Ansatz über reine MPFB2-Standard-Meshes. Im M0-Look-Spike zeigte sich, dass MPFB2 im Close-up (< 1,2 m) durch Full-Body-UV (~420 px Gesicht), grobe Augen-/Lid-Topologie und fehlende Selbstverschattung unter Konzeptbild-Niveau bleibt.
 
 ## DEC-006: Dialoge, Stimmen & Lippensync (Ink + Gemini TTS + Rhubarb)
 - **Datum:** 02.12.2026
@@ -63,3 +63,24 @@
 - **Datum:** 02.12.2026
 - **Status:** Freigegeben (Meilenstein M0)
 - **Entscheidung:** Bestehende Prototyp-Assets (`innenhof.glb`, `courtyard_ao.jpg`, Legacy-Audio, Legacy-Demo-MP4) werden nach `public/scenes/hof-am-brunnen/legacy/` und `public/shared/hdri/` verschoben, während `src/` zunächst nur Pfadanpassungen erhält. `public/scenes/hof-am-brunnen/scene.json` trägt `"legacy": true`, bis M1/M2 neue Bibel-§5-konforme Assets liefern.
+
+## DEC-012: Einheitliche realistische Charakter-Pipeline für alle 10 Personen (löst DEC-005 ab)
+- **Datum:** 03.12.2026
+- **Status:** Freigegeben (Bibel §6, §8)
+- **Entscheidung:**
+  1. **Alle 10 Personen** (Helden **und** Nebenfiguren/Passanten) erhalten denselben realistischen Qualitätsstandard und teilen sich **ein einheitliches Skelett** (kein Stilbruch zwischen Helden und Nebenfiguren). Budgetsteuerung erfolgt über LODs (`Helden LOD0 ≤ 32k / LOD1 ≤ 12k`, `Nebenfiguren LOD0 ≤ 20k / LOD1 ≤ 10k / LOD2 ≤ 3k`) und Textur-Tiers (`2K` Heldenkopf / `1K` Nebenfiguren-Kopf + geteilte Kleidungs-Atlanten).
+  2. **Standardweg (Option A, 0 € & GitHub-kompatibel – Nachweis im M0.5-Spike):** Topologie-identisches **CC0-Master-Kopf- & Körper-Template** (*Blender Studio Human Base Meshes CC0* oder geprüfter *Sketchfab CC-BY*-Kopfscan) mit eigener **1:1-Kopf-UV-Insel**, ausmodellierter Lidkante/Karunkel, oberer Lid-Occlusion-Karte, abgedunkeltem Mundraum, sichtbarem Haaransatz/Innenhaube und mehrlagiger Cloth-Sim-Kleidung mit grober Webstruktur-PBR. Optionaler kostenloser 3D-Formtransfer aus Open-Weights-KI (*Hunyuan3D 2.1* / *TRELLIS*) anhand der 30 Referenzfotos (`docs/art/refs/characters/`) auf das topologie-identische Master-Mesh, sodass alle 16 Rhubarb-/ARKit-Shapekeys automatisch für alle 10 Figuren funktionieren.
+  3. **Fallback (Option B – nur falls Gate M0.5 im Close-up < 1,2 m nicht überzeugt):** Reallusion Character Creator 4/5 + Headshot (1-Monats-Abo) für alle 10 Basis-Figuren + Blender-Cloth-Sim. **Zwingende Lizenzauflage für Option B:** Proprietäre CC-GLBs dürfen **niemals** in ein öffentliches GitHub-Repository (`.gitignore`), sondern ausschließlich lokal/privat gesichert und optimiert über Cloudflare R2 ausgeliefert werden.
+  4. **Ausdrückliche Ausschlüsse (Lizenz- & EULA-Schutz):** Keine Non-Commercial-Assets (*3DScanStore Free*, *FLAME-2020/MICA/HRN mit InsightFace-NC*, *Meshy/Tripo Free Tier*) und **keine MetaHuman-GLBs in einem öffentlichen GitHub-Repo** (Epic-EULA verbietet öffentliches Hosting von MetaHuman-Assets).
+- **Begründung:** Verhindert Uncanny-Valley-Stilbrüche im Hof, hält das Medium-Budget (`≤ 300k` Tris, `≤ 180 MB` VRAM) ein, schützt das Projekt rechtssicher vor EULA-/NC-Fallen und prüft die 0-€-Open-Pipeline risikofrei an einer einzelnen Figur im M0.5-Spike.
+
+## DEC-013: M0.5-Korrektur-Spike & Nachbesserungen zum Konzeptbild-Niveau
+- **Datum:** 03.12.2026
+- **Status:** Freigegeben (Voraussetzung für M2 & M3)
+- **Entscheidung:** Vor dem Ausbau des vollen 18×24-m-Hofs (Prompt 07) und aller 10 Personen (Prompts 08/09) wird ein fokussierter **M0.5-Korrektur-Spike (Prompt 02b)** eingeschoben, der alle im M0-Audit festgestellten Lücken auf dem 6×6-m-Ausschnitt schließt:
+  - Unregelmäßigeres Kalkstein-Mauerwerk mit fließenden Lehmputz-Übergängen (`#AE9E8B`) und lesbarem Türinnenraum.
+  - Lokale gebackene Umgebungs-Reflection-Probe am Wassertrog + glänzend-transparenter Wasserstrahl + Spritzwasser-/Laufspur-Nässe.
+  - Gebackene Objekt-AO (`occlusionTexture`) auf allen beweglichen `PROP_*`-Objekten, warmes geflochtenes Stroh mit ausgefransten Korbrändern und organischer Kleinkram (Strohhalme, Holzspäne, Staubübergänge).
+  - Komplette realistische Master-Figur (`NPC_Messenger`) nach `DEC-012` inkl. dediziertem `1024×1024` 3–4-m-Gesichts-Schatten-Frustum in TSL.
+  - Behebung der M0-Mess- & Pipeline-Lücken: echter Hardware-WebGPU-Prüflauf (nicht nur `WebGL2-Fallback`), korrekter DrawCall-Zähler, verifizierte `mediaRecorderBytes > 0` in jedem Viewport-Lauf, `metallicRoughnessTexture` auf UASTC in `pipeline/optimize_assets.mjs` sowie Git-Vollständigkeit aller Spike-Tiers (`env_low/med/high.glb`).
+- **Begründung:** Beweist Konzeptbild-Parität für Architektur, Wasser, Props, realistische Figuren und echtes WebGPU an einem kleinen Ausschnitt, bevor der Aufwand mit 18×24 m und 10 Figuren multipliziert wird. Engine-Refactor (Prompt 11), Stimmen (Prompt 06) und Veo-Mocap (Prompt 05) laufen währenddessen ohne Zeitverlust parallel weiter.
