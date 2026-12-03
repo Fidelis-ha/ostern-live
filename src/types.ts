@@ -1,7 +1,5 @@
 import * as THREE from 'three';
 
-export type ControlMode = 'joystick' | 'camera';
-
 export interface VoiceLineEntry {
   id: string;
   file: string;

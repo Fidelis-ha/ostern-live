@@ -1,0 +1,663 @@
+/**
+ * Vanilla-TS Engine & Game Loop Controller (Bibel §2, DEC-002)
+ *
+ * Strictly zero React imports. Mounts onto a dedicated `<canvas>` element,
+ * orchestrates EngineClock, SeededRng, EngineRenderer, SceneRuntime, NavigationSystem,
+ * PlayerController, NpcSystem, CourtyardSoundscape, InteractionController,
+ * DemoDirector, and StoryCamRecorder, and emits clean state callbacks to the UI layer.
+ */
+
+import * as THREE from 'three';
+import { EngineClock, SeededRng } from './clock';
+import {
+  checkGraphicsSupport,
+  EngineRenderer,
+  type ActiveBackend,
+} from './renderer';
+import {
+  detectDeviceQualityTier,
+  QUALITY_PRESETS,
+  RuntimeFpsRegulator,
+} from './quality';
+import { SceneRuntime } from './sceneRuntime';
+import type { AssetLoadProgress } from './assetLoader';
+import type { QualityTier, SceneManifest } from './sceneManifest';
+import type { LodSummary } from './lodManager';
+import { NavigationSystem } from '../game/navigation';
+import { PlayerController, type GyroStatus } from '../game/player';
+import { NpcSystem } from '../game/npc';
+import {
+  InteractionController,
+  type ActiveDialogueState,
+} from '../game/interaction';
+import { CourtyardSoundscape } from '../game/soundscape';
+import { DemoDirector } from '../game/demoDirector';
+import {
+  StoryCamRecorder,
+  type RawRecordingResult,
+} from '../media/storyRecorder';
+import { INTERACTIVE_NPCS } from '../data/dialogues';
+import type { CharismaChoice, NpcConfig } from '../types';
+
+export interface DebugTelemetry {
+  fps: number;
+  drawCalls: number;
+  triangles: number;
+  visibleMeshes: number;
+  tier: QualityTier;
+  manualOverride: boolean;
+  dpr: number;
+  backend: ActiveBackend;
+  isWebGPU: boolean;
+  isSoftwareGl: boolean;
+  hasNavMesh: boolean;
+  lodSummary: LodSummary;
+}
+
+export interface EngineUiBridge {
+  onLoadProgress: (progress: AssetLoadProgress) => void;
+  onSceneReady: (manifest: SceneManifest, initialTier: QualityTier, backend: ActiveBackend) => void;
+  onFatalError: (title: string, message: string, kind: 'graphics' | 'load') => void;
+  onGyroStatusChange: (status: GyroStatus) => void;
+  onPointerLockChange: (locked: boolean) => void;
+  onFocusedNpcChange: (npc: NpcConfig | null) => void;
+  onDialogueChange: (dialogue: ActiveDialogueState | null) => void;
+  onSubtitleChange: (speaker: string | null, text: string | null) => void;
+  onDemoVisualsChange: (stickerTop: string | null, endCardText: string | null) => void;
+  onDemoComplete: () => void;
+  onRecordingProgress: (elapsedSec: number, ratio: number) => void;
+  onRecordingFinished: (result: RawRecordingResult) => void;
+  onDebugTelemetry: (telemetry: DebugTelemetry) => void;
+  onQualityTierChange: (tier: QualityTier, manualOverride: boolean) => void;
+}
+
+const _camWorldPos = new THREE.Vector3();
+const _shadowFocusPos = new THREE.Vector3();
+
+export class EngineAppController {
+  public readonly clock: EngineClock;
+  public readonly rng: SeededRng;
+
+  private renderer: EngineRenderer;
+  private camera: THREE.PerspectiveCamera;
+  private runtime: SceneRuntime;
+  private navigation: NavigationSystem;
+  private soundscape: CourtyardSoundscape;
+  private player: PlayerController;
+  private npcSystem: NpcSystem;
+  private interaction: InteractionController;
+  private demo: DemoDirector;
+  private recorder: StoryCamRecorder;
+  private fpsRegulator: RuntimeFpsRegulator;
+
+  private zoomLevel: 1 | 2 = 1;
+  private baseFov = 62;
+  private focusedNpc: NpcConfig | null = null;
+  private activeTalkingSpeaker: string | null = null;
+  private currentSub: { speaker: string | null; text: string | null } = {
+    speaker: null,
+    text: null,
+  };
+
+  private debugEnabled = false;
+  private headlessCaptureMode = false;
+  private loopHandle: number | null = null;
+  private disposed = false;
+  private lastTelemetryPushSec = -1;
+  private lastFocusedNpcId: string | null = null;
+  private currentSceneId = 'hof-am-brunnen';
+
+  private readonly onResizeBound: () => void;
+
+  constructor(
+    private readonly canvas: HTMLCanvasElement,
+    private readonly bridge: EngineUiBridge,
+    options?: {
+      sceneId?: string;
+      seed?: number;
+      debug?: boolean;
+      forceWebGLRenderer?: boolean;
+    },
+  ) {
+    const params =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search)
+        : new URLSearchParams();
+
+    this.currentSceneId = options?.sceneId ?? params.get('scene') ?? 'hof-am-brunnen';
+    this.debugEnabled = options?.debug ?? params.get('debug') === '1';
+
+    this.clock = new EngineClock({ mode: 'realtime', maxDeltaSec: 0.05 });
+    this.rng = new SeededRng(options?.seed ?? 0x08142027);
+
+    this.renderer = new EngineRenderer({
+      canvas: this.canvas,
+      forceWebGLRenderer: options?.forceWebGLRenderer,
+      preserveDrawingBuffer: true,
+      antialias: true,
+    });
+
+    this.camera = new THREE.PerspectiveCamera(
+      this.baseFov,
+      window.innerWidth / Math.max(1, window.innerHeight),
+      0.1,
+      120,
+    );
+
+    this.runtime = new SceneRuntime(this.renderer, this.clock, this.rng);
+    this.navigation = new NavigationSystem();
+    this.fpsRegulator = new RuntimeFpsRegulator('medium', window.devicePixelRatio || 1);
+
+    this.soundscape = new CourtyardSoundscape(this.camera, this.clock, this.rng);
+    this.soundscape.setCallbacks(
+      (speaker, text) => {
+        this.currentSub = { speaker, text };
+        this.bridge.onSubtitleChange(speaker, text);
+      },
+      (speakerId) => {
+        this.activeTalkingSpeaker = speakerId;
+      },
+    );
+
+    this.player = new PlayerController(
+      this.camera,
+      this.runtime.scene,
+      this.canvas,
+      this.navigation,
+      this.clock,
+      {
+        onFootstep: () => this.soundscape.playFootstep(),
+        onGyroStatusChange: (st) => this.bridge.onGyroStatusChange(st),
+        onPointerLockChange: (locked) => this.bridge.onPointerLockChange(locked),
+      },
+    );
+    this.player.controlsLocked = true;
+
+    this.npcSystem = new NpcSystem(this.clock, this.rng);
+    this.interaction = new InteractionController(this.soundscape, (dlg) => {
+      this.bridge.onDialogueChange(dlg);
+    });
+
+    this.demo = new DemoDirector(this.camera, this.soundscape, this.clock, () => {
+      this.bridge.onDemoVisualsChange(null, null);
+      this.bridge.onSubtitleChange(null, null);
+      this.bridge.onDemoComplete();
+    });
+
+    this.recorder = new StoryCamRecorder(
+      this.canvas,
+      this.soundscape.recordDestination,
+      this.clock,
+      () => this.soundscape.recordedSubtitleCues,
+      () => ({
+        pos: [this.camera.position.x, this.camera.position.y, this.camera.position.z],
+        quat: [
+          this.camera.quaternion.x,
+          this.camera.quaternion.y,
+          this.camera.quaternion.z,
+          this.camera.quaternion.w,
+        ],
+        fov: this.camera.fov,
+      }),
+      () => this.rng.getSeed(),
+    );
+    this.recorder.setCallbacks(
+      (elapsed, ratio) => this.bridge.onRecordingProgress(elapsed, ratio),
+      (res) => {
+        this.soundscape.setRecordingState(false);
+        this.bridge.onRecordingFinished(res);
+      },
+    );
+
+    this.onResizeBound = () => this.onResize();
+    window.addEventListener('resize', this.onResizeBound);
+
+    this.installDebugHooks();
+  }
+
+  public async init(): Promise<void> {
+    // 1. Verify WebGPU / WebGL2 availability before renderer creation
+    const support = checkGraphicsSupport();
+    if (!support.supported) {
+      this.bridge.onFatalError(
+        '3D-Grafik nicht verfügbar',
+        support.reason ??
+          'Dein Browser unterstützt weder WebGPU noch WebGL 2. Bitte aktiviere Hardwarebeschleunigung oder nutze einen aktuellen Browser.',
+        'graphics',
+      );
+      return;
+    }
+
+    try {
+      this.bridge.onLoadProgress({
+        phase: 'manifest',
+        percent: 4,
+        loadedBytes: 0,
+        totalBytes: 0,
+        message: 'Initialisiere 3D-Engine…',
+      });
+
+      await this.renderer.init();
+      if (this.disposed) return;
+
+      const tierDecision = await detectDeviceQualityTier(this.renderer.isSoftwareGl);
+      if (this.disposed) return;
+
+      this.fpsRegulator = new RuntimeFpsRegulator(
+        tierDecision.tier,
+        window.devicePixelRatio || 1,
+      );
+      const regState = this.fpsRegulator.getState();
+      this.renderer.setPixelRatio(regState.dpr);
+      this.onResize();
+
+      // 2. Load scene strictly via scene.json
+      const manifest = await this.runtime.loadScene(
+        this.currentSceneId,
+        tierDecision.tier,
+        (prog) => {
+          if (!this.disposed) this.bridge.onLoadProgress(prog);
+        },
+      );
+      if (this.disposed) return;
+
+      // 3. Build Recast NavMesh + three-mesh-bvh colliders
+      await this.navigation.buildFromScene({
+        navMeshes: this.runtime.nodes.navMeshes,
+        colMeshes: this.runtime.nodes.colMeshes,
+        envRoot: this.runtime.environmentRoot,
+        isLegacy: manifest.legacy,
+      });
+      if (this.disposed) return;
+
+      // 4. Bind player spawn & NPC facial/gaze controllers
+      const spawn = this.runtime.getPlayerSpawnTransform();
+      this.player.setSpawn(spawn.position, spawn.yaw, spawn.eyeHeight);
+      if (this.runtime.environmentRoot) {
+        this.npcSystem.bindFromScene(this.runtime.environmentRoot, INTERACTIVE_NPCS);
+      }
+
+      // 5. Preload voices manifest
+      this.bridge.onLoadProgress({
+        phase: 'audio',
+        percent: 94,
+        loadedBytes: 0,
+        totalBytes: 0,
+        message: 'Lade Stimmen & Hofklang…',
+      });
+      await this.soundscape.preloadManifest(manifest).catch((err) => {
+        console.warn('[EngineAppController] Voices manifest preload warning:', err);
+      });
+      if (this.disposed) return;
+
+      this.bridge.onGyroStatusChange(this.player.getGyroStatus());
+      this.bridge.onQualityTierChange(tierDecision.tier, false);
+      this.bridge.onSceneReady(manifest, tierDecision.tier, this.renderer.getBackend());
+
+      const params = new URLSearchParams(window.location.search);
+      if (params.get('captureDemo') === '1') {
+        this.enterHeadlessDemoCaptureMode();
+        return;
+      }
+
+      // Render one immediate clean frame & start paced loop
+      this.clock.step(0);
+      this.tickFrame();
+      this.scheduleNextFrame();
+    } catch (err) {
+      if (this.disposed) return;
+      const msg =
+        err instanceof Error
+          ? err.message
+          : 'Die 3D-Szene konnte nicht geladen werden.';
+      console.error('[EngineAppController] Init error:', err);
+      this.bridge.onFatalError('Szene konnte nicht geladen werden', msg, 'load');
+    }
+  }
+
+  public startFreePlay(): void {
+    this.demo.stopLive();
+    this.bridge.onDemoVisualsChange(null, null);
+    this.camera.fov = this.zoomLevel === 2 ? 34 : this.baseFov;
+    this.camera.updateProjectionMatrix();
+    this.player.controlsLocked = false;
+    this.player.focusForKeyboard();
+    void this.soundscape.unlockAndStartAmbient(this.runtime.scene);
+  }
+
+  public pauseForMenu(): void {
+    this.player.exitPointerLock();
+    this.demo.stopLive();
+    this.interaction.closeDialogue();
+    this.bridge.onDemoVisualsChange(null, null);
+    this.player.controlsLocked = true;
+  }
+
+  public startDemoClip(): void {
+    this.player.exitPointerLock();
+    this.interaction.closeDialogue();
+    this.player.controlsLocked = true;
+    void this.soundscape
+      .unlockAndStartAmbient(this.runtime.scene)
+      .catch(() => {})
+      .finally(() => {
+        this.demo.startLive();
+      });
+  }
+
+  public setZoom(level: 1 | 2): void {
+    this.zoomLevel = level;
+    if (!this.demo.isRunning) {
+      this.camera.fov = level === 2 ? 34 : this.baseFov;
+      this.camera.updateProjectionMatrix();
+    }
+  }
+
+  public toggleMute(): boolean {
+    return this.soundscape.toggleMute();
+  }
+
+  public setReduceMotion(enabled: boolean): void {
+    this.player.reduceMotion = enabled;
+  }
+
+  public setQualityTier(tier: QualityTier | 'auto'): void {
+    if (tier === 'auto') {
+      const st = this.fpsRegulator.setManualTier(null);
+      this.applyRegulatorState(st);
+      this.bridge.onQualityTierChange(st.tier, false);
+      return;
+    }
+    const st = this.fpsRegulator.setManualTier(tier);
+    this.applyRegulatorState(st);
+    this.bridge.onQualityTierChange(st.tier, true);
+  }
+
+  public hasGyroApi(): boolean {
+    return this.player.hasGyroApi();
+  }
+
+  public needsIosGyroPrompt(): boolean {
+    return this.player.needsIosGyroPrompt();
+  }
+
+  public requestGyroPermission(): Promise<GyroStatus> {
+    return this.player.requestGyroscopePermission();
+  }
+
+  public setGyroEnabled(enabled: boolean): Promise<GyroStatus> {
+    return this.player.setGyroEnabled(enabled);
+  }
+
+  public recenterGyro(): void {
+    this.player.recenterGyro();
+  }
+
+  public declineGyroPermission(): void {
+    this.player.declineGyroscope();
+  }
+
+  public togglePointerLock(): void {
+    this.player.togglePointerLock();
+  }
+
+  public exitPointerLock(): void {
+    this.player.exitPointerLock();
+  }
+
+  public focusCanvas(): void {
+    this.player.focusForKeyboard();
+  }
+
+  public openFocusedNpcDialogue(): void {
+    if (this.focusedNpc) {
+      this.player.exitPointerLock();
+      this.interaction.openInterview(this.focusedNpc);
+      this.focusedNpc = null;
+      this.lastFocusedNpcId = null;
+      this.bridge.onFocusedNpcChange(null);
+    }
+  }
+
+  public selectDialogueChoice(choice: CharismaChoice): void {
+    this.interaction.selectChoice(choice);
+  }
+
+  public closeDialogue(): void {
+    this.interaction.closeDialogue();
+  }
+
+  public async toggleRecording(): Promise<boolean> {
+    await this.soundscape.unlockAndStartAmbient(this.runtime.scene).catch(() => {});
+    if (this.recorder.isRecording) {
+      this.recorder.stop();
+      return false;
+    }
+    this.soundscape.setRecordingState(true);
+    this.recorder.start();
+    return true;
+  }
+
+  public setDebugEnabled(enabled: boolean): void {
+    this.debugEnabled = enabled;
+  }
+
+  public dispose(): void {
+    if (this.disposed) return;
+    this.disposed = true;
+    if (this.loopHandle !== null) {
+      cancelAnimationFrame(this.loopHandle);
+      clearTimeout(this.loopHandle);
+      this.loopHandle = null;
+    }
+    window.removeEventListener('resize', this.onResizeBound);
+    this.recorder.stop();
+    this.soundscape.dispose();
+    this.player.dispose();
+    this.navigation.dispose();
+    this.runtime.dispose();
+    this.renderer.dispose();
+  }
+
+  private applyRegulatorState(state: ReturnType<RuntimeFpsRegulator['getState']>): void {
+    this.renderer.setPixelRatio(state.dpr);
+    const preset = QUALITY_PRESETS[state.tier];
+    this.runtime.applyQualityPreset({
+      ...preset,
+      shadowMode: state.shadowMode,
+      postMode: state.postMode,
+    });
+  }
+
+  private onResize(): void {
+    const w = window.innerWidth;
+    const h = window.innerHeight;
+    this.renderer.setSize(w, h, false);
+    this.camera.aspect = w / Math.max(1, h);
+
+    const isWidescreen = w >= h;
+    this.baseFov = isWidescreen ? 54 : 64;
+    if (!this.demo.isRunning) {
+      this.camera.fov = this.zoomLevel === 2 ? 34 : this.baseFov;
+    }
+    this.camera.updateProjectionMatrix();
+  }
+
+  private scheduleNextFrame(): void {
+    if (this.disposed || this.headlessCaptureMode) return;
+    if (this.renderer.isSoftwareGl) {
+      this.loopHandle = this.renderer.afterDraw(() => {
+        if (this.disposed) return;
+        this.clock.step();
+        this.tickFrame();
+        this.scheduleNextFrame();
+      }, 80);
+    } else {
+      this.loopHandle = requestAnimationFrame(() => {
+        if (this.disposed) return;
+        this.clock.step();
+        this.tickFrame();
+        this.scheduleNextFrame();
+      });
+    }
+  }
+
+  private tickFrame(): void {
+    const dt = this.clock.delta();
+    const nowSec = this.clock.now();
+
+    // Feed runtime FPS regulator (scales DPR first, then shadows/post)
+    const fpsAdj = this.fpsRegulator.sampleFrame(dt);
+    if (fpsAdj.changed) {
+      this.applyRegulatorState(fpsAdj.state);
+      this.bridge.onQualityTierChange(fpsAdj.state.tier, fpsAdj.state.manualOverride);
+    }
+
+    // Update Demo or Live Player + NPCs + Audio
+    if (this.demo.isRunning) {
+      const st = this.demo.updateLive();
+      if (st) {
+        this.bridge.onDemoVisualsChange(st.stickerTop, st.endCardText);
+        if (
+          this.currentSub.speaker !== (st.subtitle?.speaker ?? null) ||
+          this.currentSub.text !== (st.subtitle?.text ?? null)
+        ) {
+          this.currentSub = {
+            speaker: st.subtitle?.speaker ?? null,
+            text: st.subtitle?.text ?? null,
+          };
+          this.bridge.onSubtitleChange(this.currentSub.speaker, this.currentSub.text);
+        }
+        this.npcSystem.update({
+          camera: this.camera,
+          activeTalkingSpeaker: this.activeTalkingSpeaker,
+          speechLevel: this.soundscape.getActiveSpeechLevel(),
+          activeDialogueNpc: null,
+          isDemoRunning: true,
+          demoMessengerBlend: st.messengerLookAtCam,
+          demoListenerBlend: st.listenerLookAtCam,
+        });
+      }
+    } else {
+      this.player.update();
+      this.soundscape.update(this.player.position);
+
+      const nextFocus =
+        this.player.controlsLocked || this.interaction.activeDialogue
+          ? null
+          : this.npcSystem.detectFocusedNpc(
+              this.camera,
+              this.player.position,
+              INTERACTIVE_NPCS,
+            );
+      this.focusedNpc = nextFocus;
+      const nextId = nextFocus?.id ?? null;
+      if (nextId !== this.lastFocusedNpcId) {
+        this.lastFocusedNpcId = nextId;
+        this.bridge.onFocusedNpcChange(nextFocus);
+      }
+
+      this.npcSystem.update({
+        camera: this.camera,
+        activeTalkingSpeaker: this.activeTalkingSpeaker,
+        speechLevel: this.soundscape.getActiveSpeechLevel(),
+        activeDialogueNpc: this.interaction.activeDialogue?.npc ?? null,
+        isDemoRunning: false,
+      });
+    }
+
+    // Update scene runtime (AnimationMixers, TSL water shaders, particles, 10-character LODs, local shadow frustum)
+    this.camera.getWorldPosition(_camWorldPos);
+    this.npcSystem.getShadowFocusPosition(
+      this.player.position,
+      this.interaction.activeDialogue?.npc ?? null,
+      _shadowFocusPos,
+    );
+    this.runtime.update(_camWorldPos, _shadowFocusPos);
+
+    // Render frame (measure draw calls / tris when debug overlay is open or on telemetry cadence)
+    const shouldMeasure = this.debugEnabled && nowSec - this.lastTelemetryPushSec >= 0.25;
+    this.renderer.render(this.runtime.scene, this.camera, shouldMeasure);
+
+    // Pump Story-Cam live recorder after frame render
+    if (this.recorder.isRecording) {
+      this.recorder.captureFrame();
+    }
+
+    // Push debug telemetry at <= 4 Hz so React never re-renders at 60 Hz
+    if (shouldMeasure) {
+      this.lastTelemetryPushSec = nowSec;
+      const stats = this.renderer.getStats();
+      const reg = this.fpsRegulator.getState();
+      this.bridge.onDebugTelemetry({
+        fps: Math.round(reg.smoothedFps),
+        drawCalls: stats.drawCalls,
+        triangles: stats.triangles,
+        visibleMeshes: stats.visibleMeshes,
+        tier: reg.tier,
+        manualOverride: reg.manualOverride,
+        dpr: reg.dpr,
+        backend: stats.backend,
+        isWebGPU: stats.isWebGPU,
+        isSoftwareGl: stats.isSoftwareGl,
+        hasNavMesh: this.navigation.hasRecastNavMesh(),
+        lodSummary: this.runtime.lodManager.getSummary(),
+      });
+    }
+  }
+
+  private enterHeadlessDemoCaptureMode(): void {
+    this.headlessCaptureMode = true;
+    this.clock.setMode('fixed-step', 1 / 30);
+    this.clock.reset(0);
+
+    const win = window as unknown as Record<string, unknown>;
+    win.__osternDemoStep = (tSec: number) => {
+      this.clock.advanceTo(tSec);
+      const st = this.demo.evaluateAt(tSec);
+      this.demo.applyCameraState(st);
+      const synthSpeaker =
+        tSec >= 7.3 && tSec <= 14.7
+          ? 'NPC_Messenger'
+          : tSec >= 15.0 && tSec <= 21.5
+            ? 'NPC_Listener'
+            : null;
+      const synthLevel = synthSpeaker
+        ? 0.45 + 0.45 * Math.abs(Math.sin(tSec * 13.5) * Math.cos(tSec * 7.2))
+        : 0;
+      this.npcSystem.update({
+        camera: this.camera,
+        activeTalkingSpeaker: synthSpeaker,
+        speechLevel: synthLevel,
+        activeDialogueNpc: null,
+        isDemoRunning: true,
+        demoMessengerBlend: st.messengerLookAtCam,
+        demoListenerBlend: st.listenerLookAtCam,
+      });
+      this.camera.getWorldPosition(_camWorldPos);
+      this.npcSystem.getShadowFocusPosition(_camWorldPos, null, _shadowFocusPos);
+      this.runtime.update(_camWorldPos, _shadowFocusPos);
+      this.bridge.onDemoVisualsChange(st.stickerTop, st.endCardText);
+      this.bridge.onSubtitleChange(st.subtitle?.speaker ?? null, st.subtitle?.text ?? null);
+      this.renderer.render(this.runtime.scene, this.camera, false);
+    };
+    win.__osternDemoReady = true;
+  }
+
+  private installDebugHooks(): void {
+    if (typeof window === 'undefined') return;
+    const win = window as unknown as Record<string, unknown>;
+    win.__osternDebugSetPose = (x: number, z: number, yaw: number, pitch = -0.04) => {
+      this.player.setPose(x, z, yaw, pitch);
+    };
+    win.__osternEngine = {
+      getStats: () => {
+        this.renderer.render(this.runtime.scene, this.camera, true);
+        return this.renderer.getStats();
+      },
+      getBackend: () => this.renderer.getBackend(),
+      getClockMode: () => this.clock.getMode(),
+      getLodSummary: () => this.runtime.lodManager.getSummary(),
+    };
+  }
+}

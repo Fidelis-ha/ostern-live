@@ -9,7 +9,7 @@
     "dev:http": "vite --host 0.0.0.0 --port 3000",
     "build": "tsc && vite build",
     "lint": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "vitest run --exclude tests/e2e/**",
     "preview": "vite preview --host 0.0.0.0 --port 3000",
     "scene:validate": "node pipeline/validate_scene.mjs",
     "assets:optimize": "node pipeline/optimize_assets.mjs",
@@ -19,8 +19,21 @@
     "render:demo": "node scripts/render_demo_clip.mjs"
   },
   "dependencies": {
+    "@recast-navigation/three": "^0.44.0",
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "detect-gpu": "^5.0.70",
     "idb": "^8.0.2",
-    "three": "^0.174.0"
+    "lucide-react": "^1.87.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "recast-navigation": "^0.44.0",
+    "tailwindcss": "^4.3.5",
+    "three": "^0.174.0",
+    "three-mesh-bvh": "^0.10.0",
+    "zustand": "^5.1.0"
   },
   "devDependencies": {
     "@gltf-transform/cli": "^4.5.1",

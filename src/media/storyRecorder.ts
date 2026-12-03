@@ -1,4 +1,20 @@
-import { SubtitleCue } from '../types';
+/**
+ * Live 9:16 Story-Cam Recorder + Deterministic Replay Frame Log (Bibel §10)
+ *
+ * Composites the central 9:16 crop of the active 3D canvas into a dedicated
+ * 720×1280 Story canvas at 30 FPS + spatial WebAudio stream via MediaRecorder,
+ * using `EngineClock` for elapsed duration & replay timestamps.
+ */
+
+import type { EngineClock } from '../engine/clock';
+import type { SubtitleCue } from '../types';
+
+export interface ReplayCameraSample {
+  tSec: number;
+  pos: [number, number, number];
+  quat: [number, number, number, number];
+  fov: number;
+}
 
 export interface RawRecordingResult {
   blob: Blob;
@@ -6,6 +22,8 @@ export interface RawRecordingResult {
   durationSec: number;
   subtitleCues: SubtitleCue[];
   thumbnailDataUrl: string;
+  replaySeed: number;
+  replaySamples: ReplayCameraSample[];
 }
 
 export function pickSupportedVideoMime(): string {
@@ -27,10 +45,6 @@ export function pickSupportedVideoMime(): string {
   return 'video/webm';
 }
 
-/**
- * Composites the central 9:16 crop of the live WebGL canvas into a crisp
- * dedicated 720x1280 Story canvas at 30 FPS + mixes spatial WebAudio stream.
- */
 export class StoryCamRecorder {
   public readonly width = 720;
   public readonly height = 1280;
@@ -40,18 +54,20 @@ export class StoryCamRecorder {
   private compCtx: CanvasRenderingContext2D;
   private mediaRecorder: MediaRecorder | null = null;
   private chunks: BlobPart[] = [];
-  private rafId: number | null = null;
-  private startTimeMs = 0;
+  private startSimSec = 0;
+  private replaySamples: ReplayCameraSample[] = [];
   public isRecording = false;
 
   private onProgress?: (elapsedSec: number, ratio: number) => void;
   private onAutoFinish?: (result: RawRecordingResult) => void;
 
   constructor(
-    private sourceCanvas: HTMLCanvasElement,
-    private audioDestination: MediaStreamAudioDestinationNode,
-    private getSubtitleNow: () => { speaker: string | null; text: string | null },
-    private getRecordedCues: () => SubtitleCue[],
+    private readonly sourceCanvas: HTMLCanvasElement,
+    private readonly audioDestination: MediaStreamAudioDestinationNode,
+    private readonly clock: EngineClock,
+    private readonly getRecordedCues: () => SubtitleCue[],
+    private readonly getCameraSample: () => Omit<ReplayCameraSample, 'tSec'>,
+    private readonly getReplaySeed: () => number,
   ) {
     this.compCanvas = document.createElement('canvas');
     this.compCanvas.width = this.width;
@@ -72,6 +88,8 @@ export class StoryCamRecorder {
   private drawCropFrame(): void {
     const sw = this.sourceCanvas.width;
     const sh = this.sourceCanvas.height;
+    if (sw === 0 || sh === 0) return;
+
     const targetAspect = 9 / 16;
     const srcAspect = sw / Math.max(1, sh);
 
@@ -81,7 +99,6 @@ export class StoryCamRecorder {
     let sHeight = sh;
 
     if (srcAspect > targetAspect) {
-      // Desktop widescreen: crop exact central 9:16 smartphone region!
       sWidth = Math.round(sh * targetAspect);
       sx = Math.round((sw - sWidth) / 2);
     } else {
@@ -101,7 +118,6 @@ export class StoryCamRecorder {
       this.height,
     );
 
-    // Subtle authentic watermark in bottom-right corner of raw capture
     this.compCtx.save();
     this.compCtx.font = '600 18px -apple-system, BlinkMacSystemFont, sans-serif';
     this.compCtx.fillStyle = 'rgba(255, 255, 255, 0.55)';
@@ -124,6 +140,7 @@ export class StoryCamRecorder {
 
     const mimeType = pickSupportedVideoMime();
     this.chunks = [];
+    this.replaySamples = [];
     this.mediaRecorder = new MediaRecorder(mixedStream, {
       mimeType,
       videoBitsPerSecond: 3_500_000,
@@ -136,8 +153,9 @@ export class StoryCamRecorder {
     };
 
     const capturedThumb = thumbnailDataUrl;
+    const replaySeed = this.getReplaySeed();
     this.mediaRecorder.onstop = () => {
-      const dur = Math.max(0.8, (performance.now() - this.startTimeMs) / 1000);
+      const dur = Math.max(0.8, this.clock.now() - this.startSimSec);
       const finalMime = this.mediaRecorder?.mimeType || mimeType;
       const blob = new Blob(this.chunks, { type: finalMime });
       this.onAutoFinish?.({
@@ -146,34 +164,39 @@ export class StoryCamRecorder {
         durationSec: Math.min(this.maxDurationSec, Number(dur.toFixed(1))),
         subtitleCues: [...this.getRecordedCues()],
         thumbnailDataUrl: capturedThumb,
+        replaySeed,
+        replaySamples: [...this.replaySamples],
       });
     };
 
     this.isRecording = true;
-    this.startTimeMs = performance.now();
+    this.startSimSec = this.clock.now();
     this.mediaRecorder.start(200);
+  }
 
-    const pump = () => {
-      if (!this.isRecording) return;
-      this.drawCropFrame();
-      const elapsed = (performance.now() - this.startTimeMs) / 1000;
-      this.onProgress?.(elapsed, Math.min(1, elapsed / this.maxDurationSec));
-      if (elapsed >= this.maxDurationSec) {
-        this.stop();
-        return;
-      }
-      this.rafId = requestAnimationFrame(pump);
-    };
-    this.rafId = requestAnimationFrame(pump);
+  /** Called directly inside the engine render tick after `renderer.render(...)`. */
+  public captureFrame(): void {
+    if (!this.isRecording) return;
+    this.drawCropFrame();
+
+    const elapsed = Math.max(0, this.clock.now() - this.startSimSec);
+    const cam = this.getCameraSample();
+    this.replaySamples.push({
+      tSec: elapsed,
+      pos: cam.pos,
+      quat: cam.quat,
+      fov: cam.fov,
+    });
+
+    this.onProgress?.(elapsed, Math.min(1, elapsed / this.maxDurationSec));
+    if (elapsed >= this.maxDurationSec) {
+      this.stop();
+    }
   }
 
   public stop(): void {
     if (!this.isRecording) return;
     this.isRecording = false;
-    if (this.rafId !== null) {
-      cancelAnimationFrame(this.rafId);
-      this.rafId = null;
-    }
     if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
       this.mediaRecorder.stop();
     }

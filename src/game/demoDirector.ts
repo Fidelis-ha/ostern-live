@@ -1,5 +1,13 @@
+/**
+ * Deterministic 22-Second First-Person Story-Cam Demo Director
+ *
+ * Driven strictly by `EngineClock` (zero `performance.now()`, zero direct DOM mutation).
+ * Produces identical frames during live in-app preview AND offline fixed-step HQ capture.
+ */
+
 import * as THREE from 'three';
-import { CourtyardSoundscape } from '../audio/soundscape';
+import type { EngineClock } from '../engine/clock';
+import type { CourtyardSoundscape } from './soundscape';
 
 export interface DemoFrameState {
   camPos: THREE.Vector3;
@@ -17,49 +25,39 @@ function smoothstep(edge0: number, edge1: number, x: number): number {
   return t * t * (3 - 2 * t);
 }
 
-/**
- * Choreographs the 22-second First-Person Story-Cam Demo-Clip both live in the app
- * AND deterministically for scripts/render_demo_clip.mjs!
- */
 export class DemoDirector {
   public readonly durationSec = 22.0;
   public isRunning = false;
-  private startTimeMs = 0;
+
+  private startSimSec = 0;
   private triggeredVoices = new Set<string>();
-  private stickerLayerEl: HTMLElement;
-  private onComplete?: () => void;
 
   constructor(
-    private camera: THREE.PerspectiveCamera,
-    private soundscape: CourtyardSoundscape,
-    onComplete: () => void,
-  ) {
-    this.onComplete = onComplete;
-    this.stickerLayerEl = document.getElementById('live-sticker-layer')!;
-  }
+    private readonly camera: THREE.PerspectiveCamera,
+    private readonly soundscape: CourtyardSoundscape,
+    private readonly clock: EngineClock,
+    private readonly onComplete: () => void,
+  ) {}
 
   public startLive(): void {
     this.isRunning = true;
-    this.startTimeMs = performance.now();
+    this.startSimSec = this.clock.now();
     this.triggeredVoices.clear();
     this.soundscape.setDemoMode(true);
-    this.stickerLayerEl.innerHTML = '';
   }
 
   public stopLive(): void {
     this.isRunning = false;
     this.soundscape.setDemoMode(false);
-    this.stickerLayerEl.innerHTML = '';
   }
 
-  /** Pure function of time t in [0, 22] so live playback & offline MP4 export use the exact same 3D choreography! */
+  /** Pure function of demo time `t` in [0, 22]. */
   public evaluateAt(t: number): DemoFrameState {
     const pos = new THREE.Vector3();
     const look = new THREE.Vector3();
     let fov = 62;
 
     if (t < 7.0) {
-      // Beat 1 (0–7s): Bustling courtyard at the well -> handheld pan right past working carpenter & chickens
       const u = smoothstep(0, 7.0, t);
       pos.set(
         THREE.MathUtils.lerp(-0.55, 0.85, u),
@@ -82,7 +80,6 @@ export class DemoDirector {
         );
       }
     } else if (t < 15.0) {
-      // Beat 2 (7–15s): Walk to WaterTrough; breathless Messenger speaks directly into Story-Cam
       const uWalk = smoothstep(7.0, 10.2, t);
       pos.set(
         THREE.MathUtils.lerp(0.85, 0.12, uWalk),
@@ -97,7 +94,6 @@ export class DemoDirector {
       );
       fov = THREE.MathUtils.lerp(62, 56, smoothstep(9.0, 13.5, t));
     } else {
-      // Beat 3 (15–22s): Pan to frozen Listener and the overturned SpilledPitcher pouring water into WaterTrough
       pos.set(
         THREE.MathUtils.lerp(0.12, -0.05, smoothstep(15.0, 22.0, t)),
         1.62 + Math.sin(t * 1.5) * 0.004,
@@ -121,14 +117,12 @@ export class DemoDirector {
       fov = THREE.MathUtils.lerp(56, 52, smoothstep(18.0, 21.5, t));
     }
 
-    // Stickers & End-Card
     const stickerTop = t >= 0.4 && t <= 19.2 ? 'Jerusalem · 08:14 Uhr' : null;
     const endCardText =
       t >= 18.2
         ? 'Die Welt dreht sich weiter. Für manche steht sie still. · ostern-live.de'
         : null;
 
-    // Synchronized German Subtitles
     let subtitle: { speaker: string; text: string } | null = null;
     if (t >= 0.5 && t <= 6.8) {
       subtitle = {
@@ -159,43 +153,23 @@ export class DemoDirector {
     };
   }
 
-  public applyStateToScene(state: DemoFrameState): void {
+  public applyCameraState(state: DemoFrameState): void {
     this.camera.position.copy(state.camPos);
     this.camera.fov = state.fov;
     this.camera.updateProjectionMatrix();
     this.camera.lookAt(state.lookAt);
-
-    // Render live DOM stickers for in-app playback
-    this.stickerLayerEl.innerHTML = '';
-    if (state.stickerTop) {
-      const chip = document.createElement('div');
-      chip.className = 'story-sticker-chip';
-      chip.style.top = '13%';
-      chip.style.left = '50%';
-      chip.style.transform = 'translateX(-50%)';
-      chip.textContent = state.stickerTop;
-      this.stickerLayerEl.appendChild(chip);
-    }
-    if (state.endCardText) {
-      const card = document.createElement('div');
-      card.className = 'story-sticker-chip dark-endcard';
-      card.textContent = state.endCardText;
-      this.stickerLayerEl.appendChild(card);
-    }
   }
 
-  public updateLive(nowMs: number, onSub: (sp: string | null, tx: string | null) => void): DemoFrameState | null {
+  public updateLive(): DemoFrameState | null {
     if (!this.isRunning) return null;
-    const t = (nowMs - this.startTimeMs) / 1000;
+    const t = this.clock.now() - this.startSimSec;
 
     if (t >= this.durationSec) {
       this.stopLive();
-      onSub(null, null);
-      this.onComplete?.();
+      this.onComplete();
       return null;
     }
 
-    // Trigger spatial German voices at exact beat cues
     if (t >= 0.4 && !this.triggeredVoices.has('demo_well_bg')) {
       this.triggeredVoices.add('demo_well_bg');
       void this.soundscape.playVoiceLine('demo_well_bg', { overrideSubtitle: false, volume: 0.95 });
@@ -210,12 +184,7 @@ export class DemoDirector {
     }
 
     const state = this.evaluateAt(t);
-    this.applyStateToScene(state);
-    if (state.subtitle) {
-      onSub(state.subtitle.speaker, state.subtitle.text);
-    } else {
-      onSub(null, null);
-    }
+    this.applyCameraState(state);
     return state;
   }
 }

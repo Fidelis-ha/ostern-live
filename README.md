@@ -1,44 +1,35 @@
-# ostern-live.de · Story-Cam im Jerusalemer Nachbarschaftshof
+# ostern-live.de · Story-Cam im Hof am Brunnen
 
-Sofort spielbare **First-Person 3D-Story-Cam Vertical-Slice-Demo** (Three.js + TypeScript + Vite + Blender MCP) für Smartphone-Hochkant (`9:16`) und Desktop-Breitbild (unscharfe Echtzeit-3D-Seitenränder + messerscharfes zentrales `9:16`-Smartphone).
+Dokumentarische **First-Person 3D-Story-Cam** im Browser (Three.js WebGPU/TSL + TypeScript + React 19 + Zustand + Recast NavMesh + Vite) für Smartphone-Hochkant (`100dvh`) und Desktop-Breitbild (vollflächige 3D-Szene hinter entsättigtem Unschärfe-Hintergrund + realistischer `9:16`-Smartphone-Rahmen).
 
-## Schnellstart (Desktop & Smartphone im lokalen WLAN)
+## Schnellstart
 
 ```bash
-# 1. Entwicklungsserver mit lokalem HTTPS starten (für iOS/Android Gyroskop & WhatsApp navigator.share)
+npm install
 npm run dev
 ```
 
-- Vite gibt im Terminal die lokale Netzwerk-URL aus, z. B. `https://192.168.x.x:5173/`.
-- Öffne diese Adresse im gleichen WLAN auf **iPhone (Safari)** oder **Android (Chrome)** und bestätige einmalig das lokale Entwicklungszertifikat.
-- Alternativ ohne SSL (reines HTTP auf Port 5173):
-  ```bash
-  npm run dev:http
-  ```
+Die App läuft lokal auf `http://localhost:3000/`.
 
-## Fertiger 9:16-Demo-Clip (WhatsApp-Status kompatibel)
+- **Echtes Smartphone-Gyroskop (Android / iOS):** Bewegungssensoren erfordern **HTTPS** und einen **eigenen Browser-Tab** (in eingebetteten Preview-iFrames blockieren Browser `DeviceOrientationEvent` aus Sicherheitsgründen). In den Einstellungen lässt sich das Gyroskop jederzeit manuell ein-/ausschalten und die Blickrichtung neu zentrieren.
 
-- **Fertige Videodatei (H.264 `yuv420p` + AAC Stereo, 720×1280, 30 FPS, 22 Sek.):**
-  - `exports/ostern-live-demo-9x16.mp4`
-  - Ebenfalls vorinstalliert im In-App-Story-Archiv unter `public/assets/demo/ostern-live-demo-9x16.mp4`.
-- **Demo-Clip jederzeit neu aus der 3D-Engine rendern:**
-  ```bash
-  npm run render:demo
-  ```
+## Steuerung
 
-## Deutsche Charakter-Stimmen 1:1 durch echte Studio-Aufnahmen ersetzen
+- **Smartphone:** Auf den Boden tippen zum Gehen (Recast-NavMesh-Pfad) · Gerät schwenken (Quaternion-Gyroskop) oder wischen zum Umschauen.
+- **Computer:** `WASD` / Pfeiltasten oder Bodenklick zum Gehen · Maus ziehen (links oder rechts) oder `Q`/`E` zum Umschauen & Drehen · Taste `M` (bzw. Button *„Freie Mauskamera“*) für freie Pointer-Lock-Maussteuerung (`Esc` zum Beenden).
 
-Alle 22 Sprachclips liegen als normalisierte `.mp3`-Dateien unter:
+## Wichtige Skripte
 
-- `public/assets/audio/voices/*.mp3`
-- Zentrale Zuordnung & Transkripte: `public/assets/audio/voices/voices_manifest.json`
+```bash
+npm run lint            # TypeScript-Prüfung (tsc --noEmit)
+npm run test            # Vitest-Unit-Tests (Clock, RNG, Quality, LOD, Manifest, Gyro-Math)
+npm run build           # Produktions-Build
+npm run scene:validate  # Prüft public/scenes/*/scene.json gegen scene.schema.json
+npm run render:demo     # Rendert den 22-Sekunden-9:16-Demo-Clip
+```
 
-**1:1-Austausch ohne Code-Änderung:**
-Ersetze einfach beliebige `.mp3`-Dateien in `public/assets/audio/voices/` unter exakt demselben Dateinamen (z. B. `messenger_cam_react.mp3`, `messenger_reply_empathy.mp3`, `listener_reply_pitcher.mp3`, `well_cam_react.mp3`, `carpenter_cam_react.mp3`). Optional kannst du in `voices_manifest.json` das Feld `"duration"` anpassen oder `python scripts/generate_voices.py` erneut ausführen, um KI-Stimmen neu zu generieren.
+## Architektur & Dokumentation
 
-## 3D-Assets & Blender-Masterdatei
-
-- **Unkomprimierte Master-Szene (inkl. gepackter CC0-PBR-Texturen für Weiterverwendung z. B. in Unreal Engine):**
-  - `blender/innenhof_master.blend`
-- **Optimierter Web-/Mobile-Export (Draco + WebP, 10 geriggte MakeHuman-Charaktere, 15 Animations-Clips):**
-  - `public/assets/innenhof.glb`
+- **`docs/ARCHITECTURE.md`** — Modulaufbau (`src/engine`, `src/game`, `src/media`, `src/ui`), Datenfluss, URL-Parameter (`?debug=1`, `?scene=`, `?renderer=webgl`) und Anleitung zum Hinzufügen neuer Szenen.
+- **`docs/PROJEKT_BIBEL.md`** & **`docs/DECISIONS.md`** — Verbindliche Design-, Qualitäts-, Audio- und Asset-Spezifikationen.
+- **Szenen-Assets (`public/scenes/hof-am-brunnen/`):** Die Engine lädt Geometrie, Lightmaps, HDRI, Stimmen (`voices_manifest.json`) und Charaktere ausschließlich über `scene.json`.

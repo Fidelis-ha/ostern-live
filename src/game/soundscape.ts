@@ -1,5 +1,16 @@
+/**
+ * Spatial Courtyard Soundscape & Focus-Zone Ducking (Bibel §2 & §9)
+ *
+ * - Driven exclusively by `EngineClock` and `SeededRng` (zero `performance.now()` or `Math.random()`).
+ * - Resolves voices manifest & ambient loops dynamically via `scene.json`.
+ * - Ducks ambient courtyard murmur by ~6 dB when approaching a conversation zone (< 3.5 m)
+ *   or during an active interview per Bibel §9.
+ */
+
 import * as THREE from 'three';
-import { VoicesManifest, VoiceLineEntry, SubtitleCue } from '../types';
+import type { EngineClock, SeededRng } from '../engine/clock';
+import { resolveSceneAssetUrl, type SceneManifest } from '../engine/sceneManifest';
+import type { SubtitleCue, VoiceLineEntry, VoicesManifest } from '../types';
 import { OVERHEAR_ZONES } from '../data/dialogues';
 
 interface ZoneAudioNodes {
@@ -23,40 +34,59 @@ export class CourtyardSoundscape {
   private footstepBuffer?: AudioBuffer;
   private footstepAudio?: THREE.Audio;
 
+  private sceneManifest: SceneManifest | null = null;
   private initialized = false;
   private demoModeActive = false;
   private activeInterview = false;
   private overhearCooldowns = new Map<string, number>();
   private overhearCursor = new Map<string, number>();
 
-  private currentSubtitle: { speaker: string; text: string; until: number } | null = null;
+  private currentSubtitle: { speaker: string; text: string; untilSec: number } | null = null;
   public recordedSubtitleCues: SubtitleCue[] = [];
-  private recordingStartAudioTime: number | null = null;
+  private recordingStartSimSec: number | null = null;
+  private readonly footstepRng: SeededRng;
 
   private onSubtitleChange?: (speaker: string | null, text: string | null) => void;
   private onSpeakerTalking?: (speakerId: string | null) => void;
 
-  constructor(camera: THREE.Camera) {
+  constructor(
+    camera: THREE.Camera,
+    private readonly clock: EngineClock,
+    rng: SeededRng,
+  ) {
+    this.footstepRng = rng.fork('footstep-pitch');
     this.listener = new THREE.AudioListener();
     camera.add(this.listener);
 
     const ctx = this.listener.context;
     this.recordDestination = ctx.createMediaStreamDestination();
-    // Route master AudioListener gain ALSO into MediaStreamDestination so MediaRecorder captures full 3D spatial mix!
+    // Route master AudioListener gain ALSO into MediaStreamDestination for 3D spatial recording
     this.listener.gain.connect(this.recordDestination);
   }
 
   public setCallbacks(
     onSub: (speaker: string | null, text: string | null) => void,
     onTalk: (speakerId: string | null) => void,
-  ) {
+  ): void {
     this.onSubtitleChange = onSub;
     this.onSpeakerTalking = onTalk;
   }
 
-  public async preloadManifest(): Promise<void> {
-    const res = await fetch('/scenes/hof-am-brunnen/legacy/audio/voices/voices_manifest.json');
+  public async preloadManifest(sceneManifest: SceneManifest): Promise<void> {
+    this.sceneManifest = sceneManifest;
+    const voicesUrl = resolveSceneAssetUrl(sceneManifest.id, sceneManifest.audio.voices);
+    const res = await fetch(voicesUrl);
+    if (!res.ok) {
+      console.warn(`[Soundscape] Could not load voices manifest at ${voicesUrl}`);
+      return;
+    }
     this.manifest = (await res.json()) as VoicesManifest;
+  }
+
+  private resolveAmbientUrl(filename: string): string {
+    const id = this.sceneManifest?.id ?? 'hof-am-brunnen';
+    const prefix = this.sceneManifest?.legacy ? 'legacy/audio/ambient/' : 'audio/ambient/';
+    return resolveSceneAssetUrl(id, `${prefix}${filename}`);
   }
 
   private loadBuffer(url: string): Promise<AudioBuffer> {
@@ -85,27 +115,27 @@ export class CourtyardSoundscape {
 
     // 1. Global bustling courtyard open-air murmur
     try {
-      const murmurBuf = await this.loadBuffer('/scenes/hof-am-brunnen/legacy/audio/ambient/courtyard_murmur.mp3');
+      const murmurBuf = await this.loadBuffer(this.resolveAmbientUrl('courtyard_murmur.mp3'));
       this.globalMurmur = new THREE.Audio(this.listener);
       this.globalMurmur.setBuffer(murmurBuf);
       this.globalMurmur.setLoop(true);
       this.globalMurmur.setVolume(0.34);
       this.globalMurmur.play();
     } catch (e) {
-      console.warn('Could not load courtyard_murmur.mp3', e);
+      console.warn('[Soundscape] Could not load courtyard_murmur.mp3', e);
     }
 
     // 2. Footstep sample
     try {
-      this.footstepBuffer = await this.loadBuffer('/scenes/hof-am-brunnen/legacy/audio/ambient/footstep_earth.mp3');
+      this.footstepBuffer = await this.loadBuffer(this.resolveAmbientUrl('footstep_earth.mp3'));
       this.footstepAudio = new THREE.Audio(this.listener);
       this.footstepAudio.setBuffer(this.footstepBuffer);
       this.footstepAudio.setVolume(0.24);
     } catch {
-      // ignore
+      // ignore optional footstep sample
     }
 
-    // 3. Positional spatial ambient emitters + voice anchors in the 4 courtyard zones
+    // 3. Positional spatial ambient emitters + voice anchors in scene zones
     const spatialZones: Array<{
       zone: string;
       pos: THREE.Vector3;
@@ -116,21 +146,21 @@ export class CourtyardSoundscape {
       {
         zone: 'WaterTrough',
         pos: new THREE.Vector3(1.15, 0.72, 4.15),
-        ambientUrl: '/scenes/hof-am-brunnen/legacy/audio/ambient/water_spill_loop.mp3',
+        ambientUrl: this.resolveAmbientUrl('water_spill_loop.mp3'),
         refDist: 1.6,
         vol: 0.78,
       },
       {
         zone: 'CourtyardWell',
         pos: new THREE.Vector3(-0.15, 1.25, -1.85),
-        ambientUrl: '/scenes/hof-am-brunnen/legacy/audio/ambient/chickens_goat_loop.mp3',
+        ambientUrl: this.resolveAmbientUrl('chickens_goat_loop.mp3'),
         refDist: 2.6,
         vol: 0.52,
       },
       {
         zone: 'CarpenterBench',
         pos: new THREE.Vector3(4.05, 1.05, -2.15),
-        ambientUrl: '/scenes/hof-am-brunnen/legacy/audio/ambient/carpenter_work_loop.mp3',
+        ambientUrl: this.resolveAmbientUrl('carpenter_work_loop.mp3'),
         refDist: 2.4,
         vol: 0.68,
       },
@@ -174,15 +204,21 @@ export class CourtyardSoundscape {
           anchor.add(ambientNode);
           ambientNode.play();
         } catch (err) {
-          console.warn('Ambient load error:', sz.ambientUrl, err);
+          console.warn('[Soundscape] Ambient load error:', sz.ambientUrl, err);
         }
       }
 
-      this.zoneNodes.set(sz.zone, { ambient: ambientNode, voiceSpeaker, analyser, timeData, anchor });
+      this.zoneNodes.set(sz.zone, {
+        ambient: ambientNode,
+        voiceSpeaker,
+        analyser,
+        timeData,
+        anchor,
+      });
     }
   }
 
-  /** Returns [0..1] live speech amplitude envelope for real-time lip-sync morphs! */
+  /** Returns [0..1] live speech amplitude envelope for real-time lip-sync morphs. */
   public getActiveSpeechLevel(): number {
     if (!this.initialized) return 0;
     let maxRms = 0;
@@ -206,22 +242,27 @@ export class CourtyardSoundscape {
     return this.muted;
   }
 
+  public setMuted(muted: boolean): void {
+    this.muted = muted;
+    this.listener.setMasterVolume(this.muted ? 0 : 1);
+  }
+
   public playFootstep(): void {
     if (!this.initialized || this.muted || !this.footstepAudio || !this.footstepBuffer) return;
     if (this.footstepAudio.isPlaying) {
       this.footstepAudio.stop();
     }
-    this.footstepAudio.setPlaybackRate(0.92 + Math.random() * 0.18);
+    this.footstepAudio.setPlaybackRate(0.92 + this.footstepRng.next() * 0.18);
     this.footstepAudio.play();
   }
 
   public setRecordingState(recording: boolean): void {
+    const nowSec = this.clock.now();
     if (recording) {
       this.recordedSubtitleCues = [];
-      this.recordingStartAudioTime = this.listener.context.currentTime;
-      // If a subtitle is already active when recording starts, include it from 0s!
+      this.recordingStartSimSec = nowSec;
       if (this.currentSubtitle) {
-        const rem = Math.max(0.5, (this.currentSubtitle.until - performance.now()) / 1000);
+        const rem = Math.max(0.5, this.currentSubtitle.untilSec - nowSec);
         this.recordedSubtitleCues.push({
           startSec: 0,
           endSec: rem,
@@ -230,7 +271,7 @@ export class CourtyardSoundscape {
         });
       }
     } else {
-      this.recordingStartAudioTime = null;
+      this.recordingStartSimSec = null;
     }
   }
 
@@ -283,17 +324,17 @@ export class CourtyardSoundscape {
 
     const showSub = options?.overrideSubtitle !== false;
     if (showSub) {
-      const durMs = buf.duration * 1000;
+      const nowSec = this.clock.now();
       this.currentSubtitle = {
         speaker: entry.speakerLabel,
         text: entry.text,
-        until: performance.now() + durMs + 250,
+        untilSec: nowSec + buf.duration + 0.25,
       };
       this.onSubtitleChange?.(entry.speakerLabel, entry.text);
       this.onSpeakerTalking?.(entry.speaker);
 
-      if (this.recordingStartAudioTime !== null) {
-        const startRel = Math.max(0, ctx.currentTime - this.recordingStartAudioTime);
+      if (this.recordingStartSimSec !== null) {
+        const startRel = Math.max(0, nowSec - this.recordingStartSimSec);
         this.recordedSubtitleCues.push({
           startSec: startRel,
           endSec: startRel + buf.duration,
@@ -306,43 +347,49 @@ export class CourtyardSoundscape {
     return entry;
   }
 
-  public update(playerPos: THREE.Vector3, nowMs: number): void {
-    if (this.currentSubtitle && nowMs > this.currentSubtitle.until) {
+  public update(playerPos: THREE.Vector3): void {
+    const nowSec = this.clock.now();
+    const dt = this.clock.delta();
+
+    if (this.currentSubtitle && nowSec > this.currentSubtitle.untilSec) {
       this.currentSubtitle = null;
       this.onSubtitleChange?.(null, null);
       this.onSpeakerTalking?.(null);
     }
 
-    if (!this.initialized || this.demoModeActive || this.activeInterview || !this.manifest) {
-      return;
-    }
+    if (!this.initialized || !this.manifest) return;
 
-    // Find closest zone within trigger radius for natural passive eavesdropping ("Lauschen")
+    // Bibel §9: Smooth ~6 dB ambient ducking when focusing a conversation zone (< 3.5 m) or interviewing
+    let minZoneDist = Infinity;
     let closestZone: (typeof OVERHEAR_ZONES)[0] | null = null;
-    let closestDist = Infinity;
     for (const oz of OVERHEAR_ZONES) {
       const d = playerPos.distanceTo(oz.center);
-      if (d < oz.triggerRadius && d < closestDist) {
-        closestDist = d;
+      if (d < minZoneDist) minZoneDist = d;
+      if (d < oz.triggerRadius && (!closestZone || d < playerPos.distanceTo(closestZone.center))) {
         closestZone = oz;
       }
     }
 
+    if (this.globalMurmur) {
+      const ducked = this.activeInterview || minZoneDist < 3.5;
+      const targetVol = ducked ? 0.17 : 0.34; // ~ -6 dB attenuation
+      const curVol = this.globalMurmur.getVolume();
+      this.globalMurmur.setVolume(THREE.MathUtils.damp(curVol, targetVol, 4.0, dt));
+    }
+
+    if (this.demoModeActive || this.activeInterview) return;
+
     if (!closestZone) {
-      // Clear passive subtitle smoothly if player walked far away from all eavesdrop zones
-      let minDistAny = Infinity;
-      for (const oz of OVERHEAR_ZONES) {
-        minDistAny = Math.min(minDistAny, playerPos.distanceTo(oz.center));
-      }
-      if (minDistAny > 5.2 && this.currentSubtitle) {
+      if (minZoneDist > 5.2 && this.currentSubtitle) {
         this.stopAllZoneVoices();
       }
       return;
     }
-    if (this.currentSubtitle) return; // Wait until current nearby phrase finishes
 
-    const nextAllowed = this.overhearCooldowns.get(closestZone.zone) ?? 0;
-    if (nowMs < nextAllowed) return;
+    if (this.currentSubtitle) return;
+
+    const nextAllowedSec = this.overhearCooldowns.get(closestZone.zone) ?? 0;
+    if (nowSec < nextAllowedSec) return;
 
     const idx = this.overhearCursor.get(closestZone.zone) ?? 0;
     const vid = closestZone.voiceIds[idx % closestZone.voiceIds.length];
@@ -352,9 +399,19 @@ export class CourtyardSoundscape {
     const durSec = entry ? entry.duration : 6.0;
     this.overhearCooldowns.set(
       closestZone.zone,
-      nowMs + (durSec + closestZone.pauseBetweenSec) * 1000,
+      nowSec + durSec + closestZone.pauseBetweenSec,
     );
 
     void this.playVoiceLine(vid);
+  }
+
+  public dispose(): void {
+    this.stopAllZoneVoices();
+    if (this.globalMurmur?.isPlaying) this.globalMurmur.stop();
+    for (const zn of this.zoneNodes.values()) {
+      if (zn.ambient?.isPlaying) zn.ambient.stop();
+      zn.anchor.parent?.remove(zn.anchor);
+    }
+    this.zoneNodes.clear();
   }
 }

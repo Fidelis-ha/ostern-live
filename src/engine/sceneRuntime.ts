@@ -1,0 +1,640 @@
+/**
+ * Data-Driven Scene Runtime (Bibel §4, §5, §6, §7)
+ *
+ * Loads and runs any scene package exclusively via `public/scenes/<sceneId>/scene.json`.
+ * Zero hardcoded scene asset URLs, zero Math.random(), zero performance.now().
+ * All animation, shader time, particles, LODs, and shadow-focus updates flow from `EngineClock`.
+ */
+
+import * as THREE from 'three';
+import type { EngineClock, SeededRng } from './clock';
+import type { EngineRenderer } from './renderer';
+import { AssetLoader, type ProgressCallback } from './assetLoader';
+import { LightingSystem } from './lighting';
+import { CharacterLodManager } from './lodManager';
+import {
+  applyLegacyGroundAo,
+  applyStaticEnvLightmap,
+  calibrateMaterialSurface,
+  createSoftParticleSprite,
+  createSpringSkyDome,
+  createWaterStreamMaterial,
+  createWaterSurfaceMaterial,
+  type TimeDrivenMaterialHandle,
+} from './materials';
+import {
+  QUALITY_PRESETS,
+  type QualityPreset,
+} from './quality';
+import {
+  resolveCharacterAssetUrl,
+  resolveEnvironmentAssetUrl,
+  resolveSceneAssetUrl,
+  type QualityTier,
+  type SceneManifest,
+} from './sceneManifest';
+
+export interface IndexedSceneNodes {
+  envMeshes: THREE.Mesh[];
+  propMeshes: THREE.Mesh[];
+  navMeshes: THREE.Mesh[];
+  colMeshes: THREE.Mesh[];
+  pois: Map<string, THREE.Object3D>;
+  cams: Map<string, THREE.Object3D>;
+  audioNodes: Map<string, THREE.Object3D>;
+  characters: Map<string, THREE.Object3D>;
+  spawnPlayer: THREE.Object3D | null;
+}
+
+export class SceneRuntime {
+  public readonly scene: THREE.Scene;
+  public readonly lighting: LightingSystem;
+  public readonly lodManager = new CharacterLodManager();
+  public readonly assetLoader: AssetLoader;
+
+  public manifest: SceneManifest | null = null;
+  public environmentRoot: THREE.Object3D | null = null;
+  public nodes: IndexedSceneNodes = this.createEmptyIndex();
+
+  private skyDome: THREE.Mesh;
+  private mixers: THREE.AnimationMixer[] = [];
+  private waterHandles: TimeDrivenMaterialHandle[] = [];
+  private waterDroplets: THREE.Points | null = null;
+  private dropletOrigin = new THREE.Vector3();
+  private dustMotes: THREE.Points | null = null;
+  private clothMeshes: THREE.Mesh[] = [];
+  private passerby1: THREE.Object3D | null = null;
+  private passerby2: THREE.Object3D | null = null;
+  private currentTier: QualityTier = 'medium';
+  private particleRng: SeededRng;
+
+  constructor(
+    private readonly engineRenderer: EngineRenderer,
+    private readonly clock: EngineClock,
+    rng: SeededRng,
+  ) {
+    this.scene = new THREE.Scene();
+    this.particleRng = rng.fork('scene-particles');
+    this.lighting = new LightingSystem(this.scene, engineRenderer);
+    this.assetLoader = new AssetLoader(engineRenderer);
+
+    this.skyDome = createSpringSkyDome(engineRenderer.supportsNodeMaterials());
+    this.scene.add(this.skyDome);
+  }
+
+  public async loadScene(
+    sceneId: string,
+    targetTier: QualityTier,
+    onProgress?: ProgressCallback,
+  ): Promise<SceneManifest> {
+    this.assetLoader.initKtx2Support(this.engineRenderer);
+    this.scene.remove(this.skyDome);
+    this.skyDome.geometry.dispose();
+    (this.skyDome.material as THREE.Material).dispose();
+    this.skyDome = createSpringSkyDome(this.engineRenderer.supportsNodeMaterials());
+    this.scene.add(this.skyDome);
+
+    this.clearCurrentScene();
+    this.currentTier = targetTier;
+    this.lodManager.setTier(targetTier);
+
+    onProgress?.({
+      phase: 'manifest',
+      percent: 5,
+      loadedBytes: 0,
+      totalBytes: 0,
+      message: 'Lade Szenen-Manifest…',
+    });
+
+    const manifest = await this.assetLoader.loadManifest(sceneId);
+    this.manifest = manifest;
+    this.lighting.configureFromManifest(manifest);
+
+    // Parallel load: HDRI + Playable Base Environment GLB + Optional Ground AO / Lightmaps
+    const groundAoPromise = manifest.environment.groundAo
+      ? this.assetLoader
+          .loadTexture(resolveSceneAssetUrl(manifest.id, manifest.environment.groundAo), true)
+          .catch(() => null)
+      : Promise.resolve(null);
+
+    const [envResult, groundAoTex] = await Promise.all([
+      this.assetLoader.loadPlayableEnvironment(manifest, targetTier, onProgress),
+      groundAoPromise,
+      this.lighting.loadEnvironmentHdri(manifest),
+    ]);
+
+    onProgress?.({
+      phase: 'lightmaps',
+      percent: 76,
+      loadedBytes: 0,
+      totalBytes: 0,
+      message: 'Bereite Licht & Reflexionen vor…',
+    });
+
+    const lightmapBundle = await this.assetLoader.loadLightMapsForTier(
+      manifest,
+      envResult.loadedTier,
+    );
+
+    await this.mountEnvironment(
+      manifest,
+      envResult.gltf.scene,
+      envResult.gltf.animations,
+      groundAoTex,
+      lightmapBundle,
+      targetTier,
+    );
+
+    onProgress?.({
+      phase: 'characters',
+      percent: 88,
+      loadedBytes: 0,
+      totalBytes: 0,
+      message: 'Platziere Figuren…',
+    });
+
+    await this.mountCharacters(manifest, envResult.loadedTier);
+
+    // Apply quality shadow preset
+    const preset = QUALITY_PRESETS[targetTier];
+    this.applyQualityPreset(preset);
+
+    // Progressive background upgrade when playable base was `low` and target is higher
+    if (envResult.needsUpgrade) {
+      void this.streamUpgradeInBackground(manifest, targetTier, onProgress);
+    }
+
+    onProgress?.({
+      phase: 'ready',
+      percent: 100,
+      loadedBytes: 0,
+      totalBytes: 0,
+      message: 'Bereit · 100 % lokal im Browser',
+    });
+
+    return manifest;
+  }
+
+  public applyQualityPreset(preset: QualityPreset): void {
+    this.currentTier = preset.tier === 'ultra' ? 'high' : preset.tier;
+    this.lodManager.setTier(preset.tier);
+    this.lighting.applyShadowQuality(preset.shadowMode, preset.shadowFrustumRadius);
+
+    // Update texture anisotropy on active scene materials
+    if (this.environmentRoot) {
+      const aniso = Math.min(preset.anisotropy, this.engineRenderer.getMaxAnisotropy());
+      this.environmentRoot.traverse((obj) => {
+        if ((obj as THREE.Mesh).isMesh) {
+          const m = obj as THREE.Mesh;
+          const mats = Array.isArray(m.material) ? m.material : [m.material];
+          for (const mat of mats) {
+            calibrateMaterialSurface(mat, aniso);
+          }
+        }
+      });
+    }
+  }
+
+  /**
+   * Advances all scene animations, TSL water uniforms, deterministic particles,
+   * LOD transitions, and local 3–4 m sun shadow frustum focus.
+   */
+  public update(cameraWorldPos: THREE.Vector3, shadowFocusPos: THREE.Vector3): void {
+    const dt = this.clock.delta();
+    const t = this.clock.now();
+
+    for (const mx of this.mixers) {
+      mx.update(dt);
+    }
+
+    for (const handle of this.waterHandles) {
+      handle.setTime(t);
+    }
+
+    // Deterministic pouring water droplets
+    if (this.waterDroplets) {
+      const posAttr = this.waterDroplets.geometry.getAttribute('position') as THREE.BufferAttribute;
+      const orig = this.dropletOrigin;
+      for (let i = 0; i < posAttr.count; i++) {
+        let y = posAttr.getY(i) - dt * 0.78;
+        if (y < orig.y - 0.2) {
+          y = orig.y + 0.03;
+          posAttr.setX(i, orig.x + Math.sin(t * 19 + i) * 0.018);
+          posAttr.setZ(i, orig.z + Math.cos(t * 15 + i) * 0.018);
+        }
+        posAttr.setY(i, y);
+      }
+      posAttr.needsUpdate = true;
+    }
+
+    // Subtle physical sawdust motes near carpenter bench
+    if (this.dustMotes) {
+      const dAttr = this.dustMotes.geometry.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < dAttr.count; i++) {
+        let y = dAttr.getY(i) - dt * 0.06;
+        if (y < 0.25) y = 1.75;
+        dAttr.setY(i, y);
+        dAttr.setX(i, dAttr.getX(i) + Math.sin(t * 0.8 + i) * 0.0008);
+      }
+      dAttr.needsUpdate = true;
+    }
+
+    // Gently swaying laundry clotheslines
+    for (let idx = 0; idx < this.clothMeshes.length; idx++) {
+      this.clothMeshes[idx].rotation.x = Math.sin(t * 1.5 + idx * 0.85) * 0.038;
+    }
+
+    // Legacy courtyard passerby loops
+    if (this.passerby1) {
+      const phase1 = (t * 0.2) % (Math.PI * 2);
+      const nx = -2.35 + Math.sin(phase1) * 1.15;
+      const nz = -2.85 + Math.cos(phase1) * 1.45;
+      const dx = Math.cos(phase1) * 1.15;
+      const dz = -Math.sin(phase1) * 1.45;
+      this.passerby1.position.set(nx, 0.02, nz);
+      this.passerby1.rotation.y = Math.atan2(dx, dz) + Math.PI;
+      this.lighting.updateBlobShadowPosition('NPC_Passerby_1', nx, nz);
+    }
+    if (this.passerby2) {
+      const phase2 = (t * 0.17 + 1.8) % (Math.PI * 2);
+      const nx = 2.05 + Math.cos(phase2) * 0.95;
+      const nz = -3.75 + Math.sin(phase2) * 1.25;
+      const dx = -Math.sin(phase2) * 0.95;
+      const dz = Math.cos(phase2) * 1.25;
+      this.passerby2.position.set(nx, 0.02, nz);
+      this.passerby2.rotation.y = Math.atan2(dx, dz) + Math.PI;
+      this.lighting.updateBlobShadowPosition('NPC_Passerby_2', nx, nz);
+    }
+
+    // Distance-based LOD evaluation for all 10 characters
+    this.lodManager.update(cameraWorldPos);
+
+    // Local 3–4 m real-time sun shadow frustum tracking
+    this.lighting.updateShadowFocus(shadowFocusPos);
+  }
+
+  public getPlayerSpawnTransform(): { position: THREE.Vector3; yaw: number; eyeHeight: number } {
+    const eyeHeight = this.manifest?.player.eyeHeight ?? 1.62;
+    if (this.nodes.spawnPlayer) {
+      const wp = new THREE.Vector3();
+      const wq = new THREE.Quaternion();
+      this.nodes.spawnPlayer.getWorldPosition(wp);
+      this.nodes.spawnPlayer.getWorldQuaternion(wq);
+      const euler = new THREE.Euler().setFromQuaternion(wq, 'YXZ');
+      return {
+        position: new THREE.Vector3(wp.x, eyeHeight, wp.z),
+        yaw: euler.y,
+        eyeHeight,
+      };
+    }
+    // Default courtyard entry looking north toward water trough & well
+    return {
+      position: new THREE.Vector3(-0.15, eyeHeight, 6.45),
+      yaw: 0.04,
+      eyeHeight,
+    };
+  }
+
+  public dispose(): void {
+    this.clearCurrentScene();
+    this.lighting.dispose();
+    this.assetLoader.dispose();
+    this.scene.remove(this.skyDome);
+    this.skyDome.geometry.dispose();
+    (this.skyDome.material as THREE.Material).dispose();
+  }
+
+  private async mountEnvironment(
+    manifest: SceneManifest,
+    root: THREE.Object3D,
+    animations: THREE.AnimationClip[],
+    groundAoTex: THREE.Texture | null,
+    lightmapBundle: {
+      metadata: { lightmapScale?: number; atlases?: Record<string, string[]> } | null;
+      textures: Map<string, THREE.Texture>;
+    },
+    tier: QualityTier,
+  ): Promise<void> {
+    this.environmentRoot = root;
+    this.scene.add(root);
+
+    const useNodes = this.engineRenderer.supportsNodeMaterials();
+    const aniso = Math.min(
+      QUALITY_PRESETS[tier].anisotropy,
+      this.engineRenderer.getMaxAnisotropy(),
+    );
+
+    if (groundAoTex) {
+      groundAoTex.wrapS = THREE.ClampToEdgeWrapping;
+      groundAoTex.wrapT = THREE.ClampToEdgeWrapping;
+    }
+
+    // Build reverse lookup meshName -> lightmap atlas texture
+    const meshToLightmap = new Map<string, THREE.Texture>();
+    if (lightmapBundle.metadata?.atlases) {
+      for (const [atlasName, meshNames] of Object.entries(lightmapBundle.metadata.atlases)) {
+        const tex = lightmapBundle.textures.get(atlasName);
+        if (!tex) continue;
+        for (const mn of meshNames) {
+          meshToLightmap.set(mn, tex);
+        }
+      }
+    }
+    const lmIntensity =
+      (manifest.environment.lightmapIntensity ?? 1.0) *
+      (lightmapBundle.metadata?.lightmapScale ?? 1.0);
+
+    // Prepare TSL water materials (probes attached right after local capture)
+    const troughWater = createWaterSurfaceMaterial({
+      isTrough: true,
+      sunDirection: this.lighting.sunDirection,
+      useNodeMaterials: useNodes,
+    });
+    const wellWater = createWaterSurfaceMaterial({
+      isTrough: false,
+      sunDirection: this.lighting.sunDirection,
+      useNodeMaterials: useNodes,
+    });
+    const streamWater = createWaterStreamMaterial({
+      sunDirection: this.lighting.sunDirection,
+      useNodeMaterials: useNodes,
+    });
+    this.waterHandles.push(troughWater, wellWater, streamWater);
+
+    // Index all Bibel §5 prefixes & apply materials/lightmaps
+    root.traverse((obj) => {
+      const name = obj.name || '';
+      if (name === manifest.player.spawn || name === 'SPAWN_Player') {
+        this.nodes.spawnPlayer = obj;
+      } else if (name.startsWith('POI_')) {
+        this.nodes.pois.set(name, obj);
+      } else if (name.startsWith('CAM_')) {
+        this.nodes.cams.set(name, obj);
+      } else if (name.startsWith('AUDIO_')) {
+        this.nodes.audioNodes.set(name, obj);
+      } else if (name.startsWith('NPC_') || name.startsWith('ANIMAL_')) {
+        this.nodes.characters.set(name, obj);
+      }
+
+      if (!(obj as THREE.Mesh).isMesh) return;
+      const m = obj as THREE.Mesh;
+
+      if (name.startsWith('COL_')) {
+        m.visible = false;
+        this.nodes.colMeshes.push(m);
+        return;
+      }
+      if (name.startsWith('NAV_')) {
+        m.visible = false;
+        this.nodes.navMeshes.push(m);
+        return;
+      }
+
+      if (name.startsWith('ENV_')) {
+        this.nodes.envMeshes.push(m);
+      } else if (name.startsWith('PROP_')) {
+        this.nodes.propMeshes.push(m);
+      }
+
+      // Shadow setup: static ENV with lightmap receives shadows only; characters & props cast & receive
+      const lmTex = meshToLightmap.get(name);
+      if (lmTex) {
+        applyStaticEnvLightmap(m, lmTex, lmIntensity, useNodes);
+      } else {
+        m.castShadow = !name.startsWith('ENV_Ground') && name !== 'CourtyardGround';
+        m.receiveShadow = true;
+      }
+
+      // Legacy CourtyardGround baked AO
+      if (name === 'CourtyardGround' && groundAoTex) {
+        applyLegacyGroundAo(m, groundAoTex, useNodes);
+      }
+
+      const mats = Array.isArray(m.material) ? m.material : [m.material];
+      for (const mat of mats) {
+        calibrateMaterialSurface(mat, aniso);
+      }
+
+      if (name.includes('WaterTrough_Surface') || name.includes('Water_Trough')) {
+        m.castShadow = false;
+        m.material = troughWater.material;
+      } else if (name.includes('CourtyardWell_Water') || name.includes('Water_Well')) {
+        m.castShadow = false;
+        m.material = wellWater.material;
+      } else if (name.includes('SpilledWaterStream') || name.includes('Water_Stream')) {
+        m.castShadow = false;
+        m.material = streamWater.material;
+      } else if (name.includes('Clothesline') && name.includes('Cloth')) {
+        this.clothMeshes.push(m);
+      }
+    });
+
+    // Capture / load local Reflection Probes for reflective water surfaces
+    await this.lighting.buildWaterReflectionProbes(manifest, root);
+    troughWater.setEnvMap?.(this.lighting.getReflectionProbe('WaterTrough'));
+    wellWater.setEnvMap?.(this.lighting.getReflectionProbe('CourtyardWell'));
+    streamWater.setEnvMap?.(this.lighting.getReflectionProbe('WaterTrough'));
+
+    // Start embedded animations driven strictly by EngineClock
+    if (animations && animations.length > 0) {
+      const mixer = new THREE.AnimationMixer(root);
+      for (const clip of animations) {
+        mixer.clipAction(clip).play();
+      }
+      this.mixers.push(mixer);
+    }
+
+    // Courtyard micro-life (deterministic SeededRng)
+    this.createSawdustMotes();
+    const streamObj = root.getObjectByName('SpilledWaterStream');
+    if (streamObj) {
+      streamObj.getWorldPosition(this.dropletOrigin);
+      this.createWaterSplashParticles(this.dropletOrigin);
+    }
+
+    this.passerby1 = root.getObjectByName('NPC_Passerby_1') ?? null;
+    this.passerby2 = root.getObjectByName('NPC_Passerby_2') ?? null;
+  }
+
+  private async mountCharacters(
+    manifest: SceneManifest,
+    loadedEnvTier: QualityTier,
+  ): Promise<void> {
+    const envUrl = resolveEnvironmentAssetUrl(manifest, loadedEnvTier);
+    const wp = new THREE.Vector3();
+
+    for (const ch of manifest.characters) {
+      const charUrl = resolveCharacterAssetUrl(manifest, ch, loadedEnvTier);
+      let node = this.nodes.characters.get(ch.id) ?? this.environmentRoot?.getObjectByName(ch.id) ?? null;
+
+      // Load standalone character GLB if it is not embedded inside the environment GLB
+      if (!node && charUrl !== envUrl) {
+        try {
+          const gltf = await this.assetLoader.loadGltf(charUrl);
+          node = gltf.scene;
+          node.name = ch.id;
+          const spawnPoi =
+            this.nodes.pois.get(ch.spawn) ??
+            this.environmentRoot?.getObjectByName(ch.spawn);
+          if (spawnPoi) {
+            spawnPoi.getWorldPosition(wp);
+            node.position.copy(wp);
+            node.quaternion.copy(spawnPoi.quaternion);
+          }
+          this.scene.add(node);
+          this.nodes.characters.set(ch.id, node);
+
+          if (gltf.animations.length > 0) {
+            const mixer = new THREE.AnimationMixer(node);
+            const defaultClip =
+              gltf.animations.find((c) => c.name === ch.defaultClip) ??
+              gltf.animations[0];
+            mixer.clipAction(defaultClip).play();
+            this.mixers.push(mixer);
+          }
+        } catch (err) {
+          console.warn(`[SceneRuntime] Optional character ${ch.id} skipped:`, err);
+        }
+      }
+
+      if (node) {
+        node.getWorldPosition(wp);
+        this.lodManager.register({
+          id: ch.id,
+          role: ch.role,
+          position: { x: wp.x, y: wp.y, z: wp.z },
+          root: node,
+        });
+        this.lighting.registerBlobShadow(ch.id, wp);
+      } else {
+        // Still register character manifest entry in LOD manager so all 10 roles are tracked
+        this.lodManager.register({
+          id: ch.id,
+          role: ch.role,
+          position: { x: 0, y: 0, z: 0 },
+        });
+      }
+    }
+  }
+
+  private async streamUpgradeInBackground(
+    manifest: SceneManifest,
+    targetTier: QualityTier,
+    onProgress?: ProgressCallback,
+  ): Promise<void> {
+    try {
+      onProgress?.({
+        phase: 'streaming',
+        percent: 100,
+        loadedBytes: 0,
+        totalBytes: 0,
+        message: `Lade ${targetTier.toUpperCase()}-Details nach…`,
+      });
+      const highLm = await this.assetLoader.loadLightMapsForTier(manifest, targetTier);
+      if (this.environmentRoot && highLm.metadata?.atlases && highLm.textures.size > 0) {
+        const useNodes = this.engineRenderer.supportsNodeMaterials();
+        const lmIntensity =
+          (manifest.environment.lightmapIntensity ?? 1.0) *
+          (highLm.metadata.lightmapScale ?? 1.0);
+        for (const [atlasName, meshNames] of Object.entries(highLm.metadata.atlases)) {
+          const tex = highLm.textures.get(atlasName);
+          if (!tex) continue;
+          for (const mn of meshNames) {
+            const obj = this.environmentRoot.getObjectByName(mn);
+            if (obj && (obj as THREE.Mesh).isMesh) {
+              applyStaticEnvLightmap(obj as THREE.Mesh, tex, lmIntensity, useNodes);
+            }
+          }
+        }
+      }
+    } catch (err) {
+      console.warn('[SceneRuntime] Background tier upgrade skipped:', err);
+    }
+  }
+
+  private createSawdustMotes(): void {
+    const count = 42;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      positions[i * 3 + 0] = 3.8 + (this.particleRng.next() - 0.5) * 1.8;
+      positions[i * 3 + 1] = 0.5 + this.particleRng.next() * 1.4;
+      positions[i * 3 + 2] = -2.1 + (this.particleRng.next() - 0.5) * 2.0;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({
+      color: 0xe8d9be,
+      size: 0.022,
+      map: createSoftParticleSprite(),
+      transparent: true,
+      opacity: 0.42,
+      depthWrite: false,
+    });
+    this.dustMotes = new THREE.Points(geo, mat);
+    this.dustMotes.name = 'FX_SawdustMotes';
+    this.scene.add(this.dustMotes);
+  }
+
+  private createWaterSplashParticles(origin: THREE.Vector3): void {
+    const count = 38;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      positions[i * 3 + 0] = origin.x + (this.particleRng.next() - 0.5) * 0.045;
+      positions[i * 3 + 1] = origin.y - (i / count) * 0.2;
+      positions[i * 3 + 2] = origin.z + (this.particleRng.next() - 0.5) * 0.045;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({
+      color: 0xf0f8fb,
+      size: 0.032,
+      map: createSoftParticleSprite(),
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false,
+    });
+    this.waterDroplets = new THREE.Points(geo, mat);
+    this.waterDroplets.name = 'FX_WaterDroplets';
+    this.scene.add(this.waterDroplets);
+  }
+
+  private clearCurrentScene(): void {
+    if (this.environmentRoot) {
+      this.scene.remove(this.environmentRoot);
+      this.environmentRoot = null;
+    }
+    if (this.waterDroplets) {
+      this.scene.remove(this.waterDroplets);
+      this.waterDroplets.geometry.dispose();
+      (this.waterDroplets.material as THREE.Material).dispose();
+      this.waterDroplets = null;
+    }
+    if (this.dustMotes) {
+      this.scene.remove(this.dustMotes);
+      this.dustMotes.geometry.dispose();
+      (this.dustMotes.material as THREE.Material).dispose();
+      this.dustMotes = null;
+    }
+    this.mixers = [];
+    this.waterHandles = [];
+    this.clothMeshes = [];
+    this.passerby1 = null;
+    this.passerby2 = null;
+    this.lodManager.clear();
+    this.nodes = this.createEmptyIndex();
+  }
+
+  private createEmptyIndex(): IndexedSceneNodes {
+    return {
+      envMeshes: [],
+      propMeshes: [],
+      navMeshes: [],
+      colMeshes: [],
+      pois: new Map(),
+      cams: new Map(),
+      audioNodes: new Map(),
+      characters: new Map(),
+      spawnPlayer: null,
+    };
+  }
+}

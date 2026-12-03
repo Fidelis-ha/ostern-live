@@ -1,5 +1,9 @@
-import { openDB, IDBPDatabase } from 'idb';
-import { SavedStoryRecord } from '../types';
+/**
+ * Local Private Story Storage (IndexedDB via `idb`) & WhatsApp/Share Export (Bibel §2 & §10)
+ */
+
+import { openDB, type IDBPDatabase } from 'idb';
+import type { SavedStoryRecord } from '../types';
 
 const DB_NAME = 'ostern-live-stories-db';
 const STORE_NAME = 'stories';
@@ -8,7 +12,7 @@ const DB_VERSION = 1;
 export const PREINSTALLED_DEMO_STORY: SavedStoryRecord = {
   id: 'demo-story-jerusalem-0814',
   title: 'Beispiel-Story · Hof am Brunnen',
-  createdAt: Date.now() - 3600_000,
+  createdAt: 1764720000000,
   durationSec: 22,
   mimeType: 'video/mp4',
   preinstalledUrl: '/scenes/hof-am-brunnen/legacy/demo/ostern-live-demo-9x16.mp4',
@@ -89,7 +93,6 @@ export async function exportStoryForWhatsApp(story: SavedStoryRecord): Promise<v
     }
   }
 
-  // Fallback: direct file download on Desktop / unsupported browsers
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
