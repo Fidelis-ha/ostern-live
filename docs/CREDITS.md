@@ -60,6 +60,12 @@
 | **Rhubarb Lip Sync** | `G:\tools\rhubarb\` | Daniel S. Wolf | MIT (inkl. PocketSphinx BSD-2-Clause) | Geprüft (Build-Tool) |
 | **Vitest, Vite, TypeScript, Playwright, Ajv** | `devDependencies` | Open-Source-Projekte | MIT / Apache-2.0 | Geprüft (Dev/Test-Tools) |
 
+## 5. KI-generierte Art-Referenzen (`docs/art/refs/`)
+
+| Asset-Gruppe | Pfad | Quelle / Modell | Nutzung & Hinweis | Status |
+|---|---|---|---|---|
+| **Character-Sheets, Gesichts-Nahaufnahmen, Stoffmuster & Prop-Referenzen (38/38 vollständig im Repo)** | `docs/art/refs/characters/*`, `docs/art/refs/fabrics/*`, `docs/art/refs/props/*` (Prompt-Dokumentation in `docs/art/image_prompts.md`) | **Nano Banana Pro** (Google Gemini, inkl. **SynthID**-Wasserzeichen) | **Nur als interne 3D-/Look-Vorlage!** Alle 38 Referenzen liegen fertig im Repo vor (keine API-Generierung nötig). Dienen ausschließlich als Referenz für MPFB2-Figuren, Blender-Modellierung und PBR-Texturen — **keine** Auslieferung im öffentlichen `public/`-Web-Bundle und **keine** direkte Verwendung als Spiel-Asset. | Geprüft (internes Referenzmaterial) |
+
 ---
 
 ## Offene Lizenzfragen (Zusammenfassung für Projektleiter)
@@ -67,4 +73,5 @@
 1. **Edge-TTS in Legacy-Audio (`voices/*.mp3` und `courtyard_murmur.mp3`):** Darf **nicht** in die öffentliche Version auf `ostern-live.de` gelangen. Ist im Plan bereits durch Gemini TTS bzw. echte Sprecher abgedeckt; vor dem öffentlichen Launch muss der Ordner `legacy/` vollständig entfernt werden.
 2. **Herkunft von `morning_sky.hdr`:** Im Radiance-Header fehlt die Quellenangabe. Empfehlung: In M1 eine frisch heruntergeladene Poly-Haven-CC0-HDRI (mit dokumentierter URL) als `public/shared/hdri/neutral_spring_1k.ktx2` einpflegen.
 3. **Poly-Haven-Props in `innenhof_master.blend`:** Beim Neuaufbau der Szene in M1/M2 alle verwendeten Poly-Haven- / AmbientCG-Assets mit exakter URL & CC0-Nachweis hier nachtragen.
-4. **Konzeptbild (`Konzeptbild.jpg`):** Internes Referenzbild im Repo (nicht im `public/`-Web-Bundle). Quelle/Nutzungsrechte sind intern geklärt; nicht öffentlich ausliefern, falls nicht vorgesehen.
+4. **Konzeptbild (`Konzeptbild.jpg`) & KI-Referenzen (`docs/art/refs/`):** Interne Referenzbilder im Repo (nicht im `public/`-Web-Bundle). Die Referenzen in `docs/art/refs/` wurden mit **Nano Banana Pro (SynthID)** erzeugt und dienen ausschließlich als Vorlage für 3D-Modellierung und Look-Entwicklung.
+
