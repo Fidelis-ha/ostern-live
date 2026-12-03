@@ -1,16 +1,25 @@
 {
   "lightmapScale": 4.5,
+  "reflectionProbe": "/scenes/hof-am-brunnen/spike/trough_reflection_probe.ktx2",
+  "waterRippleCenter": [
+    0.702,
+    0.442,
+    1.174
+  ],
   "atlases": {
     "lm_ground_trough": [
       "ENV_Ground",
       "ENV_GroundStones",
+      "ENV_WallBaseDust",
       "ENV_WaterTrough"
     ],
     "lm_facade": [
       "ENV_HouseLimestone",
+      "ENV_WallClayPlaster",
       "ENV_WallMortarCore",
       "ENV_HouseTimber",
-      "ENV_RoomInterior"
+      "ENV_RoomInterior",
+      "ENV_DoorwayDetails"
     ]
   },
   "sun": {
@@ -85,21 +94,22 @@
   },
   "headCloseupCamera": {
     "position": [
-      -0.3234,
-      1.495,
-      1.4848
+      -0.6962,
+      1.523,
+      1.5878
     ],
     "target": [
-      -0.0742,
-      1.47,
-      0.8696
+      -0.2003,
+      1.493,
+      0.9657
     ],
-    "fovVerticalDeg": 31.89
+    "fovVerticalDeg": 43.6
   },
   "messengerSpawn": [
-    -0.06,
-    -0.015,
-    0.82
+    -0.18,
+    -0.012,
+    0.92
   ],
-  "messengerRotYDeg": -16.0
+  "messengerRotYDeg": -24.0,
+  "messengerAssetBase": "messenger_master"
 }

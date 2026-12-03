@@ -7,19 +7,25 @@ import {
 } from 'three/webgpu';
 import {
   attribute,
+  cameraPosition,
   clamp,
   color,
   dot,
+  equirectUV,
   exp,
   float,
   length,
   lights,
   luminance,
+  max,
   mix,
   mx_noise_float,
   normalMap,
   normalWorld,
   positionWorld,
+  pow,
+  reflect,
+  shadow,
   sin,
   smoothstep,
   texture,
@@ -42,6 +48,9 @@ interface CameraPreset {
 
 interface LightingManifest {
   lightmapScale: number;
+  reflectionProbe?: string;
+  waterRippleCenter?: [number, number, number];
+  messengerAssetBase?: string;
   atlases: Record<string, string[]>;
   sun: {
     positionDirection: [number, number, number];
@@ -64,6 +73,10 @@ export interface SpikeMetrics {
   drawCalls: number;
   envTriangles: number;
   npcTriangles: number;
+  reflectionProbeActive: boolean;
+  localShadowFrustumSize: number;
+  aoMaterialsWired: number;
+  morphTargetsCount: number;
   canvasCopyNonEmpty: boolean;
   samplePixelLuma: number;
   samplePixelSpread: number;
@@ -92,7 +105,7 @@ const initialTier = (
 ) as 'low' | 'medium' | 'high';
 const forceWebGL = params.get('backend') === 'webgl2';
 const hideHud = params.get('hud') === '0';
-const showBustInCourtyard = params.get('showBustInCourtyard') === '1';
+const hideNpcInCourtyard = params.get('hideNpc') === '1';
 
 const TIER_PATHS: Record<'low' | 'medium' | 'high', { suffix: string; lmDir: string }> = {
   low: { suffix: 'low', lmDir: '512' },
@@ -118,7 +131,7 @@ async function main(): Promise<void> {
     btnPip.classList.toggle('active', pipWrap.classList.contains('visible'));
   });
 
-  // 1. Initialize Three.js WebGPURenderer (automatic WebGL2 fallback when WebGPU is unavailable)
+  // 1. Initialize Three.js WebGPURenderer (automatic WebGL2 fallback when WebGPU is unavailable or ?backend=webgl2)
   const renderer = new WebGPURenderer({
     canvas,
     antialias: true,
@@ -129,7 +142,11 @@ async function main(): Promise<void> {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.AgXToneMapping;
   renderer.toneMappingExposure = 1.0;
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, initialTier === 'low' ? 1.0 : initialTier === 'medium' ? 1.5 : 2.0));
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.setPixelRatio(
+    Math.min(window.devicePixelRatio || 1, initialTier === 'low' ? 1.0 : initialTier === 'medium' ? 1.5 : 2.0),
+  );
   renderer.setSize(window.innerWidth, window.innerHeight, false);
 
   const backendName =
@@ -154,28 +171,48 @@ async function main(): Promise<void> {
 
   const skyGeo = new THREE.SphereGeometry(65, 32, 20);
   const skyMat = new MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false });
-  const viewDir = positionWorld.normalize();
-  const skyElev = clamp(viewDir.y, 0.0, 1.0);
+  const skyViewDir = positionWorld.normalize();
+  const skyElev = clamp(skyViewDir.y, 0.0, 1.0);
   const horizonCol = color(0xdde5ec);
   const zenithCol = color(0x6d93ba);
   const baseSky = mix(horizonCol, zenithCol, skyElev.pow(0.58));
-  const sunHalo = clamp(dot(viewDir, sunDirNode), 0.0, 1.0).pow(24.0).mul(0.35);
+  const sunHalo = clamp(dot(skyViewDir, sunDirNode), 0.0, 1.0).pow(24.0).mul(0.35);
   skyMat.colorNode = baseSky.add(color(0xfff8eb).mul(sunHalo));
   const skyMesh = new THREE.Mesh(skyGeo, skyMat);
   skyMesh.name = 'ENV_SkyDome';
   scene.add(skyMesh);
 
-  // 4. Real-time Sun + L2 Spherical Harmonics LightProbe (for NPC_Messenger Bust & dynamic Props!)
-  const sunLight = new THREE.DirectionalLight(new THREE.Color(lighting.sun.color), lighting.sun.intensity * 0.72);
-  sunLight.position.copy(sunDirVec).multiplyScalar(15);
-  scene.add(sunLight);
+  // 4. Dedicated Local 1024x1024 Real-Time Sun Shadow Frustum (3.6m x 3.6m centered on NPC_Messenger!)
+  // Enables crisp real-time facial self-shadowing (headscarf rim, nose, brow, eye sockets, upper lip) & ground shadow!
+  const npcSpawnVec = new THREE.Vector3(...(lighting.messengerSpawn ?? [-0.18, -0.012, 0.92]));
+  const shadowFocus = new THREE.Vector3(npcSpawnVec.x + 0.15, npcSpawnVec.y + 1.05, npcSpawnVec.z + 0.05);
 
+  const sunLight = new THREE.DirectionalLight(new THREE.Color(lighting.sun.color), lighting.sun.intensity * 0.72);
+  sunLight.position.copy(shadowFocus).addScaledVector(sunDirVec, 12.0);
+  sunLight.target.position.copy(shadowFocus);
+  sunLight.castShadow = true;
+  sunLight.shadow.mapSize.set(1024, 1024);
+  sunLight.shadow.camera.near = 2.0;
+  sunLight.shadow.camera.far = 22.0;
+  sunLight.shadow.camera.left = -1.85;
+  sunLight.shadow.camera.right = 1.85;
+  sunLight.shadow.camera.top = 1.95;
+  sunLight.shadow.camera.bottom = -1.65;
+  sunLight.shadow.bias = -0.0005;
+  sunLight.shadow.normalBias = 0.016;
+  scene.add(sunLight);
+  scene.add(sunLight.target);
+
+  // Reusable TSL real-time shadow lookup for casting NPC_Messenger's local 1024x1024 shadow directly onto lightmapped ENV_Ground!
+  const localSunShadowNode = shadow(sunLight);
+
+  // L2 Spherical Harmonics LightProbe (ambient courtyard sky/limestone bounce for NPC & foreground props)
   const lightProbe = new THREE.LightProbe();
   for (let i = 0; i < 9 && i < lighting.lightProbeSH.length; i++) {
     const [r, g, b] = lighting.lightProbeSH[i];
     lightProbe.sh.coefficients[i].set(r, g, b);
   }
-  lightProbe.intensity = 0.88;
+  lightProbe.intensity = 0.84;
   scene.add(lightProbe);
 
   // 5. Setup KTX2 + Meshopt + GLTF Loaders
@@ -189,19 +226,28 @@ async function main(): Promise<void> {
 
   const tierCfg = TIER_PATHS[initialTier];
   const lmBase = `/scenes/hof-am-brunnen/spike/lightmaps/${tierCfg.lmDir}`;
+  const npcAssetBase = lighting.messengerAssetBase ?? 'messenger_master';
+  const probeUrl = lighting.reflectionProbe ?? '/scenes/hof-am-brunnen/spike/trough_reflection_probe.ktx2';
 
-  const [lmGroundTrough, lmFacade, envGltf, npcGltf] = await Promise.all([
+  const [lmGroundTrough, lmFacade, reflectionProbeTex, envGltf, npcGltf] = await Promise.all([
     ktx2Loader.loadAsync(`${lmBase}/lm_ground_trough.ktx2`),
     ktx2Loader.loadAsync(`${lmBase}/lm_facade.ktx2`),
+    ktx2Loader.loadAsync(probeUrl),
     gltfLoader.loadAsync(`/scenes/hof-am-brunnen/spike/env_${tierCfg.suffix}.glb`),
-    gltfLoader.loadAsync(`/scenes/hof-am-brunnen/spike/messenger_bust_${tierCfg.suffix}.glb`),
+    gltfLoader.loadAsync(`/scenes/hof-am-brunnen/spike/${npcAssetBase}_${tierCfg.suffix}.glb`),
   ]);
 
   for (const lmTex of [lmGroundTrough, lmFacade]) {
     lmTex.colorSpace = THREE.SRGBColorSpace;
-    lmTex.flipY = false; // KTX2 from Blender UV1 matches glTF UV convention when flipY=false? Wait: let's verify UV V-direction!
+    lmTex.flipY = false;
     lmTex.needsUpdate = true;
   }
+
+  reflectionProbeTex.colorSpace = THREE.SRGBColorSpace;
+  reflectionProbeTex.flipY = false;
+  reflectionProbeTex.wrapS = THREE.RepeatWrapping;
+  reflectionProbeTex.wrapT = THREE.ClampToEdgeWrapping;
+  reflectionProbeTex.needsUpdate = true;
 
   // Map mesh/object names to their lightmap atlas
   const objectToAtlas = new Map<string, THREE.Texture>();
@@ -212,9 +258,17 @@ async function main(): Promise<void> {
     objectToAtlas.set(objName, lmFacade);
   }
 
-  // Helper: convert every loaded glTF material strictly into TSL NodeMaterial!
   const lmScaleNode = float(lighting.lightmapScale);
   const noLightsNode = lights([]);
+
+  // Exact equirectangular orientation mapping for Blender Cycles baked local reflection probe (flipY=false):
+  // In probe PNG: u=0.5 is Three.js -Z (limestone facade), u=0.75 is +X (sun), u=0.25 is -X (pitcher), v=0 is +Y (sky)!
+  // Three.js equirectUV(d) computes u = atan2(d.z, d.x)/(2pi)+0.5, v = asin(d.y)/pi+0.5
+  // Passing d = vec3(-R.z, -R.y, R.x) aligns all 6 cardinal directions 1:1!
+  const sampleLocalProbe = (reflDir: ReturnType<typeof vec3>) => {
+    const probeDir = vec3(reflDir.z.negate(), reflDir.y.negate(), reflDir.x);
+    return texture(reflectionProbeTex, equirectUV(probeDir)).rgb;
+  };
 
   function resolveEnvAtlas(obj: THREE.Object3D): THREE.Texture | null {
     let cur: THREE.Object3D | null = obj;
@@ -231,10 +285,11 @@ async function main(): Promise<void> {
 
   let envTriangles = 0;
   let npcTriangles = 0;
+  let aoMaterialsWired = 0;
+  let morphTargetsCount = 0;
 
-  // Trough ripple center in Three.js Y-up world space:
-  // Blender trough origin (0.82, -1.05, -0.02), local (-0.18, -0.15, 0.465) at yaw -5 deg -> Blender (0.628, -1.184, 0.445) -> Three (0.628, 0.445, 1.184)
-  const rippleCenterXZ = vec2(0.628, 1.184);
+  const rc = lighting.waterRippleCenter ?? [0.702, 0.442, 1.174];
+  const rippleCenterXZ = vec2(rc[0], rc[2]);
 
   envGltf.scene.traverse((child) => {
     if (!(child instanceof THREE.Mesh)) return;
@@ -248,120 +303,280 @@ async function main(): Promise<void> {
     const hasUV1 = Boolean(geom.attributes.uv1);
     const atlasTex = resolveEnvAtlas(child);
 
-    // Water surface & pouring water stream -> Pure TSL Physical Water NodeMaterial!
-    if (matName.includes('Water') || child.name.includes('WaterSurface') || child.name.includes('WaterStream')) {
+    // 5a. Translucent Glossy Water Stream & Splash Crown (Refraction/Fresnel + Local Reflection Probe Glint!)
+    if (
+      child.name.includes('WaterStream') ||
+      child.name.includes('WaterSplash') ||
+      matName.includes('WaterStream') ||
+      matName.includes('WaterSplash')
+    ) {
+      const isSplash = child.name.includes('WaterSplash') || matName.includes('WaterSplash');
+      const streamMat = new MeshPhysicalNodeMaterial({
+        transparent: true,
+        depthWrite: false,
+        roughness: 0.018,
+        metalness: 0.0,
+        ior: 1.333,
+        clearcoat: 1.0,
+        clearcoatRoughness: 0.01,
+        side: THREE.DoubleSide,
+      });
+      const viewI = positionWorld.sub(cameraPosition).normalize();
+      const flowRipple = sin(positionWorld.y.mul(68.0).add(time.mul(22.0))).mul(0.5).add(0.5);
+      const fineRipple = mx_noise_float(positionWorld.mul(28.0).add(vec3(0.0, time.mul(10.0), 0.0)));
+      const nStream = normalWorld
+        .add(vec3(fineRipple.sub(0.5).mul(0.18), flowRipple.sub(0.5).mul(0.12), fineRipple.sub(0.5).mul(0.18)))
+        .normalize();
+      const reflDir = reflect(viewI, nStream);
+      const probeCol = sampleLocalProbe(reflDir);
+      const ndv = clamp(max(dot(viewI.negate(), nStream), 0.0), 0.0, 1.0);
+      const fres = clamp(float(0.08).add(float(0.92).mul(pow(float(1.0).sub(ndv), 3.0))), 0.08, 0.96);
+      const sunSpec = pow(clamp(dot(reflect(sunDirNode.negate(), nStream), viewI.negate()), 0.0, 1.0), 42.0);
+      const waterTint = isSplash ? color(0xdce6ec) : color(0xc2d1d7);
+      streamMat.colorNode = mix(waterTint.mul(0.28), probeCol, float(0.75));
+      streamMat.emissiveNode = probeCol
+        .mul(fres.mul(isSplash ? 0.85 : 0.72))
+        .add(color(0xfffaf0).mul(sunSpec.mul(isSplash ? 1.5 : 1.15).add(flowRipple.mul(0.14))));
+      streamMat.opacityNode = isSplash
+        ? clamp(float(0.42).add(fres.mul(0.45)).add(sunSpec.mul(0.35)), 0.35, 0.92)
+        : clamp(float(0.20).add(fres.mul(0.54)).add(flowRipple.mul(0.10)), 0.18, 0.82);
+      child.material = streamMat;
+      return;
+    }
+
+    // 5b. Trough Water Surface -> Pure TSL Local Reflection Probe + Mineral-Dark Depth (#404746) + Animated Ripples!
+    if (matName.includes('Water') || child.name.includes('WaterSurface')) {
       const waterMat = new MeshStandardNodeMaterial({
-        roughness: 0.03,
-        metalness: 0.05,
+        roughness: 0.025,
+        metalness: 0.0,
       });
       const distRipple = length(positionWorld.xz.sub(rippleCenterXZ));
-      const ringWave = sin(distRipple.mul(56.0).sub(time.mul(4.5))).mul(exp(distRipple.negate().mul(3.0)));
-      const microWave = mx_noise_float(positionWorld.mul(9.5).add(vec3(time.mul(0.35), 0.0, time.mul(-0.25)))).sub(0.5);
-      const waveNx = ringWave.mul(0.065).add(microWave.mul(0.025));
-      const waveNz = microWave.mul(0.025);
-      waterMat.normalNode = vec3(waveNx, float(1.0), waveNz).normalize();
+      const ringWave = sin(distRipple.mul(62.0).sub(time.mul(5.2))).mul(exp(distRipple.negate().mul(3.4)));
+      const microWave = mx_noise_float(
+        positionWorld.mul(10.5).add(vec3(time.mul(0.40), 0.0, time.mul(-0.30))),
+      ).sub(0.5);
+      const dirToCenter = positionWorld.xz.sub(rippleCenterXZ).normalize();
+      const waveNx = dirToCenter.x.mul(ringWave.mul(0.085)).add(microWave.mul(0.028));
+      const waveNz = dirToCenter.y.mul(ringWave.mul(0.085)).add(microWave.mul(0.028));
+      const waveN = vec3(waveNx, float(1.0), waveNz).normalize();
+      waterMat.normalNode = waveN;
 
-      // Deep slate-green trough water absorption + bright sky/limestone reflection tint
-      const deepWater = color(0x0b1716);
-      const skyReflect = color(0x5f757c);
-      const rippleHighlight = clamp(ringWave, 0.0, 1.0).mul(0.08);
-      waterMat.colorNode = mix(deepWater, skyReflect, float(0.24)).add(color(0xd8e4ea).mul(rippleHighlight));
-      waterMat.roughnessNode = float(0.032);
+      const viewI = positionWorld.sub(cameraPosition).normalize();
+      const reflDir = reflect(viewI, waveN);
+      const probeReflect = sampleLocalProbe(reflDir);
+
+      // Schlick Fresnel (water IOR 1.333 -> crisp dark mineral water looking steeply down, bright sky/facade at grazing angles!)
+      const ndv = clamp(max(dot(viewI.negate(), waveN), 0.0), 0.0, 1.0);
+      const fresnel = clamp(float(0.06).add(float(0.94).mul(pow(float(1.0).sub(ndv), 3.6))), 0.06, 0.92);
+
+      // Mineral-dark shaded trough water (#404746 target appearance under sky reflection)
+      const deepWater = color(0x131d1c);
+      const impactFoam = exp(distRipple.negate().mul(22.0)).mul(0.45);
+      const rippleGlint = clamp(ringWave, 0.0, 1.0).mul(0.16);
+      const sunGlint = pow(clamp(dot(reflect(sunDirNode.negate(), waveN), viewI.negate()), 0.0, 1.0), 96.0).mul(1.1);
+
+      waterMat.colorNode = deepWater;
+      waterMat.emissiveNode = mix(deepWater.mul(0.45), probeReflect, fresnel.mul(0.92))
+        .add(color(0xe4ecf2).mul(impactFoam.add(rippleGlint)))
+        .add(color(0xfffaf0).mul(sunGlint));
+      waterMat.roughnessNode = float(0.024);
       child.material = waterMat;
       return;
     }
 
-    // Static ENV_* architecture & ground with Cycles Lightmap on uv(1) + TSL Weathering & Normal Relief!
+    // 5c. Static ENV_* architecture, plaster, doorway interior & ground with Cycles Lightmap on uv(1) + Wetness Sheen!
     if (atlasTex && hasUV1) {
       const envNodeMat = new MeshStandardNodeMaterial({
         roughness: 0.9,
         metalness: 0.0,
       });
-      // Disable real-time scene lights on static lightmapped geometry (Bibel §7: zero real-time shadow/light cost on ENV!)
       envNodeMat.lightsNode = noLightsNode;
 
       const uv0 = uv(0);
-      // Blender's glTF 2.0 exporter already flips TEXCOORD_1.y (1 - v) to match top-left image origin!
       const uv1 = uv(1);
 
       let baseCol = srcMat.map ? texture(srcMat.map, uv0).rgb : color(srcMat.color ?? 0xc4bcae);
 
-      // World-space macro anti-tiling + Vertex Color weathering (Col.r=tone, Col.g=Mauerfuß dirt/wetness, Col.b=Kantenabnutzung)
       const macroNoise = mx_noise_float(positionWorld.mul(0.85));
       const vCol = hasVertexColor ? attribute('color', 'vec3') : vec3(0.5, 0.0, 0.4);
       const varFactor = clamp(macroNoise.add(vCol.x).mul(0.5), 0.0, 1.0);
-      baseCol = baseCol.mul(mix(float(0.87), float(1.13), varFactor));
+      baseCol = baseCol.mul(mix(float(0.88), float(1.12), varFactor));
 
       const isEarth = matName.includes('Earth') || child.name.includes('Ground');
-      const isTimber = matName.includes('Timber');
+      const isTrough = child.name.includes('WaterTrough') || matName.includes('Trough');
+      const isTimber = matName.includes('Timber') || child.name.includes('Timber') || child.name.includes('Doorway');
       const wearStrength = isEarth ? 0.03 : 0.16;
       const wearCol = isTimber ? color(0x6b6154) : color(0xbab2a4);
       baseCol = mix(baseCol, wearCol, clamp(vCol.z.mul(wearStrength), 0.0, 0.35));
 
-      const dirtCol = color(0x3b342c);
-      baseCol = mix(baseCol, dirtCol, clamp(vCol.y.mul(0.42), 0.0, 0.65));
+      const dirtCol = isEarth || isTrough ? color(0x3a2f27) : color(0x453d34);
+      baseCol = mix(baseCol, dirtCol, clamp(vCol.y.mul(isTrough || isEarth ? 0.56 : 0.40), 0.0, 0.68));
 
       if (srcMat.normalMap) {
-        envNodeMat.normalNode = normalMap(texture(srcMat.normalMap, uv0), vec2(1.1, 1.1));
+        envNodeMat.normalNode = normalMap(texture(srcMat.normalMap, uv0), vec2(1.05, 1.05));
       }
 
-      // Sample Cycles combined Direct + Indirect + AO Irradiance on uv(1)
       const lmIrr = texture(atlasTex, uv1).rgb.mul(lmScaleNode);
 
-      // Reconstruct millimeter-scale normal-map relief in sunlit regions while conserving 100% baked energy!
       const nDotLDetail = clamp(dot(transformedNormalWorld, sunDirNode), 0.12, 1.35);
       const nDotLGeom = clamp(dot(normalWorld, sunDirNode), 0.24, 1.05);
       const sunPresence = smoothstep(float(0.55), float(1.55), luminance(lmIrr));
       const detailRatio = mix(float(1.0), clamp(nDotLDetail.div(nDotLGeom), 0.68, 1.34), sunPresence.mul(0.72));
 
+      let emissiveOut = baseCol.mul(lmIrr).mul(detailRatio);
+
+      // Glistening wet moisture trickle outside trough rim & wet courtyard puddle + real-time NPC sun shadow on sunlit earth!
+      if (isTrough || isEarth) {
+        if (isEarth) {
+          // Attenuate direct sunlight on ground right where NPC_Messenger casts her real-time 1024x1024 shadow,
+          // preserving 100% of baked sky indirect bounce in shaded porch areas!
+          const dynShadowAtten = mix(float(1.0), mix(float(0.42), float(1.0), localSunShadowNode), sunPresence);
+          emissiveOut = emissiveOut.mul(dynShadowAtten);
+          child.receiveShadow = true;
+        }
+        const wetMask = smoothstep(float(0.32), float(0.88), vCol.y);
+        const viewI = positionWorld.sub(cameraPosition).normalize();
+        const reflDir = reflect(viewI, transformedNormalWorld);
+        const wetProbe = sampleLocalProbe(reflDir);
+        const ndv = clamp(max(dot(viewI.negate(), transformedNormalWorld), 0.0), 0.0, 1.0);
+        const wetFres = clamp(float(0.05).add(float(0.95).mul(pow(float(1.0).sub(ndv), 3.8))), 0.05, 0.85);
+        const wetSun = pow(
+          clamp(dot(reflect(sunDirNode.negate(), transformedNormalWorld), viewI.negate()), 0.0, 1.0),
+          48.0,
+        );
+        emissiveOut = emissiveOut
+          .add(wetProbe.mul(wetFres.mul(wetMask).mul(0.32)))
+          .add(color(0xfffaf0).mul(wetSun.mul(wetMask).mul(0.20)));
+      }
+
       envNodeMat.colorNode = color(0x000000);
-      envNodeMat.emissiveNode = baseCol.mul(lmIrr).mul(detailRatio);
+      envNodeMat.emissiveNode = emissiveOut;
       child.material = envNodeMat;
       return;
     }
 
-    // Dynamic / Foreground PROPS (SpilledPitcher, Baskets, Grass, Spout) -> TSL MeshStandardNodeMaterial lit by Sun + LightProbe!
+    // 5d. Dynamic / Foreground PROPS (Pitcher, Woven Straw Baskets, Debris, Spout) -> TSL + Baked Object-AO + Real-Time Shadow!
     const propMat = new MeshStandardNodeMaterial({
-      roughness: srcMat.roughness ?? 0.82,
+      roughness: srcMat.roughness ?? 0.84,
       metalness: srcMat.metalness ?? 0.0,
+      side: child.name.includes('Basket') || child.name.includes('Straw') || child.name.includes('Tuft')
+        ? THREE.DoubleSide
+        : THREE.FrontSide,
     });
     const uv0 = uv(0);
     let pCol = srcMat.map ? texture(srcMat.map, uv0).rgb : color(srcMat.color ?? 0x9b745a);
+
+    // Evaluate baked in-situ Object-AO occlusionTexture on UV0!
+    if (srcMat.aoMap) {
+      const aoVal = texture(srcMat.aoMap, uv0).r;
+      propMat.aoNode = aoVal;
+      pCol = pCol.mul(mix(float(0.44), float(1.0), aoVal));
+      aoMaterialsWired++;
+    }
+
     if (hasVertexColor) {
       const vc = attribute('color', 'vec3');
-      // Interior cavity darkening on baskets & clay pitcher (Col.b < 0.3) + base dust/wetness (Col.g)
-      const cavityAO = mix(float(0.28), float(1.0), smoothstep(float(0.1), float(0.65), vc.z));
+      const cavityAO = mix(float(0.32), float(1.0), smoothstep(float(0.08), float(0.65), vc.z));
       pCol = pCol.mul(cavityAO);
-      pCol = mix(pCol, color(0x2b221b), clamp(vc.y.mul(0.32), 0.0, 0.5));
+      pCol = mix(pCol, color(0x2b221b), clamp(vc.y.mul(0.35), 0.0, 0.55));
       if (matName.includes('Terracotta')) {
-        const baseR = srcMat.roughnessMap ? texture(srcMat.roughnessMap, uv0).g : float(0.78);
-        propMat.roughnessNode = clamp(baseR.sub(vc.y.mul(0.38)), 0.22, 0.92);
+        const baseR = srcMat.roughnessMap ? texture(srcMat.roughnessMap, uv0).g : float(0.80);
+        propMat.roughnessNode = clamp(baseR.sub(vc.y.mul(0.48)), 0.16, 0.92);
       }
     } else if (srcMat.roughnessMap) {
       propMat.roughnessNode = texture(srcMat.roughnessMap, uv0).g;
     }
+
     propMat.colorNode = pCol;
     if (srcMat.normalMap) {
-      propMat.normalNode = normalMap(texture(srcMat.normalMap, uv0), vec2(0.85, 0.85));
+      propMat.normalNode = normalMap(texture(srcMat.normalMap, uv0), vec2(0.88, 0.88));
+    }
+
+    // Hero foreground props cast & receive real-time shadows within the local 3.6m sun shadow frustum
+    if (
+      child.name.includes('Pitcher') ||
+      child.name.includes('Basket') ||
+      child.name.includes('WaterSpout')
+    ) {
+      child.castShadow = true;
+      child.receiveShadow = true;
     }
     child.material = propMat;
   });
 
   scene.add(envGltf.scene);
 
-  // 6. Convert NPC_Messenger Bust to Hero TSL NodeMaterials (Skin SSS-tint wrap, Wet Cornea, Alpha Hair Cards)
+  // 6. Place & Convert Full Realistic Master Character NPC_Messenger to Hero TSL NodeMaterials!
+  npcGltf.scene.position.copy(npcSpawnVec);
+  npcGltf.scene.rotation.y = THREE.MathUtils.degToRad(lighting.messengerRotYDeg ?? -24.0);
+
+  let npcMixer: THREE.AnimationMixer | null = null;
+  if (npcGltf.animations && npcGltf.animations.length > 0) {
+    npcMixer = new THREE.AnimationMixer(npcGltf.scene);
+    const idleAction = npcMixer.clipAction(npcGltf.animations[0]);
+    idleAction.play();
+    npcMixer.update(0.0);
+  }
+
   npcGltf.scene.traverse((child) => {
     if (!(child instanceof THREE.Mesh)) return;
     const geom = child.geometry as THREE.BufferGeometry;
     const triCount = geom.index ? geom.index.count / 3 : (geom.attributes.position?.count ?? 0) / 3;
     npcTriangles += triCount;
 
+    // Count & initialize natural alert conversational facial expression on Rhubarb/ARKit shapekeys!
+    if (child.morphTargetDictionary && child.morphTargetInfluences) {
+      const dictKeys = Object.keys(child.morphTargetDictionary);
+      if (child.name.includes('Head') && dictKeys.length > morphTargetsCount) {
+        morphTargetsCount = dictKeys.length;
+      }
+      const setMorph = (k: string, val: number) => {
+        const idx = child.morphTargetDictionary?.[k];
+        if (idx !== undefined && child.morphTargetInfluences) {
+          child.morphTargetInfluences[idx] = val;
+        }
+      };
+      setMorph('browInnerUp', 0.14);
+      setMorph('mouthSmile', 0.12);
+      setMorph('jawOpen', 0.08);
+    }
+
+    // Real-time local 1024x1024 sun shadow casting & self-shadowing (headscarf rim, nose, brow, eye sockets, upper lip!)
+    const isTransparentCard =
+      child.name.includes('Cornea') ||
+      child.name.includes('EyeOcclusion') ||
+      child.name.includes('HairCards') ||
+      child.name.includes('Eyebrows') ||
+      child.name.includes('Eyelashes') ||
+      child.name.includes('Belt');
+    child.castShadow = !isTransparentCard;
+    child.receiveShadow = !child.name.includes('Cornea') && !child.name.includes('EyeOcclusion');
+
     const convertCharMat = (sMat: THREE.MeshStandardMaterial): THREE.Material => {
       const mName = sMat?.name ?? '';
       const uv0 = uv(0);
+      const hasVCol = Boolean(geom.attributes.color);
 
-      // Outer Wet Glossy Cornea Shell!
-      if (mName.includes('Cornea')) {
+      // 6a. Upper Eyelid Occlusion Card (eliminates "glowing doll eyes" by softly shadowing upper eyeball!)
+      if (mName.includes('EyeOcclusion') || child.name.includes('EyeOcclusion')) {
+        const occMat = new MeshBasicNodeMaterial({
+          transparent: true,
+          depthWrite: false,
+          side: THREE.DoubleSide,
+        });
+        if (sMat.map) {
+          const smp = texture(sMat.map, uv0);
+          occMat.colorNode = smp.rgb;
+          occMat.opacityNode = smp.a.mul(0.88);
+        } else {
+          occMat.colorNode = color(0x160e0a);
+          occMat.opacityNode = float(0.55);
+        }
+        return occMat;
+      }
+
+      // 6b. Crystal-Clear Wet Glossy Cornea Shell (IOR 1.376 Fresnel sky catchlight over crisp dark-brown iris!)
+      if (mName.includes('Cornea') || child.name.includes('Cornea')) {
         const corneaMat = new MeshPhysicalNodeMaterial({
           transparent: true,
           depthWrite: false,
@@ -371,81 +586,139 @@ async function main(): Promise<void> {
           clearcoat: 1.0,
           clearcoatRoughness: 0.008,
         });
-        // Black base color avoids any milky diffuse veil over the dark pupil while clearcoat/specular gives crisp wet catchlights!
+        const viewI = positionWorld.sub(cameraPosition).normalize();
+        const reflDir = reflect(viewI, normalWorld);
+        const catchlight = sampleLocalProbe(reflDir);
+        const ndv = clamp(max(dot(viewI.negate(), normalWorld), 0.0), 0.0, 1.0);
+        const corFres = clamp(pow(float(1.0).sub(ndv), 3.4).mul(0.55), 0.02, 0.48);
         corneaMat.colorNode = color(0x000000);
-        corneaMat.opacityNode = float(0.05);
+        corneaMat.emissiveNode = catchlight.mul(corFres.mul(0.45));
+        corneaMat.opacityNode = float(0.05).add(corFres.mul(0.30));
         return corneaMat;
       }
 
-      // Inner Iris + Sclera
-      if (mName.includes('EyeIris') || mName.includes('Eye')) {
+      // 6c. Dark-Brown Levantine Iris + Sclera & Wet Lacrimal Caruncle
+      if (mName.includes('EyeIris') || child.name.includes('Eyes')) {
         const irisMat = new MeshStandardNodeMaterial({
-          roughness: 0.08,
+          roughness: 0.06,
           metalness: 0.0,
         });
-        const eyeCol = sMat.map ? texture(sMat.map, uv0).rgb : color(0x523624);
-        irisMat.colorNode = eyeCol;
+        irisMat.colorNode = sMat.map ? texture(sMat.map, uv0).rgb : color(0x4a2f1d);
         return irisMat;
       }
+      if (mName.includes('Caruncle') || child.name.includes('Caruncle')) {
+        const carMat = new MeshStandardNodeMaterial({ roughness: 0.14, metalness: 0.0 });
+        carMat.colorNode = color(0x7a342c);
+        return carMat;
+      }
 
-      // Alpha Hair Cards: Eyelashes, Eyebrows, Temple Hairline
+      // 6d. Feathered Alpha Hair Cards (swept dark-brown parted hairline, fuller Levantine eyebrows, eyelashes)
       if (mName.includes('Lashes') || mName.includes('Brows') || mName.includes('Hair')) {
+        const isHair = mName.includes('Hair');
         const hairMat = new MeshStandardNodeMaterial({
           transparent: true,
-          depthWrite: true,
-          alphaTest: 0.16,
+          depthWrite: isHair,
+          alphaTest: isHair ? 0.14 : 0.08,
           side: THREE.DoubleSide,
-          roughness: 0.42,
+          roughness: isHair ? 0.78 : 0.62,
           metalness: 0.0,
         });
         if (sMat.map) {
           const sample = texture(sMat.map, uv0);
-          hairMat.colorNode = sample.rgb;
+          hairMat.colorNode = isHair ? sample.rgb.mul(0.72) : sample.rgb;
           hairMat.opacityNode = sample.a;
         } else {
-          hairMat.colorNode = color(0x1f1712);
+          hairMat.colorNode = color(0x1a130f);
         }
         return hairMat;
       }
 
-      // Upgraded MPFB2 Skin with Micro-Pores, Zonal Lipid Roughness & Subtle Subsurface Terminator Warmth!
+      // 6e. Warm Darkened Oral Cavity & Natural Warm-Ivory Teeth (NO blue-grey!)
+      if (mName.includes('OralCavity') || child.name.includes('OralCavity')) {
+        const cavMat = new MeshStandardNodeMaterial({ roughness: 0.55, metalness: 0.0, side: THREE.DoubleSide });
+        cavMat.colorNode = color(0x170908);
+        return cavMat;
+      }
+      if (mName.includes('Teeth') || child.name.includes('Teeth')) {
+        const teethMat = new MeshStandardNodeMaterial({ roughness: 0.22, metalness: 0.0 });
+        let tCol = sMat.map ? texture(sMat.map, uv0).rgb : color(0xd8cbb8);
+        if (hasVCol) {
+          const vc = attribute('color', 'vec3');
+          tCol = mix(tCol, color(0x6e2f29), clamp(vc.x, 0.0, 1.0));
+          tCol = tCol.mul(clamp(vc.z.mul(0.62), 0.12, 0.65));
+        } else {
+          tCol = tCol.mul(0.45);
+        }
+        teethMat.colorNode = tCol;
+        return teethMat;
+      }
+
+      // 6f. Dedicated 2K 1:1 Master Head Skin & Exposed Hands/Feet (CC0 Pores, 3-Zone Skin, Baked Head AO + Subtle SSS Wrap!)
       if (mName.includes('Skin')) {
+        const isHead = mName.includes('Head');
         const skinMat = new MeshPhysicalNodeMaterial({
-          roughness: 0.48,
+          roughness: 0.50,
           metalness: 0.0,
           ior: 1.4,
-          sheen: 0.12,
-          sheenRoughness: 0.65,
+          sheen: 0.10,
+          sheenRoughness: 0.72,
         });
-        const skinAlb = sMat.map ? texture(sMat.map, uv0).rgb : color(0xc49578);
-        // Subtle fake SSS blood-warmth boost along the sun light-to-shadow terminator (Bibel §8: Subsurface-Anmutung über Farbe!)
+        let skinAlb = sMat.map ? texture(sMat.map, uv0).rgb : color(0xb28060);
+        if (sMat.aoMap) {
+          const aoVal = texture(sMat.aoMap, uv0).r;
+          skinMat.aoNode = aoVal;
+          // Rich crevice occlusion around nostrils, eye sockets, ear & under headscarf rim without dirtying mid-cheeks!
+          skinAlb = skinAlb.mul(mix(float(0.62), float(1.0), aoVal));
+          aoMaterialsWired++;
+        }
+        // Subtle warm dermal subsurface scattering along the direct sunlight terminator (Bibel §8)
         const ndl = dot(transformedNormalWorld, sunDirNode);
-        const terminatorBand = exp(ndl.sub(0.08).mul(ndl.sub(0.08)).negate().mul(14.0));
-        const sssWarmth = color(0xd96b4b).mul(terminatorBand.mul(0.075));
+        const terminatorBand = exp(ndl.sub(0.06).mul(ndl.sub(0.06)).negate().mul(14.0));
+        const sssWarmth = color(0xd46040).mul(terminatorBand.mul(isHead ? 0.070 : 0.045));
         skinMat.colorNode = skinAlb.add(sssWarmth);
         if (sMat.roughnessMap) {
           skinMat.roughnessNode = texture(sMat.roughnessMap, uv0).g;
         }
         if (sMat.normalMap) {
-          skinMat.normalNode = normalMap(texture(sMat.normalMap, uv0), vec2(0.34, 0.34));
+          skinMat.normalNode = normalMap(texture(sMat.normalMap, uv0), vec2(0.45, 0.45));
         }
         return skinMat;
       }
 
-      // Woven Linen Headscarf, Tunic, Teeth, Tongue
-      const isTeeth = mName.includes('Teeth');
-      const isTongue = mName.includes('Tongue');
-      const stdNode = new MeshStandardNodeMaterial({
-        roughness: isTeeth ? 0.26 : sMat.roughness ?? 0.85,
+      // 6g. Coarse Woven Linen Headscarf, Inner Cap, Tunic, Dusty Wool Coat, Belt & Leather Sandals (+ Baked Fold AO!)
+      const isFabric =
+        mName.includes('Headscarf') ||
+        mName.includes('InnerCap') ||
+        mName.includes('Tunic') ||
+        mName.includes('Coat') ||
+        mName.includes('Belt');
+      const isCoat = mName.includes('Coat');
+      const isBelt = mName.includes('Belt');
+      const clothMat = new MeshPhysicalNodeMaterial({
+        roughness: sMat.roughness ?? 0.88,
         metalness: 0.0,
+        sheen: isFabric ? 0.28 : 0.0,
+        sheenRoughness: 0.80,
+        side: mName.includes('Headscarf') || isCoat ? THREE.DoubleSide : THREE.FrontSide,
       });
-      const rawCol = sMat.map ? texture(sMat.map, uv0).rgb : color(sMat.color ?? 0xa8a093);
-      // Apply realistic oral-cavity ambient occlusion inside the mouth so unshadowed LightProbe/Sun doesn't over-brighten teeth
-      const mouthAO = isTeeth ? float(0.40) : isTongue ? float(0.35) : float(1.0);
-      stdNode.colorNode = rawCol.mul(mouthAO);
-      if (sMat.roughnessMap) stdNode.roughnessNode = texture(sMat.roughnessMap, uv0).g;
-      if (sMat.normalMap) stdNode.normalNode = normalMap(texture(sMat.normalMap, uv0), vec2(1.0, 1.0));
-      return stdNode;
+      let cCol = sMat.map ? texture(sMat.map, uv0).rgb : color(sMat.color ?? 0xa8a093);
+      if (sMat.aoMap) {
+        const aoVal = texture(sMat.aoMap, uv0).r;
+        // Coat solidify shares UV0 between outer/inner faces -> lift AO floor smoothly so dusty wool stays warm-taupe matching Cycles!
+        const liftedAo = isCoat ? mix(float(0.62), float(1.0), aoVal) : mix(float(0.45), float(1.0), aoVal);
+        clothMat.aoNode = liftedAo;
+        if (!isCoat) {
+          cCol = cCol.mul(mix(float(0.68), float(1.0), aoVal));
+        }
+        aoMaterialsWired++;
+      }
+      clothMat.colorNode = cCol;
+      if (sMat.roughnessMap) clothMat.roughnessNode = texture(sMat.roughnessMap, uv0).g;
+      if (sMat.normalMap) {
+        const nStr = isBelt ? 0.22 : isCoat ? 0.65 : 0.90;
+        clothMat.normalNode = normalMap(texture(sMat.normalMap, uv0), vec2(nStr, nStr));
+      }
+      return clothMat;
     };
 
     if (Array.isArray(child.material)) {
@@ -470,7 +743,7 @@ async function main(): Promise<void> {
     }
   });
 
-  // 7. Camera View Management (1.62m Eye-Height Courtyard View vs Hero Head Close-up + Drag Look)
+  // 7. Camera View Management (1.62m Eye-Height Courtyard View vs Hero Head Close-up < 1.0m + Drag Look)
   let currentView: 'courtyard' | 'closeup' = initialView;
   let yawOffset = 0;
   let pitchOffset = 0;
@@ -490,8 +763,8 @@ async function main(): Promise<void> {
     camera.updateProjectionMatrix();
     baseQuat.copy(camera.quaternion);
 
-    // Hide torso-less bust in full courtyard architectural shot unless explicitly toggled
-    npcGltf.scene.visible = viewMode === 'closeup' || showBustInCourtyard;
+    // Full realistic NPC_Messenger is visible in BOTH courtyard AND close-up views (unless explicitly hidden via ?hideNpc=1)
+    npcGltf.scene.visible = viewMode === 'closeup' || !hideNpcInCourtyard;
 
     document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.view === viewMode);
@@ -572,7 +845,6 @@ async function main(): Promise<void> {
     }
 
     ctx2d!.drawImage(canvas, sx, sy, sw, sh, 0, 0, 720, 1280);
-    // Story-Cam minimal overlay burn-in test (Bibel §10)
     ctx2d!.fillStyle = 'rgba(0, 0, 0, 0.36)';
     ctx2d!.fillRect(24, 24, 305, 42);
     ctx2d!.fillStyle = '#fffaf0';
@@ -585,20 +857,61 @@ async function main(): Promise<void> {
   const captureStreamActive = videoTracks.length > 0 && videoTracks[0].readyState === 'live';
 
   const mimeCandidates = [
+    'video/webm;codecs=vp8',
     'video/mp4;codecs=avc1.42E01E',
+    'video/webm',
     'video/mp4',
     'video/webm;codecs=vp9',
-    'video/webm;codecs=vp8',
-    'video/webm',
-  ];
-  const supportedMime =
-    typeof MediaRecorder !== 'undefined'
-      ? mimeCandidates.find((m) => MediaRecorder.isTypeSupported(m)) ?? ''
-      : '';
+  ].filter((m) => typeof MediaRecorder !== 'undefined' && MediaRecorder.isTypeSupported(m));
+  let mimeIdx = 0;
+  let supportedMime = mimeCandidates[0] ?? '';
 
   let recordedBytes = 0;
-  let recorderTested = false;
-  let recorderDone = !supportedMime;
+  let recorderDone = mimeCandidates.length === 0;
+  let recorderStartedAt = 0;
+  let activeRecorder: MediaRecorder | null = null;
+
+  function startRecorderProbe(): void {
+    if (mimeIdx >= mimeCandidates.length) {
+      recorderDone = true;
+      return;
+    }
+    const mime = mimeCandidates[mimeIdx];
+    supportedMime = mime;
+    metrics.mediaRecorderSupportedMime = mime;
+    recorderStartedAt = performance.now();
+    try {
+      const rec = new MediaRecorder(captureStream, { mimeType: mime, videoBitsPerSecond: 2_500_000 });
+      activeRecorder = rec;
+      rec.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          recordedBytes += ev.data.size;
+          metrics.mediaRecorderBytes = recordedBytes;
+        }
+      };
+      rec.onstop = () => {
+        metrics.mediaRecorderBytes = recordedBytes;
+        activeRecorder = null;
+        if (recordedBytes > 0) {
+          recorderDone = true;
+        } else {
+          // Try next codec candidate if this codec yielded 0 bytes (e.g. headless encoder quirk)
+          mimeIdx++;
+          startRecorderProbe();
+        }
+      };
+      rec.onerror = () => {
+        activeRecorder = null;
+        mimeIdx++;
+        startRecorderProbe();
+      };
+      rec.start(100);
+    } catch {
+      activeRecorder = null;
+      mimeIdx++;
+      startRecorderProbe();
+    }
+  }
 
   const metrics: SpikeMetrics = {
     ready: false,
@@ -609,6 +922,10 @@ async function main(): Promise<void> {
     drawCalls: 0,
     envTriangles: Math.round(envTriangles),
     npcTriangles: Math.round(npcTriangles),
+    reflectionProbeActive: true,
+    localShadowFrustumSize: 1024,
+    aoMaterialsWired,
+    morphTargetsCount,
     canvasCopyNonEmpty: false,
     samplePixelLuma: 0,
     samplePixelSpread: 0,
@@ -621,42 +938,52 @@ async function main(): Promise<void> {
   window.__spikeMetrics = metrics;
 
   let frameCounter = 0;
+  let lastNow = performance.now();
   renderer.setAnimationLoop(() => {
-    const callsBefore = renderer.info.render.calls;
+    const now = performance.now();
+    const dt = Math.min(0.05, Math.max(0.0, (now - lastNow) / 1000));
+    lastNow = now;
+    if (npcMixer) {
+      // Gentle living breathing idle loop
+      npcMixer.update(dt * 0.65);
+    }
+
     renderer.render(scene, camera);
-    const frameDrawCalls = Math.max(1, renderer.info.render.calls - callsBefore);
+
+    // M0.5 Fix: Read TRUE per-frame draw calls from WebGPURenderer (renderer.info.render.drawCalls, NOT render-pass .calls!)
+    const renderInfo = renderer.info.render as { drawCalls?: number; calls: number; triangles: number };
+    const frameDrawCalls =
+      typeof renderInfo.drawCalls === 'number' && renderInfo.drawCalls > 0
+        ? renderInfo.drawCalls
+        : Math.max(1, renderInfo.calls);
+
     // Synchronously copy freshly rendered WebGPU/WebGL2 swapchain image onto 720x1280 2D canvas!
     copyFrameToCompositingCanvas();
+    const vt0 = videoTracks[0] as unknown as { requestFrame?: () => void } | undefined;
+    vt0?.requestFrame?.();
 
     frameCounter++;
 
-    if (frameCounter === 2 && supportedMime && !recorderTested) {
-      recorderTested = true;
-      try {
-        const rec = new MediaRecorder(captureStream, { mimeType: supportedMime, videoBitsPerSecond: 2_500_000 });
-        rec.ondataavailable = (ev) => {
-          if (ev.data && ev.data.size > 0) {
-            recordedBytes += ev.data.size;
-            metrics.mediaRecorderBytes = recordedBytes;
-          }
-        };
-        rec.onstop = () => {
-          recorderDone = true;
-        };
-        rec.start(100);
-        setTimeout(() => {
-          if (rec.state !== 'inactive') {
-            rec.requestData();
-            rec.stop();
-          }
-        }, 420);
-      } catch {
-        recorderDone = true;
+    // M0.5 Fix: Guaranteed MediaRecorder flush (> 0 bytes) with automatic codec fallback BEFORE marking ready = true!
+    if (frameCounter === 3 && !recorderDone && !activeRecorder) {
+      startRecorderProbe();
+    }
+
+    if (activeRecorder && activeRecorder.state === 'recording') {
+      const elapsed = performance.now() - recorderStartedAt;
+      if ((recordedBytes > 0 && elapsed >= 380) || elapsed >= 950) {
+        try {
+          activeRecorder.requestData();
+          activeRecorder.stop();
+        } catch {
+          activeRecorder = null;
+          mimeIdx++;
+          startRecorderProbe();
+        }
       }
     }
 
-    if (frameCounter === 4 || frameCounter % 8 === 0) {
-      // Sample 9 points across the 720x1280 composited 2D canvas to prove real 3D pixel readback!
+    if (frameCounter === 4 || frameCounter % 6 === 0) {
       const lumas: number[] = [];
       for (const py of [280, 640, 1020]) {
         for (const px of [180, 360, 540]) {
@@ -673,14 +1000,16 @@ async function main(): Promise<void> {
       metrics.samplePixelLuma = Number(meanLuma.toFixed(1));
       metrics.samplePixelSpread = Number(spread.toFixed(1));
       metrics.canvasCopyNonEmpty = meanLuma > 8 && spread > 5;
+      metrics.mediaRecorderBytes = recordedBytes;
 
-      if (frameCounter >= 16 && (recorderDone || frameCounter >= 40)) {
+      if (frameCounter >= 18 && recorderDone && (!supportedMime || recordedBytes > 0)) {
         metrics.ready = true;
       }
 
       metricsEl.textContent = [
         `Backend: ${metrics.backend} | NodeMaterial: ${metrics.nodeMaterialsOnly ? 'JA' : 'FEHLER'}`,
-        `Tier: ${metrics.tier.toUpperCase()} | Tris: ${metrics.triangles.toLocaleString('de-DE')} | Calls: ${metrics.drawCalls}`,
+        `Tier: ${metrics.tier.toUpperCase()} | Tris: ${metrics.triangles.toLocaleString('de-DE')} | DrawCalls: ${metrics.drawCalls}`,
+        `Probe: ${metrics.reflectionProbeActive ? 'AKTIV' : 'AUS'} | Shadow: ${metrics.localShadowFrustumSize}px | AO-Mats: ${metrics.aoMaterialsWired}`,
         `720×1280 Copy: ${metrics.canvasCopyNonEmpty ? 'OK' : 'PRÜFE'} (Luma Ø ${metrics.samplePixelLuma})`,
         `captureStream: ${metrics.captureStreamActive ? 'LIVE' : 'AUS'} | Rec: ${(metrics.mediaRecorderBytes / 1024).toFixed(1)} KB`,
       ].join('\n');

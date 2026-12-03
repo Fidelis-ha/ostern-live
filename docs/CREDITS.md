@@ -1,6 +1,6 @@
 # ostern-live.de – Asset- & Lizenz-Inventur (CREDITS)
 
-> Stand: 03.12.2026 (Meilenstein M0 / Übergang M0.5).
+> Stand: 03.12.2026 (Meilenstein M0.5 „Korrektur-Spike“).
 > Gemäß `docs/PROJEKT_BIBEL.md` §12 muss jedes neue Fremd-Asset vor Abschluss eines Meilensteins mit Quelle und Lizenz hier eingetragen werden.
 
 ---
@@ -28,6 +28,18 @@
 | **PBR-Textur `riet_01`** (2K) | Geflochtene Körbe (`PROP_Basket_1`, `PROP_Basket_2`, `MAT_WovenWicker`) | Rob Tuytel – `https://polyhaven.com/a/riet_01` | **CC0 1.0** | Geprüft (M0) |
 | **MPFB2 Sub-Assets `NPC_Messenger` (Büste)** | `messenger_bust_{low,med,high}.glb` (`young_caucasian_female2`, `middleage_caucasian_female`, `eyes/high-poly`, `eyelashes02`, `eyebrow002`, `ponytail01`, `teeth_shape01`, `tongue01`, `faceunits01`, `visemes01`) | MakeHuman Community / Mika Suominen (`makehumancommunity.org`) | **CC0 1.0** | Geprüft (M0) |
 | **Eigenmodellierte M0-Geometrie & Prozedur-Leinen** | `ENV_*`, `PROP_SpilledPitcher`, `PROP_Basket_1..2`, `NPC_Messenger_Headscarf`, `NPC_Messenger_Tunic` | Eigenwerk in Blender 5.3 (`hof-am-brunnen_master.blend`) | Projektlizenz (MIT) | Geprüft (M0) |
+
+## 2b. M0.5 Korrektur-Spike – Neue CC0-Assets (`DEC-012` Option A, 0 € & GitHub-kompatibel)
+
+| Asset | Pfad / Verwendung | Quelle / Urheber | Lizenz | Status |
+|---|---|---|---|---|
+| **Blender Studio Human Base Meshes Bundle v1.0.0** (`GEO-head_animation_realistic`, `GEO-body_female_realistic`, `Jaw - Realistic`) | `G:\tools\blender_human_base_meshes\human_base_meshes_bundle.blend` → `NPC_Messenger` Master-Figur (`messenger_master_{low,med,high}.glb`, eigene 1:1 2K-Kopf-UV, 58-Bone-Master-Skelett, 16 Rhubarb/ARKit-Shapekeys) | Blender Studio – `https://download.blender.org/demo/bundles/bundles-3.6/human-base-meshes-bundle-v1.0.0.zip` | **CC0 1.0 Public Domain** (laut Paket-README) | Geprüft (M0.5) |
+| **PBR-Textur `plaster_stone_wall_01`** (2K) | Verwitterte Lehmputz-Inseln (`#AE9E8B`, `ENV_WallClayPlaster`) & Innenraum-Putz (`ENV_RoomInterior`) | Charlotte Baglioni – `https://polyhaven.com/a/plaster_stone_wall_01` | **CC0 1.0** | Geprüft (M0.5) |
+| **PBR-Textur `reed_roof_04`** (2K) | Warm geflochtene Strohkörbe mit ausgefransten Rändern (`PROP_Basket_1`, `PROP_Basket_2`) & loses Stroh (`PROP_StrawDebris`) | Rob Tuytel – `https://polyhaven.com/a/reed_roof_04` | **CC0 1.0** | Geprüft (M0.5) |
+| **PBR-Textur `rough_linen`** (2K) | Handgewebtes Leinen für Kopftuch, Innenhaube & Tunika (`NPC_Messenger_Headscarf`, `NPC_Messenger_InnerCap`, `NPC_Messenger_Tunic`) | Rico Cilliers (colormass) – `https://polyhaven.com/a/rough_linen` | **CC0 1.0** | Geprüft (M0.5) |
+| **PBR-Textur `hessian_380`** (2K) | Grobe Woll-/Sackleinen-Webstruktur für Überwurf (`NPC_Messenger_Coat`) & gewebten Gürtel (`NPC_Messenger_Belt`) | Rico Cilliers (colormass) – `https://polyhaven.com/a/hessian_380` | **CC0 1.0** | Geprüft (M0.5) |
+| **PBR-Textur `brown_leather`** (2K) | Ledersandalen (`NPC_Messenger_Sandals`) | Rob Tuytel – `https://polyhaven.com/a/brown_leather` | **CC0 1.0** | Geprüft (M0.5) |
+| **Gebackene M0.5-Maps & Eigen-Geometrie** | Lokale Trog-Reflection-Probe (`trough_reflection_probe.ktx2`), Objekt-AO-Maps (`PROP_SpilledPitcher`, `PROP_Basket_1..2`, `NPC_Messenger_*`), 2K-1:1-Haut-/Iris-/Haarkarten-Maps, Türinnenraum, Wasserstrahl/Spritzwasser, Kleidung & 58-Bone-Rig | Eigenwerk in Blender 5.3 + Cycles (`hof-am-brunnen_master.blend`) | Projektlizenz (MIT) | Geprüft (M0.5) |
 
 ## 3. Legacy-3D-Umgebung, Props & Texturen (`public/scenes/hof-am-brunnen/legacy/`, `blender/innenhof_master.blend`)
 
