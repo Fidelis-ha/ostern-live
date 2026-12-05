@@ -11,7 +11,7 @@
  *   StoryEditorModal, and StoryArchiveModal.
  */
 
-import React, { useCallback, useEffect, useRef } from 'react';
+import React, { Suspense, useCallback, useEffect, useRef } from 'react';
 import { EngineAppController } from '../engine/appController';
 import type { QualityTier } from '../engine/sceneManifest';
 import {
@@ -28,10 +28,19 @@ import { ErrorScreen } from './components/ErrorScreen';
 import { StartOverlay } from './components/StartOverlay';
 import { DemoEndOverlay } from './components/DemoEndOverlay';
 import { GyroPermissionModal } from './components/GyroPermissionModal';
-import { SettingsDrawer } from './components/SettingsDrawer';
-import { DebugOverlay } from './components/DebugOverlay';
-import { StoryEditorModal } from './components/StoryEditorModal';
-import { StoryArchiveModal } from './components/StoryArchiveModal';
+
+const SettingsDrawer = React.lazy(() =>
+  import('./components/SettingsDrawer').then((m) => ({ default: m.SettingsDrawer })),
+);
+const DebugOverlay = React.lazy(() =>
+  import('./components/DebugOverlay').then((m) => ({ default: m.DebugOverlay })),
+);
+const StoryEditorModal = React.lazy(() =>
+  import('./components/StoryEditorModal').then((m) => ({ default: m.StoryEditorModal })),
+);
+const StoryArchiveModal = React.lazy(() =>
+  import('./components/StoryArchiveModal').then((m) => ({ default: m.StoryArchiveModal })),
+);
 
 export const App: React.FC = () => {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -66,85 +75,104 @@ export const App: React.FC = () => {
     if (!canvas) return;
 
     let cancelled = false;
+    let activeController: EngineAppController | null = null;
     const params = new URLSearchParams(window.location.search);
     const autoStart = params.get('autostart') === '1';
 
-    const controller = new EngineAppController(canvas, {
-      onLoadProgress: (progress) => {
-        if (cancelled) return;
-        useAppStore.getState().setLoadProgress(progress);
-      },
-      onSceneReady: (sceneManifest, initialTier, activeBackend) => {
-        if (cancelled) return;
-        const store = useAppStore.getState();
-        store.setSceneReady(sceneManifest, initialTier, activeBackend);
-        controller.setReduceMotion(store.reduceMotion);
+    // Defer engine creation by one microtask so React StrictMode's synchronous
+    // dev mount->cleanup->remount cancels before allocating WebGL/WebGPU or fetching (Review N4).
+    queueMicrotask(() => {
+      if (cancelled) return;
 
-        if (autoStart) {
-          controller.startFreePlay();
-          store.setPhase('playing');
-        }
-      },
-      onFatalError: (title, message, kind) => {
-        if (cancelled) return;
-        useAppStore.getState().setError({ title, message, kind });
-      },
-      onGyroStatusChange: (status) => {
-        if (cancelled) return;
-        useAppStore.getState().setGyroStatus(status);
-      },
-      onPointerLockChange: (locked) => {
-        if (cancelled) return;
-        useAppStore.getState().setPointerLockActive(locked);
-      },
-      onFocusedNpcChange: (npc) => {
-        if (cancelled) return;
-        useAppStore.getState().setFocusedNpc(npc);
-      },
-      onDialogueChange: (dialogue) => {
-        if (cancelled) return;
-        useAppStore.getState().setActiveDialogue(dialogue);
-      },
-      onSubtitleChange: (speaker, text) => {
-        if (cancelled) return;
-        useAppStore.getState().setSubtitle(speaker, text);
-      },
-      onDemoVisualsChange: (stickerTop, endCardText, progress) => {
-        if (cancelled) return;
-        useAppStore.getState().setDemoVisuals(stickerTop, endCardText, progress);
-      },
-      onDemoComplete: () => {
-        if (cancelled) return;
-        useAppStore.getState().setPhase('demo-end');
-      },
-      onRecordingProgress: (elapsedSec, ratio) => {
-        if (cancelled) return;
-        useAppStore.getState().setRecordingState(true, elapsedSec, ratio);
-      },
-      onRecordingFinished: (result) => {
-        if (cancelled) return;
-        const store = useAppStore.getState();
-        store.setRecordingState(false, 0, 0);
-        store.setEditorRecording(result);
-        controller.pauseForMenu();
-      },
-      onDebugTelemetry: (telemetry) => {
-        if (cancelled) return;
-        useAppStore.getState().setDebugTelemetry(telemetry);
-      },
-      onQualityTierChange: (tier, manualOverride) => {
-        if (cancelled) return;
-        useAppStore.getState().setQualityTier(tier, manualOverride);
-      },
+      const controller = new EngineAppController(canvas, {
+        onLoadProgress: (progress) => {
+          if (cancelled) return;
+          useAppStore.getState().setLoadProgress(progress);
+        },
+        onSceneReady: (sceneManifest, initialTier, activeBackend) => {
+          if (cancelled) return;
+          const store = useAppStore.getState();
+          store.setSceneReady(sceneManifest, initialTier, activeBackend);
+          controller.setReduceMotion(store.reduceMotion);
+
+          if (autoStart) {
+            controller.startFreePlay();
+            store.setPhase('playing');
+          }
+        },
+        onFatalError: (title, message, kind) => {
+          if (cancelled) return;
+          useAppStore.getState().setError({ title, message, kind });
+        },
+        onGyroStatusChange: (status) => {
+          if (cancelled) return;
+          useAppStore.getState().setGyroStatus(status);
+        },
+        onPointerLockChange: (locked) => {
+          if (cancelled) return;
+          useAppStore.getState().setPointerLockActive(locked);
+        },
+        onFocusedNpcChange: (npc) => {
+          if (cancelled) return;
+          useAppStore.getState().setFocusedNpc(npc);
+        },
+        onDialogueChange: (dialogue) => {
+          if (cancelled) return;
+          useAppStore.getState().setActiveDialogue(dialogue);
+        },
+        onSubtitleChange: (speaker, text) => {
+          if (cancelled) return;
+          useAppStore.getState().setSubtitle(speaker, text);
+        },
+        onDemoVisualsChange: (stickerTop, endCardText, progress) => {
+          if (cancelled) return;
+          useAppStore.getState().setDemoVisuals(stickerTop, endCardText, progress);
+        },
+        onDemoComplete: () => {
+          if (cancelled) return;
+          useAppStore.getState().setPhase('demo-end');
+        },
+        onRecordingProgress: (elapsedSec, ratio) => {
+          if (cancelled) return;
+          useAppStore.getState().setRecordingState(true, elapsedSec, ratio);
+        },
+        onRecordingFinished: (result) => {
+          if (cancelled) return;
+          const store = useAppStore.getState();
+          store.setRecordingState(false, 0, 0);
+          store.setEditorRecording(result);
+          controller.pauseForMenu();
+        },
+        onRecordingError: (message) => {
+          if (cancelled) return;
+          const store = useAppStore.getState();
+          store.setRecordingState(false, 0, 0);
+          store.setRecordingError(message);
+        },
+        onDebugTelemetry: (telemetry) => {
+          if (cancelled) return;
+          useAppStore.getState().setDebugTelemetry(telemetry);
+        },
+        onQualityTierChange: (tier, manualOverride) => {
+          if (cancelled) return;
+          useAppStore.getState().setQualityTier(tier, manualOverride);
+        },
+      });
+
+      activeController = controller;
+      controllerRef.current = controller;
+      void controller.init();
     });
-
-    controllerRef.current = controller;
-    void controller.init();
 
     return () => {
       cancelled = true;
-      controller.dispose();
-      controllerRef.current = null;
+      if (activeController) {
+        activeController.dispose();
+        if (controllerRef.current === activeController) {
+          controllerRef.current = null;
+        }
+        activeController = null;
+      }
     };
   }, [refreshArchiveStories]);
 
@@ -249,9 +277,20 @@ export const App: React.FC = () => {
   const handleToggleShutter = useCallback(async () => {
     const controller = controllerRef.current;
     if (!controller) return;
-    const started = await controller.toggleRecording();
-    if (started) {
-      useAppStore.getState().setRecordingState(true, 0, 0);
+    try {
+      const started = await controller.toggleRecording();
+      if (started) {
+        useAppStore.getState().setRecordingState(true, 0, 0);
+      }
+    } catch (err) {
+      const store = useAppStore.getState();
+      store.setRecordingState(false, 0, 0);
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Die Videoaufnahme konnte in diesem Browser nicht gestartet werden.';
+      store.setRecordingError(message);
+      console.warn('[App] Recording toggle failed:', err);
     }
   }, []);
 
@@ -352,42 +391,46 @@ export const App: React.FC = () => {
           />
         ) : null}
 
-        {showSettings ? (
-          <SettingsDrawer
-            onClose={() => {
-              useAppStore.getState().setShowSettings(false);
-              if (useAppStore.getState().phase === 'playing') {
-                controllerRef.current?.focusCanvas();
-              }
-            }}
-            onToggleReduceMotion={handleToggleReduceMotion}
-            onSelectQuality={handleSelectQuality}
-            onToggleGyro={handleToggleGyro}
-            onRecenterGyro={handleRecenterGyro}
-            hasGyroApi={controllerRef.current?.hasGyroApi() ?? true}
-          />
-        ) : null}
+        <Suspense fallback={null}>
+          {showSettings ? (
+            <SettingsDrawer
+              onClose={() => {
+                useAppStore.getState().setShowSettings(false);
+                if (useAppStore.getState().phase === 'playing') {
+                  controllerRef.current?.focusCanvas();
+                }
+              }}
+              onToggleReduceMotion={handleToggleReduceMotion}
+              onSelectQuality={handleSelectQuality}
+              onToggleGyro={handleToggleGyro}
+              onRecenterGyro={handleRecenterGyro}
+              hasGyroApi={controllerRef.current?.hasGyroApi() ?? true}
+            />
+          ) : null}
 
-        {editorRecording ? (
-          <StoryEditorModal
-            recording={editorRecording}
-            onClose={handleCloseEditor}
-            onSaved={() => void refreshArchiveStories()}
-          />
-        ) : null}
+          {editorRecording ? (
+            <StoryEditorModal
+              recording={editorRecording}
+              onClose={handleCloseEditor}
+              onSaved={() => void refreshArchiveStories()}
+            />
+          ) : null}
 
-        {archiveOpen ? (
-          <StoryArchiveModal
-            stories={archiveStories}
-            onClose={handleCloseArchive}
-            onRefreshStories={refreshArchiveStories}
-            onFallbackLiveDemo={handleStartDemo}
-          />
-        ) : null}
+          {archiveOpen ? (
+            <StoryArchiveModal
+              stories={archiveStories}
+              onClose={handleCloseArchive}
+              onRefreshStories={refreshArchiveStories}
+              onFallbackLiveDemo={handleStartDemo}
+            />
+          ) : null}
+        </Suspense>
       </PhoneFrame>
 
       {/* Optional Engine Debug Overlay (?debug=1) */}
-      <DebugOverlay onSelectQuality={handleSelectQuality} />
+      <Suspense fallback={null}>
+        <DebugOverlay onSelectQuality={handleSelectQuality} />
+      </Suspense>
     </div>
   );
 };

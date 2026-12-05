@@ -344,18 +344,36 @@ export class LightingSystem {
     }
   }
 
-  public dispose(): void {
+  /** Returns textures owned by LightingSystem so scene disposal never double-disposes them. */
+  public getProtectedTextures(): Set<THREE.Texture> {
+    const owned = new Set<THREE.Texture>();
+    if (this.envTexture) owned.add(this.envTexture);
+    if (this.blobShadowTex) owned.add(this.blobShadowTex);
+    for (const tex of this.reflectionProbes.values()) {
+      owned.add(tex);
+    }
+    return owned;
+  }
+
+  /** Disposes scene-specific HDRI, reflection probes, and blob shadows on scene switch. */
+  public clearSceneResources(): void {
     for (const t of this.disposableTargets) {
       t.dispose();
     }
     this.disposableTargets = [];
     this.reflectionProbes.clear();
+    this.envTexture = null;
+    this.scene.environment = null;
     for (const disc of this.blobShadows.values()) {
       this.scene.remove(disc);
       disc.geometry.dispose();
       (disc.material as THREE.Material).dispose();
     }
     this.blobShadows.clear();
+  }
+
+  public dispose(): void {
+    this.clearSceneResources();
     this.blobShadowTex?.dispose();
     this.blobShadowTex = null;
   }

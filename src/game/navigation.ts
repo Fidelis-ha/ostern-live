@@ -91,6 +91,8 @@ export class NavigationSystem {
   private readonly groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
   private readonly _rayOrigin = new THREE.Vector3();
   private readonly _rayDir = new THREE.Vector3();
+  private readonly _normalMatrix = new THREE.Matrix3();
+  private readonly _wallNormal = new THREE.Vector3();
 
   constructor() {
     (this.raycaster as THREE.Raycaster & { firstHitOnly?: boolean }).firstHitOnly = true;
@@ -98,6 +100,8 @@ export class NavigationSystem {
 
   /**
    * Builds BVH acceleration structures on `NAV_*`, `COL_*`, and ground meshes,
+   * derives walkable bounds/obstacles from scene manifest or `NAV_*` geometry
+   * (falling back to Hof am Brunnen defaults only in legacy mode),
    * and generates a Recast SoloNavMesh asynchronously.
    */
   public async buildFromScene(options: {
@@ -105,10 +109,15 @@ export class NavigationSystem {
     colMeshes: THREE.Mesh[];
     envRoot: THREE.Object3D | null;
     isLegacy?: boolean;
+    sceneId?: string;
+    navigation?: {
+      bounds?: WalkableBounds;
+      obstacles?: ObstacleCircle[];
+    };
   }): Promise<void> {
     this.dispose();
 
-    const { navMeshes, colMeshes, envRoot } = options;
+    const { navMeshes, colMeshes, envRoot, isLegacy, sceneId, navigation } = options;
 
     // 1. Collect BVH ground targets
     const groundTargets: THREE.Mesh[] = [...navMeshes];
@@ -132,17 +141,45 @@ export class NavigationSystem {
       this.ensureBvh(m);
     }
     for (const c of colMeshes) {
+      c.updateWorldMatrix(true, false);
       this.ensureBvh(c);
     }
     this.bvhGroundMeshes = groundTargets;
     this.bvhColliderMeshes = [...colMeshes];
 
-    // 2. Build Recast NavMesh from `NAV_*` (or synthetic walkable ground mesh)
+    // 2. Derive scene-specific walkable bounds & obstacles (Review N2)
+    const useLegacyDefaults = Boolean(isLegacy) || sceneId === 'hof-am-brunnen';
+    if (navigation?.bounds) {
+      this.bounds = { ...navigation.bounds };
+    } else if (navMeshes.length > 0) {
+      this.bounds = this.computeBoundsFromMeshes(navMeshes, 0.25);
+    } else if (useLegacyDefaults) {
+      this.bounds = { ...DEFAULT_COURTYARD_BOUNDS };
+    } else if (groundTargets.length > 0) {
+      this.bounds = this.computeBoundsFromMeshes(groundTargets, 0.35);
+    } else {
+      this.bounds = { ...DEFAULT_COURTYARD_BOUNDS };
+    }
+
+    if (navigation?.obstacles) {
+      this.obstacles = navigation.obstacles.map((o) => ({ ...o }));
+    } else if (useLegacyDefaults) {
+      this.obstacles = DEFAULT_COURTYARD_OBSTACLES.map((o) => ({ ...o }));
+    } else {
+      // Non-legacy scenes rely on BVH COL_* geometry or explicit manifest obstacles
+      this.obstacles = [];
+    }
+
+    this.npcObstacles = useLegacyDefaults
+      ? DEFAULT_NPC_OBSTACLES.map((o) => ({ ...o }))
+      : [];
+
+    // 3. Build Recast NavMesh from `NAV_*` (or synthetic walkable ground mesh)
     let navSourceMeshes: THREE.Mesh[] = navMeshes;
     if (navSourceMeshes.length === 0) {
       const geo = new THREE.PlaneGeometry(
-        this.bounds.maxX - this.bounds.minX,
-        this.bounds.maxZ - this.bounds.minZ,
+        Math.max(0.5, this.bounds.maxX - this.bounds.minX),
+        Math.max(0.5, this.bounds.maxZ - this.bounds.minZ),
         4,
         4,
       );
@@ -185,6 +222,27 @@ export class NavigationSystem {
       this.navMesh = null;
       this.navQuery = null;
     }
+  }
+
+  private computeBoundsFromMeshes(meshes: THREE.Mesh[], inset: number): WalkableBounds {
+    const box = new THREE.Box3();
+    for (const m of meshes) {
+      m.updateWorldMatrix(true, false);
+      box.expandByObject(m);
+    }
+    if (box.isEmpty()) {
+      return { ...DEFAULT_COURTYARD_BOUNDS };
+    }
+    const widthX = box.max.x - box.min.x;
+    const widthZ = box.max.z - box.min.z;
+    const padX = widthX > inset * 3 ? inset : 0;
+    const padZ = widthZ > inset * 3 ? inset : 0;
+    return {
+      minX: box.min.x + padX,
+      maxX: box.max.x - padX,
+      minZ: box.min.z + padZ,
+      maxZ: box.max.z - padZ,
+    };
   }
 
   public hasRecastNavMesh(): boolean {
@@ -273,19 +331,50 @@ export class NavigationSystem {
       const dz = z - prevZ;
       const moveDist = Math.hypot(dx, dz);
       if (moveDist > 1e-4) {
+        const wallClearance = 0.35;
         this._rayOrigin.set(prevX, 0.9, prevZ);
         this._rayDir.set(dx / moveDist, 0, dz / moveDist);
         this.raycaster.set(this._rayOrigin, this._rayDir);
-        this.raycaster.far = moveDist + 0.35;
+        this.raycaster.far = moveDist + wallClearance;
         const wallHits = this.raycaster.intersectObjects(this.bvhColliderMeshes, false);
-        if (wallHits.length > 0 && wallHits[0].distance < moveDist + 0.35) {
-          // Slide cleanly by cancelling penetration along wall normal
-          const n = wallHits[0].face?.normal;
-          if (n) {
-            const dot = dx * n.x + dz * n.z;
-            if (dot < 0) {
-              x = prevX + (dx - dot * n.x);
-              z = prevZ + (dz - dot * n.z);
+        if (wallHits.length > 0 && wallHits[0].distance < moveDist + wallClearance) {
+          // Transform local face normal into world space via normalMatrix (Review H4)
+          const hit = wallHits[0];
+          const localNormal = hit.face?.normal;
+          if (localNormal) {
+            hit.object.updateWorldMatrix(true, false);
+            this._normalMatrix.getNormalMatrix(hit.object.matrixWorld);
+            this._wallNormal.copy(localNormal).applyMatrix3(this._normalMatrix);
+            this._wallNormal.y = 0;
+            const nLenSq = this._wallNormal.lengthSq();
+            if (nLenSq > 1e-6) {
+              this._wallNormal.multiplyScalar(1 / Math.sqrt(nLenSq));
+              let dot = dx * this._wallNormal.x + dz * this._wallNormal.z;
+              // Handle double-sided collider back-faces so normal always opposes movement
+              if (dot > 0) {
+                this._wallNormal.negate();
+                dot = -dot;
+              }
+              const slideX = dx - dot * this._wallNormal.x;
+              const slideZ = dz - dot * this._wallNormal.z;
+              x = prevX + slideX;
+              z = prevZ + slideZ;
+
+              // Verify the slid position does not penetrate another collider (corner safety)
+              const slideDist = Math.hypot(slideX, slideZ);
+              if (slideDist > 1e-4) {
+                this._rayDir.set(slideX / slideDist, 0, slideZ / slideDist);
+                this.raycaster.set(this._rayOrigin, this._rayDir);
+                this.raycaster.far = slideDist + wallClearance;
+                const secondHits = this.raycaster.intersectObjects(this.bvhColliderMeshes, false);
+                if (secondHits.length > 0 && secondHits[0].distance < slideDist + wallClearance) {
+                  x = prevX;
+                  z = prevZ;
+                }
+              }
+            } else {
+              x = prevX;
+              z = prevZ;
             }
           } else {
             x = prevX;

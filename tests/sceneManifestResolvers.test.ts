@@ -147,4 +147,41 @@ describe('parseSceneManifest negative validation', () => {
     expect(() => parseWith((raw) => (raw.timeOfDay = '24:00'))).toThrow(SceneManifestError);
     expect(() => parseWith((raw) => (raw.location = '   '))).toThrow(SceneManifestError);
   });
+
+  it('rejects path traversal escaping /scenes/<id> and /shared (Review M6)', () => {
+    expect(() => resolveSceneAssetUrl('test-hof', '../../../etc/passwd')).toThrow(
+      SceneManifestError,
+    );
+    expect(() => resolveSceneAssetUrl('test-hof', '../../other-scene/secret.glb')).toThrow(
+      SceneManifestError,
+    );
+    expect(() => resolveSceneAssetUrl('test-hof', '../other-scene/env.glb')).toThrow(
+      SceneManifestError,
+    );
+    expect(() => resolveSceneAssetUrl('test-hof', '/etc/passwd')).toThrow(SceneManifestError);
+    expect(() =>
+      parseWith((raw) => {
+        (raw.environment as Record<string, Record<string, unknown>>).tiers.low =
+          '../../../secret.glb';
+      }),
+    ).toThrow(SceneManifestError);
+  });
+
+  it('rejects missing character spawn/defaultClip and malformed optional navigation config (Review M6)', () => {
+    expect(() =>
+      parseWith((raw) => {
+        (raw.characters as Array<Record<string, unknown>>)[0].spawn = '';
+      }),
+    ).toThrow(SceneManifestError);
+    expect(() =>
+      parseWith((raw) => {
+        (raw.characters as Array<Record<string, unknown>>)[0].defaultClip = '';
+      }),
+    ).toThrow(SceneManifestError);
+    expect(() =>
+      parseWith((raw) => {
+        raw.navigation = { bounds: { minX: 5, maxX: -5, minZ: -5, maxZ: 5 } };
+      }),
+    ).toThrow(SceneManifestError);
+  });
 });

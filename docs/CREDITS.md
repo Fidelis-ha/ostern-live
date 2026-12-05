@@ -90,6 +90,12 @@
 |---|---|---|---|---|
 | **Character-Sheets, Gesichts-Nahaufnahmen, Stoffmuster & Prop-Referenzen (38/38 vollständig im Repo)** | `docs/art/refs/characters/*`, `docs/art/refs/fabrics/*`, `docs/art/refs/props/*` (Prompt-Dokumentation in `docs/art/image_prompts.md`) | **Nano Banana Pro** (Google Gemini, inkl. **SynthID**-Wasserzeichen) | **Nur als interne 3D-/Look-Vorlage!** Alle 38 Referenzen liegen fertig im Repo vor (keine API-Generierung nötig). Dienen ausschließlich als Referenz für Charakter-Topologie, Blender-Modellierung und PBR-Texturen — **keine** Auslieferung im öffentlichen `public/`-Web-Bundle und **keine** direkte Verwendung roher KI-Bildpixel als Spiel-Textur. | Geprüft (internes Referenzmaterial) |
 
+## 7. KI-generierte Video-Mocap-Referenzen (`mocap_src/`)
+
+| Asset-Gruppe | Pfad | Quelle / Modell | Nutzung & Hinweis | Status |
+|---|---|---|---|---|
+| **Veo-Mocap-Referenzvideos (Clips 01–03 im Repo: `messenger_talk_urgent_01.mp4`, `messenger_talk_urgent_02.mp4`, `messenger_turn_to_camera.mp4`)** | `mocap_src/*.mp4` (Prompt-Dokumentation in `docs/AGENTEN_PROMPTS.md` §05, Regelung in `DEC-014`) | **Google Veo 3.1** (inkl. **SynthID**-Wasserzeichen) | **Nur interne Bewegungsvorlage für Video-Mocap (Rokoko Vision / GVHMR)!** Liegt außerhalb von `public/`, wird **nicht** im öffentlichen Web-Bundle ausgeliefert; nur die abgeleiteten Skelett-Animationen landen nach Retargeting & Cleanup in den 3D-Figuren-GLBs. | Geprüft (Clips 01–03 vorhanden; 04–12 offen) |
+
 ---
 
 ## Offene Lizenzfragen & Leitplanken (ab M0.5 / `DEC-012`)

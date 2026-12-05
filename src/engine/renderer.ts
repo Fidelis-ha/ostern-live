@@ -156,11 +156,24 @@ export function countVisibleRenderStats(
   return { drawCalls, triangles, visibleMeshes };
 }
 
+export interface WebGLFallbackProbeEnv {
+  userAgent?: string;
+  platform?: string;
+  maxTouchPoints?: number;
+}
+
 /**
- * Detects whether iOS Safari captureStream compatibility suggests using the
- * classic WebGLRenderer escape hatch (can also be triggered via `?renderer=webgl`).
+ * Detects whether iOS / iPadOS Safari WebKit compatibility suggests using the
+ * classic WebGLRenderer escape hatch (can also be overridden via `?renderer=webgl|webgpu`).
+ *
+ * iOS/iPadOS WebKit browsers still suffer from unstable `canvas.captureStream()` /
+ * `MediaRecorder` interop on WebGPU canvases, so we prefer classic WebGL2 there unless
+ * explicitly overridden with `?renderer=webgpu`.
  */
-export function shouldPreferWebGLFallback(searchParams?: URLSearchParams): boolean {
+export function shouldPreferWebGLFallback(
+  searchParams?: URLSearchParams,
+  env?: WebGLFallbackProbeEnv,
+): boolean {
   const params =
     searchParams ??
     (typeof window !== 'undefined' ? new URLSearchParams(window.location.search) : null);
@@ -170,7 +183,28 @@ export function shouldPreferWebGLFallback(searchParams?: URLSearchParams): boole
   if (params?.get('renderer') === 'webgpu') {
     return false;
   }
+
+  const ua = env?.userAgent ?? (typeof navigator !== 'undefined' ? navigator.userAgent : '');
+  const platform = env?.platform ?? (typeof navigator !== 'undefined' ? navigator.platform : '');
+  const maxTouchPoints =
+    env?.maxTouchPoints ?? (typeof navigator !== 'undefined' ? navigator.maxTouchPoints : 0);
+
+  const isIosDevice = /iP(hone|od|ad)/i.test(ua);
+  const isIpadOsDesktopUa = platform === 'MacIntel' && maxTouchPoints > 1;
+  if (isIosDevice || isIpadOsDesktopUa) {
+    return true;
+  }
+
   return false;
+}
+
+function safeDisposeRenderer(renderer: { dispose?: () => void } | null | undefined): void {
+  if (!renderer || typeof renderer.dispose !== 'function') return;
+  try {
+    renderer.dispose();
+  } catch {
+    // Ignore cleanup errors on partially initialized WebGPU renderers
+  }
 }
 
 export class EngineRenderer {
@@ -203,7 +237,7 @@ export class EngineRenderer {
   }
 
   public async init(): Promise<void> {
-    if (this.initialized) return;
+    if (this.initialized || this.disposed) return;
     const support = checkGraphicsSupport();
     if (!support.supported) {
       throw new Error(support.reason ?? 'Kein WebGPU oder WebGL 2 verfügbar.');
@@ -215,13 +249,19 @@ export class EngineRenderer {
 
     // Try WebGPURenderer first (with built-in automatic WebGL2 backend fallback)
     if (!forceWebGL && !this.isSoftwareGl) {
+      let wgpu: THREE_WEBGPU.WebGPURenderer | null = null;
       try {
-        const wgpu = new THREE_WEBGPU.WebGPURenderer({
+        wgpu = new THREE_WEBGPU.WebGPURenderer({
           canvas: this.canvas,
           antialias: this.options.antialias ?? true,
           powerPreference: 'high-performance',
         });
         await wgpu.init();
+
+        if (this.disposed) {
+          safeDisposeRenderer(wgpu);
+          return;
+        }
 
         wgpu.outputColorSpace = THREE.SRGBColorSpace;
         // Neutral AgX tone mapping per Bibel §7 (no bloom/DOF/vignette/grading)
@@ -241,21 +281,32 @@ export class EngineRenderer {
         this.lastStats.isSoftwareGl = this.isSoftwareGl;
         return;
       } catch (err) {
+        safeDisposeRenderer(wgpu);
+        wgpu = null;
         console.warn('[EngineRenderer] WebGPURenderer init failed, falling back to WebGLRenderer:', err);
       }
     }
+
+    if (this.disposed) return;
 
     // Fallback: WebGPURenderer with forceWebGL OR classic WebGLRenderer
     // On Software WebGL (headless Chromium / SwiftShader) or `?renderer=webgl`,
     // classic WebGLRenderer provides rock-solid WebGL2 stability & captureStream support.
     if (!forceWebGL && !this.isSoftwareGl) {
+      let wgpuFallback: THREE_WEBGPU.WebGPURenderer | null = null;
       try {
-        const wgpuFallback = new THREE_WEBGPU.WebGPURenderer({
+        wgpuFallback = new THREE_WEBGPU.WebGPURenderer({
           canvas: this.canvas,
           antialias: this.options.antialias ?? true,
           forceWebGL: true,
         });
         await wgpuFallback.init();
+
+        if (this.disposed) {
+          safeDisposeRenderer(wgpuFallback);
+          return;
+        }
+
         wgpuFallback.outputColorSpace = THREE.SRGBColorSpace;
         wgpuFallback.toneMapping = THREE.AgXToneMapping;
         wgpuFallback.toneMappingExposure = 1.0;
@@ -272,9 +323,13 @@ export class EngineRenderer {
         this.lastStats.isSoftwareGl = this.isSoftwareGl;
         return;
       } catch (err) {
+        safeDisposeRenderer(wgpuFallback);
+        wgpuFallback = null;
         console.warn('[EngineRenderer] WebGPURenderer forceWebGL failed, using classic WebGLRenderer:', err);
       }
     }
+
+    if (this.disposed) return;
 
     const gl = new THREE.WebGLRenderer({
       canvas: this.canvas,

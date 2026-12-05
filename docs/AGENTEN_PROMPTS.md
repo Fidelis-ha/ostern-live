@@ -154,29 +154,34 @@ Committe mit Präfix "docs:". Ändere nichts in src/ oder public/.
 
 ## 05 · Veo-Referenzvideos für Mocap — du selbst · Gemini-App / Flow
 
-Für jede Bewegung einen Clip erzeugen (Veo 3.1, 8 s, 16:9, **ohne** Kamerabewegung). Ablage: `G:\0_Claude\261127_Oster-App-Vorstellung\mocap_src\<clipname>.mp4` (nicht in Git). Gemeinsamer Prompt-Rahmen:
+Für jede Bewegung einen einzelnen Clip erzeugen (Veo 3.1, 8 s, 16:9, **ohne** Kamerabewegung; **1 Clip = 1 Datei**). Ablage: `mocap_src/<clipname>.mp4` direkt im Repository (720p-Clips à ~8–10 s sind jeweils nur ~1,7–2,5 MB groß, liegen weit unter dem 25-MB-Git-Limit und außerhalb von `public/`, sodass sie nicht im Web-Build landen).
+
+> [!NOTE]
+> **Kleidungsregel (`DEC-014`):** Alle Prompts nutzen **kurze, sehr figurbetonte Sportkleidung** (eng anliegendes dunkelgraues Kurzarm-Shirt + enge kurze Shorts bis Mitte Oberschenkel, barfuß), damit Rokoko Vision / GVHMR Schultern, Ellbogen, Hüften, Knie und Knöchel ohne Stoffverdeckung sauber tracken können (die Kleidung aus dem Video landet nicht im 3D-Modell). Die bereits abgenommenen stehenden Clips 01–03 bleiben unverändert gültig.
+
+Gemeinsamer Prompt-Rahmen (für alle offenen Clips):
 
 ```text
-Static locked-off tripod camera, no camera movement, no cuts. Full body of a single person always fully in frame from head to feet, 3/4 front view, plain evenly lit light-grey studio background, flat neutral lighting, realistic natural human motion at real-time speed, plain loose ankle-length linen tunic with sleeves above the wrists so arms and legs are clearly readable, barefoot or simple sandals. 8 seconds. ACTION: <AKTION>
+Static locked-off tripod camera, no camera movement, no cuts. Full body of a single person always fully in frame from head to feet, 3/4 front view, plain evenly lit light-grey studio background, flat neutral lighting, realistic natural human motion at real-time speed, wearing a plain tight form-fitting dark-grey short-sleeve compression shirt and tight mid-thigh athletic shorts, barefoot, so shoulders, elbows, wrists, hips, knees, and ankles are clearly readable. 8 seconds. ACTION: <AKTION>
 ```
 
-| Clipname | `<AKTION>` |
-|---|---|
-| messenger_talk_urgent_01 | A breathless woman who has just run home tells someone in front of her something overwhelming; she gestures with both open hands, shifts her weight, touches her chest, looks at the listener urgently. |
-| messenger_talk_urgent_02 | Same woman, calmer but trembling with emotion, explaining with small hand gestures, briefly covering her mouth, then reaching out with one hand. |
-| messenger_turn_to_camera | A woman talking to someone on her left turns her head and upper body toward the camera, as if noticing an onlooker, then speaks directly to the camera with pleading open hands. |
-| listener_frozen_breath | A man in work clothes stands completely still, frozen in shock, arms hanging, only breathing visibly, tiny weight shift, blinking. |
-| listener_look_down_up | The frozen man slowly looks down to his right at the ground, pauses, then slowly raises his head and looks calmly straight into the camera. |
-| carpenter_plane_loop | A carpenter at waist height pushes a wooden hand plane along a board with both hands in repeated strokes, leaning into each stroke. (Imagine the board on an invisible workbench.) |
-| carpenter_look_up_skeptical | The carpenter pauses planing, looks up skeptically at the camera, says something gruffly, then nods and resumes. |
-| well_draw_water | A woman pulls a rope hand over hand to lift a bucket from a well in front of her, then tips the bucket into a clay jar. |
-| well_chat_laugh | Two-sided casual chat: a woman standing with a clay jar on her hip talks animatedly to someone beside her and laughs heartily, head tilting back. |
-| grain_sort_loop | A woman kneeling on the ground sorts grain from a basket in front of her with both hands, picking out small stones. |
-| passerby_walk | A man walks at a relaxed everyday pace from left to right across the frame and back, carrying nothing. |
-| passerby_walk_basket | A woman walks across the frame carrying a basket on her head, steadying it with one hand. |
+| # | Clipname | Status | `<AKTION>` |
+|---|---|---|---|
+| 01 | `messenger_talk_urgent_01` | ✅ `mocap_src/` *(9,5 s, getrennt aus 20-s-Take bei 00:09,5)* | A breathless woman who has just run home tells someone in front of her something overwhelming; she gestures with both open hands, shifts her weight, touches her chest, looks at the listener urgently. |
+| 02 | `messenger_talk_urgent_02` | ✅ `mocap_src/` *(10,5 s, getrennt aus 20-s-Take ab 00:09,5)* | A woman, calmer but trembling with emotion, explaining with small hand gestures, briefly covering her mouth, then reaching out with one hand. |
+| 03 | `messenger_turn_to_camera` | ✅ `mocap_src/` *(10,0 s, abgenommen)* | A woman talking to someone on her left turns her head and upper body toward the camera, as if noticing an onlooker, then speaks directly to the camera with pleading open hands. |
+| 04 | `listener_frozen_breath` | ⬜ Offen | A man stands completely still, frozen in shock, arms hanging, only breathing visibly, tiny weight shift, blinking. |
+| 05 | `listener_look_down_up` | ⬜ Offen | A man standing completely still slowly looks down to his right at the ground, pauses, then slowly raises his head and looks calmly straight into the camera. |
+| 06 | `carpenter_plane_loop` | ⬜ Offen | A man at waist height pushes a wooden hand plane along a board with both hands in repeated strokes, leaning into each stroke (imagine the board on an invisible workbench, no apron). |
+| 07 | `carpenter_look_up_skeptical` | ⬜ Offen | A man pauses pushing a wooden hand plane at waist height, looks up skeptically at the camera, says something gruffly, then nods and resumes planing (no apron). |
+| 08 | `well_draw_water` | ⬜ Offen | A woman pulls a rope hand over hand to lift a bucket from a well in front of her, then tips the bucket into a clay jar. |
+| 09 | `well_chat_laugh` | ⬜ Offen | Two-sided casual chat: a woman standing with a clay jar on her hip talks animatedly to someone beside her and laughs heartily, head tilting back. |
+| 10 | `grain_sort_loop` | ⬜ Offen | A woman kneeling on the ground sorts grain from a basket in front of her with both hands, picking out small stones. |
+| 11 | `passerby_walk` | ⬜ Offen | A man walks at a relaxed everyday pace from left to right across the frame and back, carrying nothing. |
+| 12 | `passerby_walk_basket` | ⬜ Offen | A woman walks across the frame carrying a basket on her head, steadying it with one hand. |
 
 > [!TIP]
-> Pro Clip 2–3 Varianten erzeugen und den mit den saubersten Füßen/Händen behalten. Clips mit Schnitt oder Kamerafahrt verwerfen.
+> Pro Clip 2–3 Varianten erzeugen und den mit den saubersten Füßen/Händen behalten. Clips mit Schnitt oder Kamerafahrt verwerfen. Falls zwei Aktionen in einem langen Veo-Take landen, immer vorab frame-genau am Ruhepunkt in Einzeldateien (`1 Clip = 1 Datei`) aufteilen (`DEC-014`).
 
 ## 06 · Stimmen & Lippensync-Pipeline — Hydrogen · Antigravity
 
@@ -257,8 +262,8 @@ Commit "assets:" + push.
 ## 10 · Mocap-Retargeting & Animationen — Carbon · Antigravity + Blender-MCP
 
 ```text
-Du bist Animator für ostern-live.de. Lies docs/PROJEKT_BIBEL.md (§5, §8) und docs/DECISIONS.md (DEC-012). git pull --rebase.
-Quelle: Veo-Referenzvideos in mocap_src/ (Liste siehe Dateinamen). Ziel: natürliche, NICHT steife Bewegungen auf dem einheitlichen Master-Skelett aus Gate M0.5/M3 (für alle 10 Personen identisch).
+Du bist Animator für ostern-live.de. Lies docs/PROJEKT_BIBEL.md (§5, §8) und docs/DECISIONS.md (DEC-012, DEC-014). git pull --rebase.
+Quelle: Veo-Referenzvideos direkt im Repo unter mocap_src/<clipname>.mp4 (1 Clip = 1 Datei gemäß DEC-014). Ziel: natürliche, NICHT steife Bewegungen auf dem einheitlichen Master-Skelett aus Gate M0.5/M3 (für alle 10 Personen identisch).
 
 1. Video-Mocap: Bevorzugt Rokoko Vision (Free, Web – der Projektleiter lädt die Videos dort hoch und legt die FBX nach mocap_fbx/; gib ihm eine genaue Schritt-für-Schritt-Anleitung, falls die FBX noch fehlen). Fallback lokal: GVHMR (Installation auf G:, CUDA, GTX 1070 8 GB) – nur nach Rückfrage installieren.
 2. Retargeting in Blender auf das einheitliche Master-Skelett aus blender/characters_master.blend (Rokoko-Blender-Addon oder eigenes Bone-Mapping-Skript auf die tatsächlichen Master-Bone-Namen). Cleanup: Fußgleiten entfernen (Foot-Locking), Jitter glätten, Finger aus passenden Mixamo-Handposen ergänzen, Root-Motion für Gehzyklen extrahieren.

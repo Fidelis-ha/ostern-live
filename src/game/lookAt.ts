@@ -39,12 +39,32 @@ export interface LookAtBoneSet {
   rightEyeBone?: THREE.Object3D;
 }
 
+export interface BoneOverlayTracker {
+  baseQuat: THREE.Quaternion;
+  lastAppliedQuat: THREE.Quaternion;
+  hasLast: boolean;
+}
+
 export interface LookAtState {
   currentHeadYaw: number;
   currentHeadPitch: number;
   currentEyeYaw: number;
   currentEyePitch: number;
   currentWeight: number;
+  trackers: {
+    neck: BoneOverlayTracker;
+    head: BoneOverlayTracker;
+    leftEye: BoneOverlayTracker;
+    rightEye: BoneOverlayTracker;
+  };
+}
+
+function createBoneTracker(): BoneOverlayTracker {
+  return {
+    baseQuat: new THREE.Quaternion(),
+    lastAppliedQuat: new THREE.Quaternion(),
+    hasLast: false,
+  };
 }
 
 export function createLookAtState(): LookAtState {
@@ -54,7 +74,40 @@ export function createLookAtState(): LookAtState {
     currentEyeYaw: 0,
     currentEyePitch: 0,
     currentWeight: 0,
+    trackers: {
+      neck: createBoneTracker(),
+      head: createBoneTracker(),
+      leftEye: createBoneTracker(),
+      rightEye: createBoneTracker(),
+    },
   };
+}
+
+function quatApproximatelyEqual(a: THREE.Quaternion, b: THREE.Quaternion): boolean {
+  // Handle double-cover (q and -q represent the same orientation)
+  const dot = Math.abs(a.x * b.x + a.y * b.y + a.z * b.z + a.w * b.w);
+  return dot > 0.999999;
+}
+
+/**
+ * Restores a bone to its pre-overlay base quaternion if the AnimationMixer did NOT
+ * overwrite it since last frame, or captures the newly animated pose as the fresh base.
+ * Prevents unbounded rotation accumulation across frames (Review H1).
+ */
+function syncBoneBase(bone: THREE.Object3D, tracker: BoneOverlayTracker): void {
+  if (tracker.hasLast && quatApproximatelyEqual(bone.quaternion, tracker.lastAppliedQuat)) {
+    bone.quaternion.copy(tracker.baseQuat);
+  } else {
+    tracker.baseQuat.copy(bone.quaternion);
+  }
+}
+
+function restoreBoneIfOverlaid(bone: THREE.Object3D | undefined, tracker: BoneOverlayTracker): void {
+  if (!bone || !tracker.hasLast) return;
+  if (quatApproximatelyEqual(bone.quaternion, tracker.lastAppliedQuat)) {
+    bone.quaternion.copy(tracker.baseQuat);
+  }
+  tracker.hasLast = false;
 }
 
 /** Discovers head, neck, and left/right eye bones across Blender/Mixamo/MPFB2/legacy rigs. */
@@ -160,10 +213,13 @@ const _actorWorldQuat = new THREE.Quaternion();
 const _actorEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 const _overlayEuler = new THREE.Euler(0, 0, 0, 'YXZ');
 const _overlayQuat = new THREE.Quaternion();
+const _procEuler = new THREE.Euler(0, 0, 0, 'YXZ');
+const _procQuat = new THREE.Quaternion();
 
 /**
  * Smoothly updates LookAtState toward a target world position (or neutral pose if null)
- * and overlays the resulting quaternions onto neck, head, and eye bones.
+ * and overlays the resulting quaternions onto neck, head, and eye bones without
+ * accumulating across frames on static or non-keyframed bones.
  *
  * MUST be invoked AFTER `AnimationMixer.update(dt)` each frame!
  */
@@ -179,6 +235,9 @@ export function updateAndApplyLookAtOverlay(params: {
   presetPitchRad?: number;
   /** Forward offset for character root orientation (Math.PI for legacy rig facing -Z). */
   forwardYawOffset?: number;
+  /** Optional non-accumulating procedural head pitch/yaw (e.g. ambient idle/routines). */
+  proceduralPitchRad?: number;
+  proceduralYawRad?: number;
 }): void {
   const {
     root,
@@ -190,6 +249,8 @@ export function updateAndApplyLookAtOverlay(params: {
     limits = DEFAULT_LOOK_AT_LIMITS,
     presetPitchRad,
     forwardYawOffset = 0,
+    proceduralPitchRad = 0,
+    proceduralYawRad = 0,
   } = params;
 
   let desiredHeadYaw = 0;
@@ -236,49 +297,87 @@ export function updateAndApplyLookAtOverlay(params: {
   state.currentEyeYaw = THREE.MathUtils.damp(state.currentEyeYaw, desiredEyeYaw, limits.eyeLambda, dt);
   state.currentEyePitch = THREE.MathUtils.damp(state.currentEyePitch, desiredEyePitch, limits.eyeLambda, dt);
 
-  if (state.currentWeight < 0.005) return;
+  const hasLookOverlay = state.currentWeight >= 0.005;
+  const hasProceduralHead =
+    Math.abs(proceduralPitchRad) > 0.002 || Math.abs(proceduralYawRad) > 0.002;
 
-  const w = state.currentWeight;
+  if (!hasLookOverlay && !hasProceduralHead) {
+    restoreBoneIfOverlaid(bones.neckBone, state.trackers.neck);
+    restoreBoneIfOverlaid(bones.headBone, state.trackers.head);
+    restoreBoneIfOverlaid(bones.leftEyeBone, state.trackers.leftEye);
+    restoreBoneIfOverlaid(bones.rightEyeBone, state.trackers.rightEye);
+    return;
+  }
+
+  const w = hasLookOverlay ? state.currentWeight : 0;
 
   // Neck takes 25% of head rotation if present, head takes 75% (or 100% if no neck bone)
   const neckShare = bones.neckBone ? 0.25 : 0;
   const headShare = 1 - neckShare;
 
   if (bones.neckBone) {
-    _overlayEuler.set(
-      -state.currentHeadPitch * neckShare * w,
-      state.currentHeadYaw * neckShare * w,
-      0,
-      'YXZ',
-    );
-    _overlayQuat.setFromEuler(_overlayEuler);
-    bones.neckBone.quaternion.multiply(_overlayQuat);
+    if (hasLookOverlay) {
+      syncBoneBase(bones.neckBone, state.trackers.neck);
+      _overlayEuler.set(
+        -state.currentHeadPitch * neckShare * w,
+        state.currentHeadYaw * neckShare * w,
+        0,
+        'YXZ',
+      );
+      _overlayQuat.setFromEuler(_overlayEuler);
+      bones.neckBone.quaternion.multiply(_overlayQuat);
+      state.trackers.neck.lastAppliedQuat.copy(bones.neckBone.quaternion);
+      state.trackers.neck.hasLast = true;
+    } else {
+      restoreBoneIfOverlaid(bones.neckBone, state.trackers.neck);
+    }
   }
 
   if (bones.headBone) {
-    _overlayEuler.set(
-      -state.currentHeadPitch * headShare * w,
-      state.currentHeadYaw * headShare * w,
-      0,
-      'YXZ',
-    );
-    _overlayQuat.setFromEuler(_overlayEuler);
-    bones.headBone.quaternion.multiply(_overlayQuat);
+    syncBoneBase(bones.headBone, state.trackers.head);
+    if (hasLookOverlay) {
+      _overlayEuler.set(
+        -state.currentHeadPitch * headShare * w,
+        state.currentHeadYaw * headShare * w,
+        0,
+        'YXZ',
+      );
+      _overlayQuat.setFromEuler(_overlayEuler);
+      bones.headBone.quaternion.multiply(_overlayQuat);
+    }
+    if (hasProceduralHead) {
+      _procEuler.set(proceduralPitchRad, proceduralYawRad, 0, 'YXZ');
+      _procQuat.setFromEuler(_procEuler);
+      bones.headBone.quaternion.multiply(_procQuat);
+    }
+    state.trackers.head.lastAppliedQuat.copy(bones.headBone.quaternion);
+    state.trackers.head.hasLast = true;
   }
 
   if (bones.leftEyeBone || bones.rightEyeBone) {
-    _overlayEuler.set(
-      -state.currentEyePitch * w,
-      state.currentEyeYaw * w,
-      0,
-      'YXZ',
-    );
-    _overlayQuat.setFromEuler(_overlayEuler);
-    if (bones.leftEyeBone) {
-      bones.leftEyeBone.quaternion.multiply(_overlayQuat);
-    }
-    if (bones.rightEyeBone) {
-      bones.rightEyeBone.quaternion.multiply(_overlayQuat);
+    if (hasLookOverlay) {
+      _overlayEuler.set(
+        -state.currentEyePitch * w,
+        state.currentEyeYaw * w,
+        0,
+        'YXZ',
+      );
+      _overlayQuat.setFromEuler(_overlayEuler);
+      if (bones.leftEyeBone) {
+        syncBoneBase(bones.leftEyeBone, state.trackers.leftEye);
+        bones.leftEyeBone.quaternion.multiply(_overlayQuat);
+        state.trackers.leftEye.lastAppliedQuat.copy(bones.leftEyeBone.quaternion);
+        state.trackers.leftEye.hasLast = true;
+      }
+      if (bones.rightEyeBone) {
+        syncBoneBase(bones.rightEyeBone, state.trackers.rightEye);
+        bones.rightEyeBone.quaternion.multiply(_overlayQuat);
+        state.trackers.rightEye.lastAppliedQuat.copy(bones.rightEyeBone.quaternion);
+        state.trackers.rightEye.hasLast = true;
+      }
+    } else {
+      restoreBoneIfOverlaid(bones.leftEyeBone, state.trackers.leftEye);
+      restoreBoneIfOverlaid(bones.rightEyeBone, state.trackers.rightEye);
     }
   }
 }

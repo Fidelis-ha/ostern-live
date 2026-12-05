@@ -26,7 +26,7 @@ export interface RawRecordingResult {
   replaySamples: ReplayCameraSample[];
 }
 
-export function pickSupportedVideoMime(): string {
+export function pickSupportedVideoMime(): string | null {
   const candidates = [
     'video/mp4;codecs=avc1.42E01E,mp4a.40.2',
     'video/mp4;codecs=avc1,mp4a',
@@ -37,12 +37,16 @@ export function pickSupportedVideoMime(): string {
   ];
   if (typeof MediaRecorder !== 'undefined' && typeof MediaRecorder.isTypeSupported === 'function') {
     for (const mime of candidates) {
-      if (MediaRecorder.isTypeSupported(mime)) {
-        return mime;
+      try {
+        if (MediaRecorder.isTypeSupported(mime)) {
+          return mime;
+        }
+      } catch {
+        // Ignore browser quirks for individual MIME probes
       }
     }
   }
-  return 'video/webm';
+  return null;
 }
 
 export class StoryCamRecorder {
@@ -53,6 +57,7 @@ export class StoryCamRecorder {
   private compCanvas: HTMLCanvasElement;
   private compCtx: CanvasRenderingContext2D;
   private mediaRecorder: MediaRecorder | null = null;
+  private activeVideoTracks: MediaStreamTrack[] = [];
   private chunks: BlobPart[] = [];
   private startSimSec = 0;
   private replaySamples: ReplayCameraSample[] = [];
@@ -60,6 +65,7 @@ export class StoryCamRecorder {
 
   private onProgress?: (elapsedSec: number, ratio: number) => void;
   private onAutoFinish?: (result: RawRecordingResult) => void;
+  private onError?: (err: Error) => void;
 
   constructor(
     private readonly sourceCanvas: HTMLCanvasElement,
@@ -80,9 +86,22 @@ export class StoryCamRecorder {
   public setCallbacks(
     onProgress: (elapsedSec: number, ratio: number) => void,
     onAutoFinish: (result: RawRecordingResult) => void,
+    onError?: (err: Error) => void,
   ): void {
     this.onProgress = onProgress;
     this.onAutoFinish = onAutoFinish;
+    this.onError = onError;
+  }
+
+  private stopActiveVideoTracks(): void {
+    for (const track of this.activeVideoTracks) {
+      try {
+        track.stop();
+      } catch {
+        // ignore track stop errors
+      }
+    }
+    this.activeVideoTracks = [];
   }
 
   private drawCropFrame(): void {
@@ -128,50 +147,94 @@ export class StoryCamRecorder {
 
   public start(): void {
     if (this.isRecording) return;
+
+    if (typeof MediaRecorder === 'undefined') {
+      throw new Error('Videoaufnahme (MediaRecorder) wird von diesem Browser nicht unterstützt.');
+    }
+    if (typeof this.compCanvas.captureStream !== 'function') {
+      throw new Error('Canvas-Aufnahme (captureStream) wird von diesem Browser nicht unterstützt.');
+    }
+
+    const mimeType = pickSupportedVideoMime();
+    if (!mimeType) {
+      throw new Error('Dein Browser unterstützt kein kompatibles Videoformat für die Aufnahme.');
+    }
+
     this.drawCropFrame();
     const thumbnailDataUrl = this.compCanvas.toDataURL('image/jpeg', 0.72);
 
-    const videoStream = this.compCanvas.captureStream(30);
-    const combinedTracks = [
-      ...videoStream.getVideoTracks(),
-      ...this.audioDestination.stream.getAudioTracks(),
-    ];
-    const mixedStream = new MediaStream(combinedTracks);
+    let videoTracks: MediaStreamTrack[] = [];
+    try {
+      const videoStream = this.compCanvas.captureStream(30);
+      videoTracks = videoStream.getVideoTracks();
+      const audioTracks = this.audioDestination?.stream?.getAudioTracks?.() ?? [];
+      const mixedStream = new MediaStream([...videoTracks, ...audioTracks]);
 
-    const mimeType = pickSupportedVideoMime();
-    this.chunks = [];
-    this.replaySamples = [];
-    this.mediaRecorder = new MediaRecorder(mixedStream, {
-      mimeType,
-      videoBitsPerSecond: 3_500_000,
-    });
-
-    this.mediaRecorder.ondataavailable = (ev) => {
-      if (ev.data && ev.data.size > 0) {
-        this.chunks.push(ev.data);
-      }
-    };
-
-    const capturedThumb = thumbnailDataUrl;
-    const replaySeed = this.getReplaySeed();
-    this.mediaRecorder.onstop = () => {
-      const dur = Math.max(0.8, this.clock.now() - this.startSimSec);
-      const finalMime = this.mediaRecorder?.mimeType || mimeType;
-      const blob = new Blob(this.chunks, { type: finalMime });
-      this.onAutoFinish?.({
-        blob,
-        mimeType: finalMime,
-        durationSec: Math.min(this.maxDurationSec, Number(dur.toFixed(1))),
-        subtitleCues: [...this.getRecordedCues()],
-        thumbnailDataUrl: capturedThumb,
-        replaySeed,
-        replaySamples: [...this.replaySamples],
+      this.chunks = [];
+      this.replaySamples = [];
+      const recorder = new MediaRecorder(mixedStream, {
+        mimeType,
+        videoBitsPerSecond: 3_500_000,
       });
-    };
 
-    this.isRecording = true;
-    this.startSimSec = this.clock.now();
-    this.mediaRecorder.start(200);
+      recorder.ondataavailable = (ev) => {
+        if (ev.data && ev.data.size > 0) {
+          this.chunks.push(ev.data);
+        }
+      };
+
+      const capturedThumb = thumbnailDataUrl;
+      const replaySeed = this.getReplaySeed();
+      recorder.onstop = () => {
+        const dur = Math.max(0.8, this.clock.now() - this.startSimSec);
+        const finalMime = recorder.mimeType || mimeType;
+        const blob = new Blob(this.chunks, { type: finalMime });
+        this.isRecording = false;
+        this.mediaRecorder = null;
+        this.stopActiveVideoTracks();
+        this.onAutoFinish?.({
+          blob,
+          mimeType: finalMime,
+          durationSec: Math.min(this.maxDurationSec, Number(dur.toFixed(1))),
+          subtitleCues: [...this.getRecordedCues()],
+          thumbnailDataUrl: capturedThumb,
+          replaySeed,
+          replaySamples: [...this.replaySamples],
+        });
+      };
+
+      recorder.onerror = (ev) => {
+        this.isRecording = false;
+        this.mediaRecorder = null;
+        this.stopActiveVideoTracks();
+        const rawErr = (ev as Event & { error?: Error }).error;
+        const err =
+          rawErr instanceof Error
+            ? rawErr
+            : new Error('Die Videoaufnahme wurde unerwartet abgebrochen.');
+        this.onError?.(err);
+      };
+
+      this.activeVideoTracks = videoTracks;
+      this.mediaRecorder = recorder;
+      this.isRecording = true;
+      this.startSimSec = this.clock.now();
+      recorder.start(200);
+    } catch (err) {
+      for (const track of videoTracks) {
+        try {
+          track.stop();
+        } catch {
+          // ignore
+        }
+      }
+      this.activeVideoTracks = [];
+      this.mediaRecorder = null;
+      this.isRecording = false;
+      throw err instanceof Error
+        ? err
+        : new Error('Die Videoaufnahme konnte nicht gestartet werden.');
+    }
   }
 
   /** Called directly inside the engine render tick after `renderer.render(...)`. */
@@ -198,7 +261,14 @@ export class StoryCamRecorder {
     if (!this.isRecording) return;
     this.isRecording = false;
     if (this.mediaRecorder && this.mediaRecorder.state !== 'inactive') {
-      this.mediaRecorder.stop();
+      try {
+        this.mediaRecorder.stop();
+      } catch {
+        this.mediaRecorder = null;
+        this.stopActiveVideoTracks();
+      }
+    } else {
+      this.stopActiveVideoTracks();
     }
   }
 }

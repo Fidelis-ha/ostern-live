@@ -12,6 +12,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Camera, Film, Play, Trash2, X } from 'lucide-react';
 import type { SavedStoryRecord } from '../../types';
 import { deleteUserStory, exportStoryForWhatsApp } from '../../media/storyStore';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 interface StoryArchiveModalProps {
   stories: SavedStoryRecord[];
@@ -33,6 +34,7 @@ export const StoryArchiveModal: React.FC<StoryArchiveModalProps> = ({
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const holdTimerRef = useRef<number | null>(null);
   const wasHoldingRef = useRef(false);
+  const dialogRef = useModalA11y({ onClose });
 
   const currentStory = stories[currentIndex];
 
@@ -146,7 +148,9 @@ export const StoryArchiveModal: React.FC<StoryArchiveModalProps> = ({
 
   return (
     <div
-      className="pointer-events-auto absolute inset-0 z-50 flex flex-col justify-between bg-stone-950"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="pointer-events-auto absolute inset-0 z-50 flex flex-col justify-between bg-stone-950 outline-none"
       role="dialog"
       aria-modal="true"
       aria-label="Deine Storys"

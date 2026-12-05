@@ -79,8 +79,6 @@ const _targetWorld = new THREE.Vector3();
 const _camForward = new THREE.Vector3();
 const _npcDir = new THREE.Vector3();
 const _ndcPos = new THREE.Vector3();
-const _procEuler = new THREE.Euler(0, 0, 0, 'YXZ');
-const _procQuat = new THREE.Quaternion();
 
 const FALLBACK_NAMED_TARGETS: Record<string, [number, number, number]> = {
   POI_WaterTrough: [1.15, 0.9, 4.15],
@@ -425,19 +423,9 @@ export class NpcSystem {
         dt,
         limits: rt.lookLimits,
         forwardYawOffset: 0,
+        proceduralPitchRad: behavior ? behavior.proceduralPitchRad * 0.45 : 0,
+        proceduralYawRad: behavior ? behavior.proceduralYawRad * 0.6 : 0,
       });
-
-      // Subtle procedural head pitch/yaw for non-trough courtyard routines & animals
-      if (
-        behavior &&
-        rt.bones.headBone &&
-        (Math.abs(behavior.proceduralPitchRad) > 0.002 ||
-          Math.abs(behavior.proceduralYawRad) > 0.002)
-      ) {
-        _procEuler.set(behavior.proceduralPitchRad * 0.45, behavior.proceduralYawRad * 0.6, 0, 'YXZ');
-        _procQuat.setFromEuler(_procEuler);
-        rt.bones.headBone.quaternion.multiply(_procQuat);
-      }
     }
   }
 

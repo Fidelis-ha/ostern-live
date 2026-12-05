@@ -48,6 +48,7 @@ export interface TimeDrivenMaterialHandle {
   material: THREE.Material;
   setTime: (timeSec: number) => void;
   setEnvMap?: (envMap: THREE.Texture | null) => void;
+  dispose: () => void;
 }
 
 /**
@@ -214,6 +215,10 @@ export function createWaterSurfaceMaterial(options: {
         mat.envMapIntensity = env ? 1.3 : 0.8;
         mat.needsUpdate = true;
       },
+      dispose: () => {
+        mat.envMap = null;
+        mat.dispose();
+      },
     };
   }
 
@@ -242,6 +247,12 @@ export function createWaterSurfaceMaterial(options: {
     setEnvMap: (env: THREE.Texture | null) => {
       mat.envMap = env;
       mat.needsUpdate = true;
+    },
+    dispose: () => {
+      mat.envMap = null;
+      mat.bumpMap = null;
+      rippleBump.dispose();
+      mat.dispose();
     },
   };
 }
@@ -306,6 +317,10 @@ export function createWaterStreamMaterial(options: {
         mat.envMap = env;
         mat.needsUpdate = true;
       },
+      dispose: () => {
+        mat.envMap = null;
+        mat.dispose();
+      },
     };
   }
 
@@ -332,6 +347,12 @@ export function createWaterStreamMaterial(options: {
     setEnvMap: (env: THREE.Texture | null) => {
       mat.envMap = env;
       mat.needsUpdate = true;
+    },
+    dispose: () => {
+      mat.envMap = null;
+      mat.alphaMap = null;
+      streamTex.dispose();
+      mat.dispose();
     },
   };
 }

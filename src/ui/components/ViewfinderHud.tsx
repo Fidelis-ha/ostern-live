@@ -83,6 +83,8 @@ export const ViewfinderHud: React.FC<ViewfinderHudProps> = ({
   const archiveStories = useAppStore((s) => s.archiveStories);
   const gyroNoticeKind = useAppStore((s) => s.gyroNoticeKind);
   const dismissGyroNotice = useAppStore((s) => s.dismissGyroNotice);
+  const recordingError = useAppStore((s) => s.recordingError);
+  const dismissRecordingError = useAppStore((s) => s.dismissRecordingError);
   const pointerLockActive = useAppStore((s) => s.pointerLockActive);
 
   const timeLabel = manifest?.timeOfDay ?? '08:14';
@@ -185,6 +187,25 @@ export const ViewfinderHud: React.FC<ViewfinderHudProps> = ({
             onClick={dismissGyroNotice}
             aria-label="Hinweis schließen"
             className="shrink-0 rounded-full p-1 text-stone-400 hover:text-stone-100 cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      ) : null}
+
+      {/* Recording Error Banner (MediaRecorder / captureStream unavailable or failed) */}
+      {recordingError && phase === 'playing' ? (
+        <div
+          className="pointer-events-auto absolute left-3.5 right-3.5 top-[calc(env(safe-area-inset-top,0px)+82px)] z-35 flex items-center justify-between gap-2 rounded-2xl border border-red-400/45 bg-stone-950/95 px-3.5 py-2.5 text-xs leading-snug text-red-100 shadow-lg"
+          role="alert"
+          data-testid="recording-error-banner"
+        >
+          <span>{recordingError}</span>
+          <button
+            type="button"
+            onClick={dismissRecordingError}
+            aria-label="Fehlermeldung schließen"
+            className="shrink-0 rounded-full p-1 text-red-200/80 hover:text-white cursor-pointer"
           >
             <X className="h-3.5 w-3.5" />
           </button>

@@ -7,6 +7,7 @@ import React from 'react';
 import { Compass, Crosshair, Gauge, Sparkles, Subtitles, X } from 'lucide-react';
 import type { QualityTier } from '../../engine/sceneManifest';
 import { useAppStore, type SubtitleSize } from '../store';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 interface SettingsDrawerProps {
   onClose: () => void;
@@ -71,9 +72,13 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
     }
   })();
 
+  const dialogRef = useModalA11y({ onClose });
+
   return (
     <div
-      className="pointer-events-auto absolute inset-0 z-45 flex items-end justify-center bg-stone-950/60 p-3"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="pointer-events-auto absolute inset-0 z-45 flex items-end justify-center bg-stone-950/60 p-3 outline-none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="settings-title"

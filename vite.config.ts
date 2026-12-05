@@ -74,6 +74,40 @@ export default defineConfig(() => {
     build: {
       target: 'es2022',
       sourcemap: false,
+      rollupOptions: {
+        output: {
+          manualChunks(id) {
+            if (!id.includes('node_modules')) return undefined;
+            if (id.includes('node_modules/three/examples/jsm')) return 'vendor-three-addons';
+            if (
+              id.includes('node_modules/three/build/three.webgpu') ||
+              id.includes('node_modules/three/build/three.tsl')
+            ) {
+              return 'vendor-three-webgpu';
+            }
+            if (id.includes('node_modules/three/')) return 'vendor-three-core';
+            if (id.includes('three-mesh-bvh')) {
+              return 'vendor-bvh';
+            }
+            if (id.includes('recast-navigation') || id.includes('@recast-navigation')) {
+              return 'vendor-recast';
+            }
+            if (id.includes('node_modules/inkjs')) return 'vendor-ink';
+            if (
+              id.includes('node_modules/react/') ||
+              id.includes('node_modules/react-dom/') ||
+              id.includes('node_modules/scheduler/') ||
+              id.includes('node_modules/zustand/')
+            ) {
+              return 'vendor-react';
+            }
+            if (id.includes('node_modules/lucide-react') || id.includes('node_modules/idb')) {
+              return 'vendor-ui';
+            }
+            return undefined;
+          },
+        },
+      },
     },
   };
 });

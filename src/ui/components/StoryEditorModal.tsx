@@ -15,6 +15,7 @@ import type { SavedStoryRecord, StoryOverlayElement } from '../../types';
 import type { RawRecordingResult } from '../../media/storyRecorder';
 import { burnOverlaysIntoVideo } from '../../media/videoBurnIn';
 import { exportStoryForWhatsApp, saveUserStory } from '../../media/storyStore';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 interface StoryEditorModalProps {
   recording: RawRecordingResult;
@@ -183,9 +184,17 @@ export const StoryEditorModal: React.FC<StoryEditorModalProps> = ({
   const t0 = ((trimStartPct / 100) * recording.durationSec).toFixed(1);
   const t1 = ((trimEndPct / 100) * recording.durationSec).toFixed(1);
 
+  const dialogRef = useModalA11y({
+    onClose: () => {
+      if (!rendering) onClose();
+    },
+  });
+
   return (
     <div
-      className="pointer-events-auto absolute inset-0 z-50 flex flex-col justify-between bg-stone-950"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="pointer-events-auto absolute inset-0 z-50 flex flex-col justify-between bg-stone-950 outline-none"
       role="dialog"
       aria-modal="true"
       aria-label="Story-Editor"

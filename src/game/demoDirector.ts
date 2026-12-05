@@ -180,15 +180,21 @@ export class DemoDirector {
 
     if (t >= 0.4 && !this.triggeredVoices.has('demo_well_bg')) {
       this.triggeredVoices.add('demo_well_bg');
-      void this.soundscape.playVoiceLine('demo_well_bg', { overrideSubtitle: false, volume: 0.95 });
+      void this.soundscape
+        .playVoiceLine('demo_well_bg', { overrideSubtitle: false, volume: 0.95 })
+        .catch((err) => console.warn('[DemoDirector] Demo voice failed:', err));
     }
     if (t >= 7.3 && !this.triggeredVoices.has('demo_messenger_urgent')) {
       this.triggeredVoices.add('demo_messenger_urgent');
-      void this.soundscape.playVoiceLine('demo_messenger_urgent', { overrideSubtitle: false, volume: 1.1 });
+      void this.soundscape
+        .playVoiceLine('demo_messenger_urgent', { overrideSubtitle: false, volume: 1.1 })
+        .catch((err) => console.warn('[DemoDirector] Demo voice failed:', err));
     }
     if (t >= 14.9 && !this.triggeredVoices.has('demo_listener_still')) {
       this.triggeredVoices.add('demo_listener_still');
-      void this.soundscape.playVoiceLine('demo_listener_still', { overrideSubtitle: false, volume: 1.1 });
+      void this.soundscape
+        .playVoiceLine('demo_listener_still', { overrideSubtitle: false, volume: 1.1 })
+        .catch((err) => console.warn('[DemoDirector] Demo voice failed:', err));
     }
 
     const state = this.evaluateAt(t);

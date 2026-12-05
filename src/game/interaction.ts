@@ -226,6 +226,9 @@ export class InteractionController {
         if (this.pendingLineQueue.length > 0) {
           this.nextQueuedLineAtSec = this.clock.now() + Math.max(0.8, durationSec + 0.15);
         }
+      })
+      .catch((err) => {
+        console.warn('[InteractionController] Voice line playback failed:', err);
       });
   }
 }

@@ -48,11 +48,12 @@ src/ui/                       React-Komponenten (Sucher, Dialog-UI, Editor, Arch
 public/scenes/<sceneId>/      scene.json, *.glb, lightmaps/, audio/, dialog.json (kompiliertes Ink)
 public/shared/                szenenübergreifende Figuren, Props, Sounds
 pipeline/                     Skripte: optimize_assets, generate_voices, lipsync, compile_ink, render_demo
+mocap_src/                    Veo-Referenzvideos für Video-Mocap (1 Clip = 1 Datei, je ~2 MB, nicht in public/)
 blender/        (nicht in Git) Master-.blend je Szene + shared_library.blend → Backup in Google Drive
 exports/        (nicht in Git) gerenderte MP4s
 ```
 
-> **Speicherplatz-Regel (Arbeitsrechner):** Laufwerk `C:` hat nur ~9 GB frei, `G:` ~98 GB. Alle großen Tool-Daten (MPFB2-Datenordner `G:\tools\mpfb2_data`, Blender-Temp `G:\tmp\blender`, Rhubarb/KTX `G:\tools\`, Mocap-Videos `G:\...\mocap_src\`) liegen zwingend auf `G:`. `docs/AGENTEN_PROMPTS.md` dient nur dem Projektleiter als Vorlage – Agenten führen ausschließlich den im jeweiligen Chat übergebenen Einzelauftrag aus.
+> **Speicherplatz-Regel (Arbeitsrechner):** Laufwerk `C:` hat nur ~9 GB frei, `G:` ~98 GB. Alle großen Tool-Daten (MPFB2-Datenordner `G:\tools\mpfb2_data`, Blender-Temp `G:\tmp\blender`, Rhubarb/KTX `G:\tools\`, lokale Mocap-Rohdaten/FBX-Exporte) liegen zwingend auf `G:`. Die kompakten 720p-Referenzclips in `mocap_src/` (~2 MB je Clip, weit unter dem 25-MB-Limit) liegen direkt im Repo (`DEC-014`). `docs/AGENTEN_PROMPTS.md` dient nur dem Projektleiter als Vorlage – Agenten führen ausschließlich den im jeweiligen Chat übergebenen Einzelauftrag aus.
 
 | Bereich | Hauptverantwortung |
 |---|---|

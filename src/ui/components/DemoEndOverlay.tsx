@@ -4,6 +4,7 @@
 
 import React from 'react';
 import { RotateCcw, Share2, Smartphone } from 'lucide-react';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 interface DemoEndOverlayProps {
   onPlayNow: () => void;
@@ -16,9 +17,13 @@ export const DemoEndOverlay: React.FC<DemoEndOverlayProps> = ({
   onExportWhatsApp,
   onReplay,
 }) => {
+  const dialogRef = useModalA11y({ onClose: onPlayNow });
+
   return (
     <div
-      className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-stone-950/65 p-5"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="pointer-events-auto absolute inset-0 z-40 flex items-center justify-center bg-stone-950/65 p-5 outline-none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="demo-end-title"

@@ -45,8 +45,17 @@ function readGlbJson(glbPath) {
   return JSON.parse(buf.toString('utf8', 20, 20 + chunkLength));
 }
 
+const SHARED_DIR = path.join(ROOT, 'public', 'shared');
+
 function resolveSceneAsset(sceneDir, relPath) {
   return path.resolve(sceneDir, relPath);
+}
+
+function isWithinAllowedRoots(absPath, sceneDir) {
+  const norm = path.resolve(absPath);
+  const inScene = norm === sceneDir || norm.startsWith(`${sceneDir}${path.sep}`);
+  const inShared = norm === SHARED_DIR || norm.startsWith(`${SHARED_DIR}${path.sep}`);
+  return inScene || inShared;
 }
 
 function main() {
@@ -87,7 +96,7 @@ function main() {
     errors.push(`Folder name "${folderName}" does not match manifest.id "${manifest.id}"`);
   }
 
-  // 2. Check referenced files exist
+  // 2. Check referenced files exist and do not escape scene/shared roots
   const fileChecks = [
     ['environment.tiers.low', manifest.environment?.tiers?.low],
     ['environment.tiers.medium', manifest.environment?.tiers?.medium],
@@ -103,6 +112,10 @@ function main() {
   for (const [label, rel] of fileChecks) {
     if (!rel) continue;
     const abs = resolveSceneAsset(sceneDir, rel);
+    if (!isWithinAllowedRoots(abs, sceneDir)) {
+      errors.push(`Path traversal rejected for ${label}: ${rel}`);
+      continue;
+    }
     if (!fs.existsSync(abs)) {
       errors.push(`Missing referenced file for ${label}: ${rel} (${abs})`);
     }

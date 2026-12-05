@@ -73,23 +73,25 @@ export async function exportStoryForWhatsApp(story: SavedStoryRecord): Promise<v
   const ext = isMp4 ? 'mp4' : 'webm';
   const cleanType = isMp4 ? 'video/mp4' : 'video/webm';
   const fileName = `ostern-live-story-${new Date().toISOString().slice(0, 10)}.${ext}`;
-  const videoFile = new File([blob], fileName, { type: cleanType });
 
   if (
     typeof navigator !== 'undefined' &&
     typeof navigator.share === 'function' &&
-    typeof navigator.canShare === 'function' &&
-    navigator.canShare({ files: [videoFile] })
+    typeof navigator.canShare === 'function'
   ) {
     try {
-      await navigator.share({
-        title: 'ostern-live.de · Story aus Jerusalem',
-        text: 'Die Welt dreht sich weiter. Für manche steht sie still. · ostern-live.de',
-        files: [videoFile],
-      });
-      return;
+      const videoFile = new File([blob], fileName, { type: cleanType });
+      if (navigator.canShare({ files: [videoFile] })) {
+        await navigator.share({
+          title: 'ostern-live.de · Story aus Jerusalem',
+          text: 'Die Welt dreht sich weiter. Für manche steht sie still. · ostern-live.de',
+          files: [videoFile],
+        });
+        return;
+      }
     } catch (err) {
       if ((err as Error)?.name === 'AbortError') return;
+      // Fall through cleanly to local download fallback
     }
   }
 

@@ -75,6 +75,7 @@ export interface EngineUiBridge {
   onDemoComplete: () => void;
   onRecordingProgress: (elapsedSec: number, ratio: number) => void;
   onRecordingFinished: (result: RawRecordingResult) => void;
+  onRecordingError?: (message: string) => void;
   onDebugTelemetry: (telemetry: DebugTelemetry) => void;
   onQualityTierChange: (tier: QualityTier, manualOverride: boolean) => void;
 }
@@ -255,7 +256,18 @@ export class EngineAppController {
         this.soundscape.setRecordingState(false);
         this.bridge.onRecordingFinished(res);
       },
+      (err) => {
+        this.soundscape.setRecordingState(false);
+        this.bridge.onRecordingError?.(err.message);
+      },
     );
+
+    this.runtime.setOnEnvironmentUpgraded((upgradedManifest) => {
+      if (this.disposed) return;
+      void this.bindSceneNavigationAndNpcs(upgradedManifest).catch((err) => {
+        console.warn('[EngineAppController] Failed to re-bind systems after tier upgrade:', err);
+      });
+    });
 
     this.onResizeBound = () => this.onResize();
     window.addEventListener('resize', this.onResizeBound);
@@ -309,41 +321,12 @@ export class EngineAppController {
       );
       if (this.disposed) return;
 
-      // 3. Build Recast NavMesh + three-mesh-bvh colliders
-      await this.navigation.buildFromScene({
-        navMeshes: this.runtime.nodes.navMeshes,
-        colMeshes: this.runtime.nodes.colMeshes,
-        envRoot: this.runtime.environmentRoot,
-        isLegacy: manifest.legacy,
-      });
+      // 3 & 4. Build Recast NavMesh + three-mesh-bvh colliders & bind NPCs
+      await this.bindSceneNavigationAndNpcs(manifest);
       if (this.disposed) return;
 
-      // 4. Bind player spawn, NPC behavior state machines & facial/gaze controllers
       const spawn = this.runtime.getPlayerSpawnTransform();
       this.player.setSpawn(spawn.position, spawn.yaw, spawn.eyeHeight);
-      if (this.runtime.environmentRoot) {
-        this.npcBehavior.bindActors(this.runtime.nodes.characters);
-        this.npcSystem.bindFromScene(
-          this.runtime.environmentRoot,
-          INTERACTIVE_NPCS,
-          this.runtime.nodes.characters,
-        );
-
-        // Register stationary human NPCs as >= 0.85 m collision circles so camera never clips into sleeves/torsos
-        const stationaryNpcCircles: Array<{ x: number; z: number; r: number }> = [];
-        for (const [id, root] of this.runtime.nodes.characters.entries()) {
-          if (id.startsWith('ANIMAL_') || id.startsWith('NPC_Passerby')) continue;
-          root.getWorldPosition(_npcWorldPos);
-          stationaryNpcCircles.push({
-            x: _npcWorldPos.x,
-            z: _npcWorldPos.z,
-            r: 0.85,
-          });
-        }
-        if (stationaryNpcCircles.length > 0) {
-          this.navigation.setDynamicNpcObstacles(stationaryNpcCircles);
-        }
-      }
 
       // 5. Preload Ink dialog.json (when configured) + voices & ambient manifests
       this.bridge.onLoadProgress({
@@ -409,7 +392,9 @@ export class EngineAppController {
     this.camera.updateProjectionMatrix();
     this.player.controlsLocked = false;
     this.player.focusForKeyboard();
-    void this.soundscape.unlockAndStartAmbient(this.runtime.scene);
+    void this.soundscape.unlockAndStartAmbient(this.runtime.scene).catch((err) => {
+      console.warn('[EngineAppController] Ambient audio unlock failed:', err);
+    });
   }
 
   public pauseForMenu(): void {
@@ -517,8 +502,47 @@ export class EngineAppController {
       return false;
     }
     this.soundscape.setRecordingState(true);
-    this.recorder.start();
-    return true;
+    try {
+      this.recorder.start();
+      return true;
+    } catch (err) {
+      this.soundscape.setRecordingState(false);
+      throw err;
+    }
+  }
+
+  private async bindSceneNavigationAndNpcs(manifest: SceneManifest): Promise<void> {
+    await this.navigation.buildFromScene({
+      navMeshes: this.runtime.nodes.navMeshes,
+      colMeshes: this.runtime.nodes.colMeshes,
+      envRoot: this.runtime.environmentRoot,
+      isLegacy: manifest.legacy,
+      sceneId: manifest.id,
+      navigation: manifest.navigation,
+    });
+    if (this.disposed) return;
+
+    if (this.runtime.environmentRoot) {
+      this.npcBehavior.bindActors(this.runtime.nodes.characters);
+      this.npcSystem.bindFromScene(
+        this.runtime.environmentRoot,
+        INTERACTIVE_NPCS,
+        this.runtime.nodes.characters,
+      );
+
+      // Register stationary human NPCs as >= 0.85 m collision circles so camera never clips into sleeves/torsos
+      const stationaryNpcCircles: Array<{ x: number; z: number; r: number }> = [];
+      for (const [id, root] of this.runtime.nodes.characters.entries()) {
+        if (id.startsWith('ANIMAL_') || id.startsWith('NPC_Passerby')) continue;
+        root.getWorldPosition(_npcWorldPos);
+        stationaryNpcCircles.push({
+          x: _npcWorldPos.x,
+          z: _npcWorldPos.z,
+          r: 0.85,
+        });
+      }
+      this.navigation.setDynamicNpcObstacles(stationaryNpcCircles);
+    }
   }
 
   public setDebugEnabled(enabled: boolean): void {

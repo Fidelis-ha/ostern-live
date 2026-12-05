@@ -10,6 +10,7 @@ import * as THREE from 'three';
 import type { EngineClock, SeededRng } from './clock';
 import type { EngineRenderer } from './renderer';
 import { AssetLoader, type ProgressCallback } from './assetLoader';
+import { disposeObject3D } from './dispose';
 import { LightingSystem } from './lighting';
 import { CharacterLodManager } from './lodManager';
 import {
@@ -58,6 +59,7 @@ export class SceneRuntime {
 
   private skyDome: THREE.Mesh;
   private mixers: THREE.AnimationMixer[] = [];
+  private environmentMixer: THREE.AnimationMixer | null = null;
   private characterClips = new Map<
     string,
     {
@@ -67,6 +69,7 @@ export class SceneRuntime {
       activeClipName: string | null;
     }
   >();
+  private standaloneCharacters: Array<{ id: string; root: THREE.Object3D }> = [];
   private waterHandles: TimeDrivenMaterialHandle[] = [];
   private waterDroplets: THREE.Points | null = null;
   private dropletOrigin = new THREE.Vector3();
@@ -74,6 +77,14 @@ export class SceneRuntime {
   private clothMeshes: THREE.Mesh[] = [];
   private currentTier: QualityTier = 'medium';
   private particleRng: SeededRng;
+
+  private loadGeneration = 0;
+  private disposed = false;
+  private currentSceneId: string | null = null;
+  private loadedEnvUrl: string | null = null;
+  private groundAoTex: THREE.Texture | null = null;
+  private activeLightmapTextures = new Set<THREE.Texture>();
+  private onEnvironmentUpgraded?: (manifest: SceneManifest, tier: QualityTier) => void;
 
   constructor(
     private readonly engineRenderer: EngineRenderer,
@@ -89,6 +100,16 @@ export class SceneRuntime {
     this.scene.add(this.skyDome);
   }
 
+  public setOnEnvironmentUpgraded(
+    cb: ((manifest: SceneManifest, tier: QualityTier) => void) | undefined,
+  ): void {
+    this.onEnvironmentUpgraded = cb;
+  }
+
+  public getLoadedEnvironmentUrl(): string | null {
+    return this.loadedEnvUrl;
+  }
+
   public async loadScene(
     sceneId: string,
     targetTier: QualityTier,
@@ -102,6 +123,7 @@ export class SceneRuntime {
     this.scene.add(this.skyDome);
 
     this.clearCurrentScene();
+    const generation = this.loadGeneration;
     this.currentTier = targetTier;
     this.lodManager.setTier(targetTier);
 
@@ -114,13 +136,20 @@ export class SceneRuntime {
     });
 
     const manifest = await this.assetLoader.loadManifest(sceneId);
+    if (this.disposed || generation !== this.loadGeneration) return manifest;
+
     this.manifest = manifest;
+    this.currentSceneId = manifest.id;
     this.lighting.configureFromManifest(manifest);
 
     // Parallel load: HDRI + Playable Base Environment GLB + Optional Ground AO / Lightmaps
     const groundAoPromise = manifest.environment.groundAo
       ? this.assetLoader
-          .loadTexture(resolveSceneAssetUrl(manifest.id, manifest.environment.groundAo), true)
+          .loadTexture(
+            resolveSceneAssetUrl(manifest.id, manifest.environment.groundAo),
+            true,
+            manifest.id,
+          )
           .catch(() => null)
       : Promise.resolve(null);
 
@@ -129,6 +158,10 @@ export class SceneRuntime {
       groundAoPromise,
       this.lighting.loadEnvironmentHdri(manifest),
     ]);
+    if (this.disposed || generation !== this.loadGeneration) return manifest;
+
+    this.loadedEnvUrl = envResult.loadedUrl;
+    this.groundAoTex = groundAoTex;
 
     onProgress?.({
       phase: 'lightmaps',
@@ -142,6 +175,7 @@ export class SceneRuntime {
       manifest,
       envResult.loadedTier,
     );
+    if (this.disposed || generation !== this.loadGeneration) return manifest;
 
     await this.mountEnvironment(
       manifest,
@@ -151,6 +185,7 @@ export class SceneRuntime {
       lightmapBundle,
       targetTier,
     );
+    if (this.disposed || generation !== this.loadGeneration) return manifest;
 
     onProgress?.({
       phase: 'characters',
@@ -161,6 +196,7 @@ export class SceneRuntime {
     });
 
     await this.mountCharacters(manifest, envResult.loadedTier);
+    if (this.disposed || generation !== this.loadGeneration) return manifest;
 
     // Apply quality shadow preset
     const preset = QUALITY_PRESETS[targetTier];
@@ -168,7 +204,7 @@ export class SceneRuntime {
 
     // Progressive background upgrade when playable base was `low` and target is higher
     if (envResult.needsUpgrade) {
-      void this.streamUpgradeInBackground(manifest, targetTier, onProgress);
+      void this.streamUpgradeInBackground(manifest, targetTier, onProgress, generation);
     }
 
     onProgress?.({
@@ -301,6 +337,7 @@ export class SceneRuntime {
   }
 
   public dispose(): void {
+    this.disposed = true;
     this.clearCurrentScene();
     this.lighting.dispose();
     this.assetLoader.dispose();
@@ -322,6 +359,10 @@ export class SceneRuntime {
   ): Promise<void> {
     this.environmentRoot = root;
     this.scene.add(root);
+
+    for (const tex of lightmapBundle.textures.values()) {
+      this.activeLightmapTextures.add(tex);
+    }
 
     const useNodes = this.engineRenderer.supportsNodeMaterials();
     const aniso = Math.min(
@@ -457,6 +498,7 @@ export class SceneRuntime {
       for (const clip of animations) {
         mixer.clipAction(clip).play();
       }
+      this.environmentMixer = mixer;
       this.mixers.push(mixer);
     }
 
@@ -483,7 +525,7 @@ export class SceneRuntime {
       // Load standalone character GLB if it is not embedded inside the environment GLB
       if (!node && charUrl !== envUrl) {
         try {
-          const gltf = await this.assetLoader.loadGltf(charUrl);
+          const gltf = await this.assetLoader.loadGltf(charUrl, undefined, manifest.id);
           node = gltf.scene;
           node.name = ch.id;
           const spawnPoi =
@@ -496,6 +538,7 @@ export class SceneRuntime {
           }
           this.scene.add(node);
           this.nodes.characters.set(ch.id, node);
+          this.standaloneCharacters.push({ id: ch.id, root: node });
 
           if (gltf.animations.length > 0) {
             const mixer = new THREE.AnimationMixer(node);
@@ -540,11 +583,22 @@ export class SceneRuntime {
     }
   }
 
-  private async streamUpgradeInBackground(
+  /**
+   * Streams higher-tier environment GLB and/or UV1 lightmaps in the background
+   * when the scene initially booted on the playable `low` tier (Review H2).
+   * Guarded by `loadGeneration` so stale upgrades from an earlier scene are discarded cleanly.
+   */
+  public async streamUpgradeInBackground(
     manifest: SceneManifest,
     targetTier: QualityTier,
     onProgress?: ProgressCallback,
-  ): Promise<void> {
+    generation = this.loadGeneration,
+  ): Promise<boolean> {
+    if (this.disposed || generation !== this.loadGeneration) return false;
+
+    const targetEnvUrl = resolveEnvironmentAssetUrl(manifest, targetTier);
+    const shouldSwapGlb = Boolean(targetEnvUrl && targetEnvUrl !== this.loadedEnvUrl);
+
     try {
       onProgress?.({
         phase: 'streaming',
@@ -553,8 +607,132 @@ export class SceneRuntime {
         totalBytes: 0,
         message: `Lade ${targetTier.toUpperCase()}-Details nach…`,
       });
-      const highLm = await this.assetLoader.loadLightMapsForTier(manifest, targetTier);
+
+      const [highLm, targetGltf] = await Promise.all([
+        this.assetLoader.loadLightMapsForTier(manifest, targetTier),
+        shouldSwapGlb
+          ? this.assetLoader.loadGltf(targetEnvUrl, undefined, manifest.id)
+          : Promise.resolve(null),
+      ]);
+
+      if (this.disposed || generation !== this.loadGeneration) {
+        if (targetGltf) {
+          const skipTextures = this.buildProtectedTextureSet();
+          disposeObject3D(targetGltf.scene, skipTextures);
+          this.assetLoader.evictGltfUrl(targetEnvUrl);
+        }
+        return false;
+      }
+
+      if (targetGltf) {
+        const oldEnvRoot = this.environmentRoot;
+        const oldEnvUrl = this.loadedEnvUrl;
+        const oldWaterHandles = this.waterHandles;
+        const oldDroplets = this.waterDroplets;
+        const oldDust = this.dustMotes;
+        const oldEnvMixer = this.environmentMixer;
+        const oldLightMaps = new Set(this.activeLightmapTextures);
+
+        // Detach old environment mixer without disturbing standalone character mixers
+        if (oldEnvMixer) {
+          oldEnvMixer.stopAllAction();
+          oldEnvMixer.uncacheRoot(oldEnvMixer.getRoot());
+          const idx = this.mixers.indexOf(oldEnvMixer);
+          if (idx >= 0) this.mixers.splice(idx, 1);
+          this.environmentMixer = null;
+        }
+
+        if (oldEnvRoot) this.scene.remove(oldEnvRoot);
+        if (oldDroplets) this.scene.remove(oldDroplets);
+        if (oldDust) this.scene.remove(oldDust);
+
+        this.waterHandles = [];
+        this.waterDroplets = null;
+        this.dustMotes = null;
+        this.clothMeshes = [];
+        this.activeLightmapTextures = new Set();
+        this.nodes = this.createEmptyIndex();
+
+        await this.mountEnvironment(
+          manifest,
+          targetGltf.scene,
+          targetGltf.animations,
+          this.groundAoTex,
+          highLm,
+          targetTier,
+        );
+
+        // Re-check generation after async probe capture inside mountEnvironment
+        if (this.disposed || generation !== this.loadGeneration) {
+          return false;
+        }
+
+        // Re-link preserved standalone characters into the refreshed node index
+        for (const sc of this.standaloneCharacters) {
+          this.nodes.characters.set(sc.id, sc.root);
+        }
+
+        // Refresh LOD registrations for embedded & standalone characters
+        this.lodManager.clear();
+        const wp = new THREE.Vector3();
+        for (const ch of manifest.characters) {
+          const node =
+            this.nodes.characters.get(ch.id) ??
+            this.environmentRoot?.getObjectByName(ch.id) ??
+            null;
+          if (node) {
+            node.getWorldPosition(wp);
+            this.lodManager.register({
+              id: ch.id,
+              role: ch.role,
+              position: { x: wp.x, y: wp.y, z: wp.z },
+              root: node,
+            });
+            this.lighting.registerBlobShadow(ch.id, wp);
+          } else {
+            this.lodManager.register({
+              id: ch.id,
+              role: ch.role,
+              position: { x: 0, y: 0, z: 0 },
+            });
+          }
+        }
+
+        this.loadedEnvUrl = targetEnvUrl;
+        this.applyQualityPreset(QUALITY_PRESETS[this.currentTier]);
+
+        // Dispose replaced environment resources safely without touching shared/active textures
+        const skipTextures = this.buildProtectedTextureSet();
+        if (this.groundAoTex) skipTextures.add(this.groundAoTex);
+        for (const tex of this.activeLightmapTextures) {
+          skipTextures.add(tex);
+        }
+
+        for (const handle of oldWaterHandles) {
+          handle.dispose();
+        }
+        this.disposePoints(oldDroplets);
+        this.disposePoints(oldDust);
+        if (oldEnvRoot) {
+          disposeObject3D(oldEnvRoot, skipTextures);
+        }
+        for (const lmTex of oldLightMaps) {
+          if (!skipTextures.has(lmTex)) {
+            lmTex.dispose();
+          }
+        }
+        if (oldEnvUrl && oldEnvUrl !== targetEnvUrl) {
+          this.assetLoader.evictGltfUrl(oldEnvUrl);
+        }
+
+        this.onEnvironmentUpgraded?.(manifest, targetTier);
+        return true;
+      }
+
+      // Lightmaps-only upgrade on an identical environment GLB
       if (this.environmentRoot && highLm.metadata?.atlases && highLm.textures.size > 0) {
+        const oldLightMaps = new Set(this.activeLightmapTextures);
+        const nextLightMaps = new Set<THREE.Texture>();
         const useNodes = this.engineRenderer.supportsNodeMaterials();
         const lmIntensity =
           (manifest.environment.lightmapIntensity ?? 1.0) *
@@ -562,6 +740,7 @@ export class SceneRuntime {
         for (const [atlasName, meshNames] of Object.entries(highLm.metadata.atlases)) {
           const tex = highLm.textures.get(atlasName);
           if (!tex) continue;
+          nextLightMaps.add(tex);
           for (const mn of meshNames) {
             const obj = this.environmentRoot.getObjectByName(mn);
             if (obj && (obj as THREE.Mesh).isMesh) {
@@ -569,9 +748,21 @@ export class SceneRuntime {
             }
           }
         }
+        this.activeLightmapTextures = nextLightMaps;
+        const skipTextures = this.buildProtectedTextureSet();
+        for (const tex of nextLightMaps) skipTextures.add(tex);
+        for (const oldTex of oldLightMaps) {
+          if (!skipTextures.has(oldTex)) {
+            oldTex.dispose();
+          }
+        }
+        return true;
       }
+
+      return false;
     } catch (err) {
       console.warn('[SceneRuntime] Background tier upgrade skipped:', err);
+      return false;
     }
   }
 
@@ -621,26 +812,78 @@ export class SceneRuntime {
     this.scene.add(this.waterDroplets);
   }
 
+  private disposePoints(points: THREE.Points | null): void {
+    if (!points) return;
+    points.geometry.dispose();
+    const mat = points.material as THREE.PointsMaterial;
+    mat.map?.dispose();
+    mat.dispose();
+  }
+
+  private buildProtectedTextureSet(): Set<THREE.Texture> {
+    const skip = this.lighting.getProtectedTextures();
+    for (const tex of this.assetLoader.getProtectedTextures(this.currentSceneId)) {
+      skip.add(tex);
+    }
+    return skip;
+  }
+
   private clearCurrentScene(): void {
+    this.loadGeneration += 1;
+
+    for (const mx of this.mixers) {
+      mx.stopAllAction();
+      mx.uncacheRoot(mx.getRoot());
+    }
+    this.mixers = [];
+    this.environmentMixer = null;
+    this.characterClips.clear();
+
+    for (const handle of this.waterHandles) {
+      handle.dispose();
+    }
+    this.waterHandles = [];
+
+    const skipTextures = this.buildProtectedTextureSet();
+
+    for (const sc of this.standaloneCharacters) {
+      this.scene.remove(sc.root);
+      disposeObject3D(sc.root, skipTextures);
+    }
+    this.standaloneCharacters = [];
+
     if (this.environmentRoot) {
       this.scene.remove(this.environmentRoot);
+      disposeObject3D(this.environmentRoot, skipTextures);
       this.environmentRoot = null;
     }
+
     if (this.waterDroplets) {
       this.scene.remove(this.waterDroplets);
-      this.waterDroplets.geometry.dispose();
-      (this.waterDroplets.material as THREE.Material).dispose();
+      this.disposePoints(this.waterDroplets);
       this.waterDroplets = null;
     }
     if (this.dustMotes) {
       this.scene.remove(this.dustMotes);
-      this.dustMotes.geometry.dispose();
-      (this.dustMotes.material as THREE.Material).dispose();
+      this.disposePoints(this.dustMotes);
       this.dustMotes = null;
     }
-    this.mixers = [];
-    this.characterClips.clear();
-    this.waterHandles = [];
+
+    for (const lmTex of this.activeLightmapTextures) {
+      if (!skipTextures.has(lmTex)) {
+        lmTex.dispose();
+      }
+    }
+    this.activeLightmapTextures.clear();
+
+    this.lighting.clearSceneResources();
+    if (this.currentSceneId) {
+      this.assetLoader.evictScene(this.currentSceneId);
+    }
+
+    this.currentSceneId = null;
+    this.loadedEnvUrl = null;
+    this.groundAoTex = null;
     this.clothMeshes = [];
     this.lodManager.clear();
     this.nodes = this.createEmptyIndex();

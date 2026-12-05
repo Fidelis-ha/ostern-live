@@ -9,10 +9,15 @@
  *  - Default `/` -> Contributor Video Showcase with 1-click "3D-Demo starten"
  */
 
-import React, { useEffect, useState } from 'react';
-import { App as StoryCamApp } from './App';
-import { HeadlessPitchRenderer } from './HeadlessPitchRenderer';
+import React, { Suspense, useEffect, useState } from 'react';
 import { VideoShowcasePage } from './VideoShowcasePage';
+
+const StoryCamApp = React.lazy(() =>
+  import('./App').then((m) => ({ default: m.App })),
+);
+const HeadlessPitchRenderer = React.lazy(() =>
+  import('./HeadlessPitchRenderer').then((m) => ({ default: m.HeadlessPitchRenderer })),
+);
 
 type ActiveView = 'showcase' | 'story-cam' | 'render-pitch';
 
@@ -31,6 +36,12 @@ function resolveInitialView(): ActiveView {
   return 'showcase';
 }
 
+const LazyFallback: React.FC = () => (
+  <div className="flex h-dvh w-screen items-center justify-center bg-[#121110] text-xs font-medium text-stone-300">
+    Lade 3D-Ansicht…
+  </div>
+);
+
 export const RootApp: React.FC = () => {
   const [view, setView] = useState<ActiveView>(resolveInitialView);
 
@@ -45,12 +56,16 @@ export const RootApp: React.FC = () => {
   }, [view]);
 
   if (view === 'render-pitch') {
-    return <HeadlessPitchRenderer />;
+    return (
+      <Suspense fallback={<LazyFallback />}>
+        <HeadlessPitchRenderer />
+      </Suspense>
+    );
   }
 
   if (view === 'story-cam') {
     return (
-      <>
+      <Suspense fallback={<LazyFallback />}>
         <StoryCamApp />
         <button
           type="button"
@@ -62,7 +77,7 @@ export const RootApp: React.FC = () => {
           </svg>
           <span>Projektfilm</span>
         </button>
-      </>
+      </Suspense>
     );
   }
 

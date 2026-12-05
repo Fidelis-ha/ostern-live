@@ -9,6 +9,7 @@
 import React from 'react';
 import { Play, Smartphone } from 'lucide-react';
 import type { SceneManifest } from '../../engine/sceneManifest';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 interface StartOverlayProps {
   manifest: SceneManifest | null;
@@ -21,6 +22,7 @@ export const StartOverlay: React.FC<StartOverlayProps> = ({
   onStartPlay,
   onStartDemo,
 }) => {
+  const dialogRef = useModalA11y();
   const locationText = manifest?.location ?? 'Jerusalem · Hof am Brunnen';
   const timeText = manifest?.timeOfDay ?? '08:14';
   const isTouchDevice =
@@ -30,7 +32,9 @@ export const StartOverlay: React.FC<StartOverlayProps> = ({
 
   return (
     <div
-      className="pointer-events-auto absolute inset-0 z-40 flex items-end justify-center bg-gradient-to-t from-stone-950/85 via-stone-950/35 to-transparent px-4 pb-[calc(env(safe-area-inset-bottom,0px)+28px)] pt-12"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="pointer-events-auto absolute inset-0 z-40 flex items-end justify-center bg-gradient-to-t from-stone-950/85 via-stone-950/35 to-transparent px-4 pb-[calc(env(safe-area-inset-bottom,0px)+28px)] pt-12 outline-none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="start-title"

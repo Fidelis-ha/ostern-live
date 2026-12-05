@@ -8,6 +8,7 @@
 
 import React from 'react';
 import { Compass } from 'lucide-react';
+import { useModalA11y } from '../hooks/useModalA11y';
 
 interface GyroPermissionModalProps {
   onAccept: () => void;
@@ -18,9 +19,13 @@ export const GyroPermissionModal: React.FC<GyroPermissionModalProps> = ({
   onAccept,
   onDecline,
 }) => {
+  const dialogRef = useModalA11y({ onClose: onDecline });
+
   return (
     <div
-      className="pointer-events-auto absolute inset-0 z-50 flex items-center justify-center bg-stone-950/75 p-5"
+      ref={dialogRef}
+      tabIndex={-1}
+      className="pointer-events-auto absolute inset-0 z-50 flex items-center justify-center bg-stone-950/75 p-5 outline-none"
       role="dialog"
       aria-modal="true"
       aria-labelledby="gyro-dialog-title"

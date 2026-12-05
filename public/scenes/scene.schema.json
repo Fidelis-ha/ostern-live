@@ -238,6 +238,36 @@
         }
       }
     },
+    "navigation": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "bounds": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["minX", "maxX", "minZ", "maxZ"],
+          "properties": {
+            "minX": { "type": "number" },
+            "maxX": { "type": "number" },
+            "minZ": { "type": "number" },
+            "maxZ": { "type": "number" }
+          }
+        },
+        "obstacles": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["x", "z", "r"],
+            "properties": {
+              "x": { "type": "number" },
+              "z": { "type": "number" },
+              "r": { "type": "number", "exclusiveMinimum": 0 }
+            }
+          }
+        }
+      }
+    },
     "demo": {
       "type": "string",
       "minLength": 1

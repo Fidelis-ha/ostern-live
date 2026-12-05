@@ -38,13 +38,30 @@ export interface LoadedLightingMetadata {
   atlases?: Record<string, string[]>;
 }
 
+interface CachedTextureEntry {
+  promise: Promise<THREE.Texture>;
+  texture?: THREE.Texture;
+  owners: Set<string>;
+  shared: boolean;
+}
+
+interface CachedGltfEntry {
+  promise: Promise<GLTF>;
+  sceneId: string | null;
+}
+
+function extractSceneIdFromUrl(url: string): string | null {
+  const m = /^\/scenes\/([^/]+)\//.exec(url);
+  return m ? m[1] : null;
+}
+
 export class AssetLoader {
   private readonly gltfLoader: GLTFLoader;
   private readonly dracoLoader: DRACOLoader;
   private readonly ktx2Loader: KTX2Loader;
   private readonly textureLoader: THREE.TextureLoader;
-  private readonly gltfCache = new Map<string, Promise<GLTF>>();
-  private readonly textureCache = new Map<string, Promise<THREE.Texture>>();
+  private readonly gltfCache = new Map<string, CachedGltfEntry>();
+  private readonly textureCache = new Map<string, CachedTextureEntry>();
 
   private ktx2Detected = false;
 
@@ -90,10 +107,12 @@ export class AssetLoader {
   public loadGltf(
     url: string,
     onProgress?: (loaded: number, total: number) => void,
+    sceneId?: string,
   ): Promise<GLTF> {
     const existing = this.gltfCache.get(url);
-    if (existing) return existing;
+    if (existing) return existing.promise;
 
+    const ownerSceneId = sceneId ?? extractSceneIdFromUrl(url);
     const promise = new Promise<GLTF>((resolve, reject) => {
       this.gltfLoader.load(
         url,
@@ -109,19 +128,36 @@ export class AssetLoader {
         },
       );
     });
-    this.gltfCache.set(url, promise);
+    this.gltfCache.set(url, { promise, sceneId: ownerSceneId });
     return promise;
   }
 
-  public loadTexture(url: string, linear = false): Promise<THREE.Texture> {
+  public loadTexture(url: string, linear = false, sceneId?: string): Promise<THREE.Texture> {
     const cacheKey = `${url}|${linear ? 'lin' : 'srgb'}`;
+    const ownerSceneId = sceneId ?? extractSceneIdFromUrl(url);
+    const isShared = ownerSceneId === null;
+
     const existing = this.textureCache.get(cacheKey);
-    if (existing) return existing;
+    if (existing) {
+      if (ownerSceneId) {
+        existing.owners.add(ownerSceneId);
+      } else {
+        existing.shared = true;
+      }
+      return existing.promise;
+    }
 
     const isKtx2 = url.toLowerCase().endsWith('.ktx2');
-    const promise = new Promise<THREE.Texture>((resolve, reject) => {
+    const entry: CachedTextureEntry = {
+      promise: Promise.resolve(null as unknown as THREE.Texture),
+      owners: new Set(ownerSceneId ? [ownerSceneId] : []),
+      shared: isShared,
+    };
+
+    entry.promise = new Promise<THREE.Texture>((resolve, reject) => {
       const onLoad = (tex: THREE.Texture) => {
         tex.colorSpace = linear ? THREE.NoColorSpace : THREE.SRGBColorSpace;
+        entry.texture = tex;
         resolve(tex);
       };
       if (isKtx2) {
@@ -137,26 +173,80 @@ export class AssetLoader {
       }
     });
 
-    this.textureCache.set(cacheKey, promise);
-    return promise;
+    this.textureCache.set(cacheKey, entry);
+    return entry.promise;
   }
 
   /**
-   * Loads the initial playable base environment GLB (`low` first if target is `high` and
+   * Returns all currently cached textures that are shared across scenes or still owned
+   * by another scene so scene teardown does not prematurely dispose them (Review H3).
+   */
+  public getProtectedTextures(evictingSceneId?: string | null): Set<THREE.Texture> {
+    const protectedSet = new Set<THREE.Texture>();
+    for (const entry of this.textureCache.values()) {
+      if (!entry.texture) continue;
+      if (entry.shared) {
+        protectedSet.add(entry.texture);
+        continue;
+      }
+      if (evictingSceneId) {
+        const hasOtherOwner = [...entry.owners].some((id) => id !== evictingSceneId);
+        if (hasOtherOwner) {
+          protectedSet.add(entry.texture);
+        }
+      } else if (entry.owners.size > 1) {
+        protectedSet.add(entry.texture);
+      }
+    }
+    return protectedSet;
+  }
+
+  /** Removes a single GLTF URL from the cache (e.g. after upgrading low -> high GLB). */
+  public evictGltfUrl(url: string): void {
+    this.gltfCache.delete(url);
+  }
+
+  /**
+   * Evicts all GLTF cache entries and releases/disposes scene-exclusive textures for `sceneId`.
+   * Shared textures (`/shared/...`) or textures still referenced by other scenes remain alive.
+   */
+  public evictScene(sceneId: string): void {
+    for (const [url, entry] of this.gltfCache.entries()) {
+      if (entry.sceneId === sceneId) {
+        this.gltfCache.delete(url);
+      }
+    }
+
+    for (const [key, entry] of this.textureCache.entries()) {
+      if (!entry.owners.has(sceneId)) continue;
+      entry.owners.delete(sceneId);
+      if (entry.owners.size === 0 && !entry.shared) {
+        entry.texture?.dispose();
+        entry.texture = undefined;
+        this.textureCache.delete(key);
+      }
+    }
+  }
+
+  /**
+   * Loads the initial playable base environment GLB (`low` first if target is higher and
    * separate tier URLs exist, ensuring <= 15 MB time-to-playable per Bibel §6).
    */
   public async loadPlayableEnvironment(
     manifest: SceneManifest,
     targetTier: QualityTier,
     onProgress?: ProgressCallback,
-  ): Promise<{ gltf: GLTF; loadedTier: QualityTier; needsUpgrade: boolean }> {
+  ): Promise<{ gltf: GLTF; loadedTier: QualityTier; loadedUrl: string; needsUpgrade: boolean }> {
     const targetUrl = resolveEnvironmentAssetUrl(manifest, targetTier);
     const lowUrl = resolveEnvironmentAssetUrl(manifest, 'low');
+    const targetLm = resolveLightmapBaseUrl(manifest, targetTier);
+    const lowLm = resolveLightmapBaseUrl(manifest, 'low');
 
-    // If `low` and `targetTier` are distinct files, boot fast on `low` then stream `targetTier`
-    const shouldStreamUpgrade = targetTier !== 'low' && lowUrl !== targetUrl;
-    const initialTier: QualityTier = shouldStreamUpgrade ? 'low' : targetTier;
-    const initialUrl = shouldStreamUpgrade ? lowUrl : targetUrl;
+    // If `low` and `targetTier` have distinct GLBs, boot fast on `low` then stream `targetTier`
+    const hasDistinctEnvGlb = targetTier !== 'low' && lowUrl !== targetUrl;
+    const hasDistinctLightmaps = targetTier !== 'low' && targetLm !== null && lowLm !== targetLm;
+    const initialTier: QualityTier = hasDistinctEnvGlb ? 'low' : targetTier;
+    const initialUrl = hasDistinctEnvGlb ? lowUrl : targetUrl;
 
     onProgress?.({
       phase: 'environment',
@@ -166,21 +256,26 @@ export class AssetLoader {
       message: 'Lade 3D-Hof…',
     });
 
-    const gltf = await this.loadGltf(initialUrl, (loaded, total) => {
-      const frac = total > 0 ? Math.min(1, loaded / total) : 0.5;
-      onProgress?.({
-        phase: 'environment',
-        percent: Math.round(15 + frac * 55),
-        loadedBytes: loaded,
-        totalBytes: total,
-        message: 'Lade 3D-Hof…',
-      });
-    });
+    const gltf = await this.loadGltf(
+      initialUrl,
+      (loaded, total) => {
+        const frac = total > 0 ? Math.min(1, loaded / total) : 0.5;
+        onProgress?.({
+          phase: 'environment',
+          percent: Math.round(15 + frac * 55),
+          loadedBytes: loaded,
+          totalBytes: total,
+          message: 'Lade 3D-Hof…',
+        });
+      },
+      manifest.id,
+    );
 
     return {
       gltf,
       loadedTier: initialTier,
-      needsUpgrade: shouldStreamUpgrade,
+      loadedUrl: initialUrl,
+      needsUpgrade: hasDistinctEnvGlb || hasDistinctLightmaps,
     };
   }
 
@@ -219,7 +314,7 @@ export class AssetLoader {
     await Promise.all(
       atlasNames.map(async (atlasName) => {
         try {
-          const tex = await this.loadTexture(`${cleanBase}${atlasName}.ktx2`, true);
+          const tex = await this.loadTexture(`${cleanBase}${atlasName}.ktx2`, true, manifest.id);
           tex.flipY = false;
           textures.set(atlasName, tex);
         } catch {
@@ -232,9 +327,13 @@ export class AssetLoader {
   }
 
   public dispose(): void {
+    for (const entry of this.textureCache.values()) {
+      entry.texture?.dispose();
+      entry.texture = undefined;
+    }
+    this.textureCache.clear();
+    this.gltfCache.clear();
     this.dracoLoader.dispose();
     this.ktx2Loader.dispose();
-    this.gltfCache.clear();
-    this.textureCache.clear();
   }
 }

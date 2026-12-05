@@ -56,6 +56,7 @@ export interface AppUiState {
   isRecording: boolean;
   recElapsedSec: number;
   recRatio: number;
+  recordingError: string | null;
   editorRecording: RawRecordingResult | null;
   archiveOpen: boolean;
   archiveStories: SavedStoryRecord[];
@@ -89,6 +90,8 @@ export interface AppUiState {
     progress?: number,
   ) => void;
   setRecordingState: (active: boolean, elapsedSec?: number, ratio?: number) => void;
+  setRecordingError: (message: string | null) => void;
+  dismissRecordingError: () => void;
   setEditorRecording: (rec: RawRecordingResult | null) => void;
   setArchiveOpen: (open: boolean) => void;
   setArchiveStories: (stories: SavedStoryRecord[]) => void;
@@ -163,6 +166,7 @@ export const useAppStore = create<AppUiState>((set) => ({
   isRecording: false,
   recElapsedSec: 0,
   recRatio: 0,
+  recordingError: null,
   editorRecording: null,
   archiveOpen: false,
   archiveStories: [],
@@ -236,7 +240,14 @@ export const useAppStore = create<AppUiState>((set) => ({
       return { demoStickerTop, demoEndCardText, demoProgress: quantized };
     }),
   setRecordingState: (isRecording, recElapsedSec = 0, recRatio = 0) =>
-    set({ isRecording, recElapsedSec, recRatio }),
+    set({
+      isRecording,
+      recElapsedSec,
+      recRatio,
+      ...(isRecording ? { recordingError: null } : {}),
+    }),
+  setRecordingError: (recordingError) => set({ recordingError }),
+  dismissRecordingError: () => set({ recordingError: null }),
   setEditorRecording: (editorRecording) => set({ editorRecording }),
   setArchiveOpen: (archiveOpen) => set({ archiveOpen }),
   setArchiveStories: (archiveStories) => set({ archiveStories }),

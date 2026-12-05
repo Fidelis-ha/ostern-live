@@ -12,12 +12,22 @@ export interface BurnInOptions {
   endSec: number;
   keepOriginalAudio: boolean;
   burnInSubtitles: boolean;
+  /** Maximum wait for `loadedmetadata` in ms (default 10000). */
+  timeoutMs?: number;
 }
 
 export function burnOverlaysIntoVideo(
   options: BurnInOptions,
 ): Promise<{ blob: Blob; mimeType: string }> {
-  const { raw, overlays, startSec, endSec, keepOriginalAudio, burnInSubtitles } = options;
+  const {
+    raw,
+    overlays,
+    startSec,
+    endSec,
+    keepOriginalAudio,
+    burnInSubtitles,
+    timeoutMs = 10_000,
+  } = options;
 
   return new Promise((resolve, reject) => {
     const w = 720;
@@ -31,119 +41,264 @@ export function burnOverlaysIntoVideo(
       return;
     }
 
+    if (typeof MediaRecorder === 'undefined') {
+      reject(new Error('Video-Export (MediaRecorder) wird von diesem Browser nicht unterstützt'));
+      return;
+    }
+    if (typeof canvas.captureStream !== 'function') {
+      reject(new Error('Canvas-Stream für Video-Export wird von diesem Browser nicht unterstützt'));
+      return;
+    }
+
+    const mimeType = pickSupportedVideoMime();
+    if (!mimeType) {
+      reject(new Error('Kein unterstütztes Videoformat für den Export verfügbar'));
+      return;
+    }
+
     const tempVid = document.createElement('video');
     tempVid.playsInline = true;
     tempVid.muted = !keepOriginalAudio;
     const srcUrl = URL.createObjectURL(raw.blob);
-    tempVid.src = srcUrl;
 
-    tempVid.onloadedmetadata = async () => {
-      tempVid.currentTime = startSec;
-      const stream = canvas.captureStream(30);
+    let settled = false;
+    let rafId: number | null = null;
+    let metadataTimer: ReturnType<typeof setTimeout> | null = null;
+    let playbackTimer: ReturnType<typeof setTimeout> | null = null;
+    let stallTimer: ReturnType<typeof setTimeout> | null = null;
+    let audioCtx: AudioContext | null = null;
+    let stream: MediaStream | null = null;
+    let rec: MediaRecorder | null = null;
 
-      let audioCtx: AudioContext | null = null;
-      if (keepOriginalAudio) {
+    const cleanup = () => {
+      if (metadataTimer !== null) {
+        clearTimeout(metadataTimer);
+        metadataTimer = null;
+      }
+      if (playbackTimer !== null) {
+        clearTimeout(playbackTimer);
+        playbackTimer = null;
+      }
+      if (stallTimer !== null) {
+        clearTimeout(stallTimer);
+        stallTimer = null;
+      }
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      tempVid.onloadedmetadata = null;
+      tempVid.onerror = null;
+      tempVid.onabort = null;
+      tempVid.onstalled = null;
+      tempVid.onended = null;
+      try {
+        tempVid.pause();
+        tempVid.removeAttribute('src');
+        if (typeof tempVid.load === 'function') tempVid.load();
+      } catch {
+        // ignore video teardown errors
+      }
+      if (stream) {
+        for (const track of stream.getTracks()) {
+          try {
+            track.stop();
+          } catch {
+            // ignore
+          }
+        }
+        stream = null;
+      }
+      if (audioCtx) {
+        void audioCtx.close().catch(() => {});
+        audioCtx = null;
+      }
+      URL.revokeObjectURL(srcUrl);
+    };
+
+    const fail = (err: unknown) => {
+      if (settled) return;
+      settled = true;
+      if (rec && rec.state !== 'inactive') {
         try {
-          audioCtx = new AudioContext();
-          const srcNode = audioCtx.createMediaElementSource(tempVid);
-          const destNode = audioCtx.createMediaStreamDestination();
-          srcNode.connect(destNode);
-          destNode.stream.getAudioTracks().forEach((t) => stream.addTrack(t));
+          rec.onstop = null;
+          rec.onerror = null;
+          rec.stop();
         } catch {
-          // ignore if browser restricts media element audio capture
+          // ignore stop errors during failure cleanup
         }
       }
+      cleanup();
+      reject(err instanceof Error ? err : new Error(String(err)));
+    };
 
-      const mimeType = pickSupportedVideoMime();
-      const rec = new MediaRecorder(stream, {
-        mimeType,
-        videoBitsPerSecond: 3_500_000,
-      });
-      const chunks: BlobPart[] = [];
-      rec.ondataavailable = (e) => {
-        if (e.data && e.data.size > 0) chunks.push(e.data);
-      };
-      rec.onstop = () => {
-        URL.revokeObjectURL(srcUrl);
-        if (audioCtx) void audioCtx.close();
-        const finalMime = rec.mimeType || mimeType;
-        resolve({
-          blob: new Blob(chunks, { type: finalMime }),
-          mimeType: finalMime,
-        });
-      };
+    const finish = (result: { blob: Blob; mimeType: string }) => {
+      if (settled) return;
+      settled = true;
+      cleanup();
+      resolve(result);
+    };
 
-      const renderFrame = () => {
-        if (tempVid.paused || tempVid.ended || tempVid.currentTime >= endSec) {
-          if (rec.state !== 'inactive') rec.stop();
-          tempVid.pause();
-          return;
+    const stopRecorderSafely = () => {
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      try {
+        tempVid.pause();
+      } catch {
+        // ignore
+      }
+      if (rec && rec.state !== 'inactive') {
+        try {
+          rec.stop();
+        } catch (err) {
+          fail(err);
         }
+      }
+    };
 
-        ctx.drawImage(tempVid, 0, 0, w, h);
+    metadataTimer = setTimeout(() => {
+      fail(new Error('Zeitüberschreitung beim Laden der Video-Metadaten'));
+    }, timeoutMs);
 
-        if (burnInSubtitles) {
-          const t = tempVid.currentTime;
-          const cue = raw.subtitleCues.find((c) => t >= c.startSec && t <= c.endSec);
-          if (cue) {
-            drawWrappedBox(
-              ctx,
-              `${cue.speaker}: ${cue.text}`,
-              w * 0.5,
-              h * 0.82,
-              w * 0.86,
-              'rgba(14,13,11,0.82)',
-              '#ffffff',
-              '600 22px sans-serif',
-            );
+    tempVid.onerror = () => {
+      fail(new Error('Fehler beim Laden der Videoaufnahme'));
+    };
+    tempVid.onabort = () => {
+      fail(new Error('Laden der Videoaufnahme wurde abgebrochen'));
+    };
+    tempVid.onstalled = () => {
+      if (settled || stallTimer !== null) return;
+      stallTimer = setTimeout(() => {
+        fail(new Error('Wiedergabe beim Video-Export ist hängen geblieben'));
+      }, Math.min(timeoutMs, 6_000));
+    };
+
+    tempVid.onloadedmetadata = async () => {
+      if (settled) return;
+      if (metadataTimer !== null) {
+        clearTimeout(metadataTimer);
+        metadataTimer = null;
+      }
+
+      try {
+        tempVid.currentTime = startSec;
+        stream = canvas.captureStream(30);
+
+        if (keepOriginalAudio) {
+          try {
+            audioCtx = new AudioContext();
+            const srcNode = audioCtx.createMediaElementSource(tempVid);
+            const destNode = audioCtx.createMediaStreamDestination();
+            srcNode.connect(destNode);
+            destNode.stream.getAudioTracks().forEach((t) => stream?.addTrack(t));
+          } catch {
+            // ignore if browser restricts media element audio capture
           }
         }
 
-        for (const ov of overlays) {
-          const bg =
-            ov.fontStyle === 'sticker'
-              ? 'rgba(255,255,255,0.92)'
-              : ov.fontStyle === 'serif'
-                ? 'rgba(250,246,238,0.92)'
+        rec = new MediaRecorder(stream, {
+          mimeType,
+          videoBitsPerSecond: 3_500_000,
+        });
+        const chunks: BlobPart[] = [];
+        rec.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) chunks.push(e.data);
+        };
+        rec.onerror = (ev) => {
+          const rawErr = (ev as Event & { error?: Error }).error;
+          fail(rawErr ?? new Error('Fehler bei der Video-Codierung'));
+        };
+        rec.onstop = () => {
+          const finalMime = rec?.mimeType || mimeType;
+          finish({
+            blob: new Blob(chunks, { type: finalMime }),
+            mimeType: finalMime,
+          });
+        };
+
+        tempVid.onended = () => {
+          stopRecorderSafely();
+        };
+
+        const clipDurationMs = Math.max(1_000, Math.ceil(Math.max(0.5, endSec - startSec) * 1000));
+        playbackTimer = setTimeout(() => {
+          fail(new Error('Zeitüberschreitung beim Rendern des Video-Exports'));
+        }, Math.max(timeoutMs, clipDurationMs * 2 + 5_000));
+
+        const renderFrame = () => {
+          if (settled) return;
+          if (stallTimer !== null) {
+            clearTimeout(stallTimer);
+            stallTimer = null;
+          }
+          if (tempVid.paused || tempVid.ended || tempVid.currentTime >= endSec) {
+            stopRecorderSafely();
+            return;
+          }
+
+          ctx.drawImage(tempVid, 0, 0, w, h);
+
+          if (burnInSubtitles) {
+            const t = tempVid.currentTime;
+            const cue = raw.subtitleCues.find((c) => t >= c.startSec && t <= c.endSec);
+            if (cue) {
+              drawWrappedBox(
+                ctx,
+                `${cue.speaker}: ${cue.text}`,
+                w * 0.5,
+                h * 0.82,
+                w * 0.86,
+                'rgba(14,13,11,0.82)',
+                '#ffffff',
+                '600 22px sans-serif',
+              );
+            }
+          }
+
+          for (const ov of overlays) {
+            const bg =
+              ov.fontStyle === 'sticker'
+                ? 'rgba(255,255,255,0.92)'
+                : ov.fontStyle === 'serif'
+                  ? 'rgba(250,246,238,0.92)'
+                  : ov.fontStyle === 'typewriter'
+                    ? 'rgba(229,184,121,0.94)'
+                    : 'rgba(18,17,15,0.84)';
+            const fg = ov.fontStyle === 'modern' ? '#ffffff' : '#161412';
+            const fontSpec =
+              ov.fontStyle === 'serif'
+                ? 'italic 600 28px Georgia, serif'
                 : ov.fontStyle === 'typewriter'
-                  ? 'rgba(229,184,121,0.94)'
-                  : 'rgba(18,17,15,0.84)';
-          const fg = ov.fontStyle === 'modern' ? '#ffffff' : '#161412';
-          const fontSpec =
-            ov.fontStyle === 'serif'
-              ? 'italic 600 28px Georgia, serif'
-              : ov.fontStyle === 'typewriter'
-                ? '700 24px monospace'
-                : '700 25px sans-serif';
-          drawWrappedBox(
-            ctx,
-            ov.text,
-            ov.nx * w,
-            ov.ny * h,
-            w * 0.82,
-            bg,
-            fg,
-            fontSpec,
-          );
-        }
+                  ? '700 24px monospace'
+                  : '700 25px sans-serif';
+            drawWrappedBox(
+              ctx,
+              ov.text,
+              ov.nx * w,
+              ov.ny * h,
+              w * 0.82,
+              bg,
+              fg,
+              fontSpec,
+            );
+          }
 
-        requestAnimationFrame(renderFrame);
-      };
+          rafId = requestAnimationFrame(renderFrame);
+        };
 
-      rec.start(200);
-      try {
+        rec.start(200);
         await tempVid.play();
-        renderFrame();
+        if (!settled) {
+          renderFrame();
+        }
       } catch (err) {
-        if (rec.state !== 'inactive') rec.stop();
-        reject(err);
+        fail(err);
       }
     };
 
-    tempVid.onerror = () => {
-      URL.revokeObjectURL(srcUrl);
-      reject(new Error('Fehler beim Laden der Videoaufnahme'));
-    };
+    tempVid.src = srcUrl;
   });
 }
 

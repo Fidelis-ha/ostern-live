@@ -128,6 +128,18 @@ export interface PlayerConfig {
   eyeHeight: number;
 }
 
+export interface SceneNavigationConfig {
+  /** Optional explicit XZ walkable perimeter bounds in world meters. */
+  bounds?: {
+    minX: number;
+    maxX: number;
+    minZ: number;
+    maxZ: number;
+  };
+  /** Optional circular prop/landmark obstacles in world meters. */
+  obstacles?: Array<{ x: number; z: number; r: number }>;
+}
+
 export interface SceneManifest {
   /** Optional JSON Schema reference. */
   $schema?: string;
@@ -153,6 +165,8 @@ export interface SceneManifest {
   audio: AudioManifestConfig;
   /** Player spawn and camera height. */
   player: PlayerConfig;
+  /** Optional scene-specific walkable bounds & circular obstacles. */
+  navigation?: SceneNavigationConfig;
   /** Relative path to demo camera timeline JSON or legacy demo MP4. */
   demo?: string;
 }
@@ -173,12 +187,27 @@ function isRecord(v: unknown): v is Record<string, unknown> {
   return typeof v === 'object' && v !== null && !Array.isArray(v);
 }
 
+function isNonEmptyString(v: unknown): v is string {
+  return typeof v === 'string' && v.trim().length > 0;
+}
+
+function isFiniteNumber(v: unknown): v is number {
+  return typeof v === 'number' && Number.isFinite(v);
+}
+
 function isVec3(v: unknown): v is Vec3Tuple {
   return (
     Array.isArray(v) &&
     v.length === 3 &&
     v.every((n) => typeof n === 'number' && Number.isFinite(n))
   );
+}
+
+function assertSafeAssetPath(sceneId: string, value: unknown, fieldName: string): void {
+  if (!isNonEmptyString(value)) {
+    throw new SceneManifestError(`${fieldName} must be a non-empty path.`);
+  }
+  resolveSceneAssetUrl(sceneId, value);
 }
 
 /**
@@ -193,14 +222,19 @@ export function parseSceneManifest(raw: unknown): SceneManifest {
   if (typeof raw.id !== 'string' || !ID_REGEX.test(raw.id)) {
     throw new SceneManifestError(`Invalid scene id: ${String(raw.id)}`);
   }
-  if (typeof raw.title !== 'string' || raw.title.trim().length === 0) {
+  const sceneId = raw.id;
+
+  if (!isNonEmptyString(raw.title)) {
     throw new SceneManifestError('Scene manifest requires a non-empty title.');
   }
   if (typeof raw.timeOfDay !== 'string' || !TIME_REGEX.test(raw.timeOfDay)) {
     throw new SceneManifestError(`Invalid timeOfDay (expected HH:MM): ${String(raw.timeOfDay)}`);
   }
-  if (typeof raw.location !== 'string' || raw.location.trim().length === 0) {
+  if (!isNonEmptyString(raw.location)) {
     throw new SceneManifestError('Scene manifest requires a non-empty location.');
+  }
+  if (raw.legacy !== undefined && typeof raw.legacy !== 'boolean') {
+    throw new SceneManifestError('Scene manifest field "legacy" must be a boolean.');
   }
 
   if (!isRecord(raw.environment)) {
@@ -211,12 +245,45 @@ export function parseSceneManifest(raw: unknown): SceneManifest {
     throw new SceneManifestError('environment.tiers is required.');
   }
   for (const tier of ['low', 'medium', 'high'] as const) {
-    if (typeof env.tiers[tier] !== 'string' || env.tiers[tier].trim().length === 0) {
-      throw new SceneManifestError(`environment.tiers.${tier} must be a non-empty path.`);
+    assertSafeAssetPath(sceneId, env.tiers[tier], `environment.tiers.${tier}`);
+  }
+  if (env.lightmaps !== undefined) {
+    if (!isRecord(env.lightmaps)) {
+      throw new SceneManifestError('environment.lightmaps must be an object.');
+    }
+    for (const tier of ['low', 'medium', 'high'] as const) {
+      if (env.lightmaps[tier] !== undefined) {
+        assertSafeAssetPath(sceneId, env.lightmaps[tier], `environment.lightmaps.${tier}`);
+      }
     }
   }
-  if (typeof env.hdri !== 'string' || env.hdri.trim().length === 0) {
-    throw new SceneManifestError('environment.hdri must be a non-empty path.');
+  if (
+    env.lightmapIntensity !== undefined &&
+    (!isFiniteNumber(env.lightmapIntensity) ||
+      env.lightmapIntensity < 0 ||
+      env.lightmapIntensity > 5)
+  ) {
+    throw new SceneManifestError('environment.lightmapIntensity must be in range [0, 5].');
+  }
+  assertSafeAssetPath(sceneId, env.hdri, 'environment.hdri');
+  if (env.groundAo !== undefined) {
+    assertSafeAssetPath(sceneId, env.groundAo, 'environment.groundAo');
+  }
+  if (env.lightingConfig !== undefined) {
+    assertSafeAssetPath(sceneId, env.lightingConfig, 'environment.lightingConfig');
+  }
+  if (env.reflectionProbes !== undefined) {
+    if (!Array.isArray(env.reflectionProbes)) {
+      throw new SceneManifestError('environment.reflectionProbes must be an array.');
+    }
+    for (const probe of env.reflectionProbes) {
+      if (!isRecord(probe) || !isNonEmptyString(probe.id)) {
+        throw new SceneManifestError('Each reflection probe requires a non-empty id.');
+      }
+      if (probe.texture !== undefined) {
+        assertSafeAssetPath(sceneId, probe.texture, `environment.reflectionProbes.${probe.id}.texture`);
+      }
+    }
   }
   if (!isRecord(env.sun)) {
     throw new SceneManifestError('environment.sun is required.');
@@ -224,7 +291,7 @@ export function parseSceneManifest(raw: unknown): SceneManifest {
   if (!isVec3(env.sun.direction)) {
     throw new SceneManifestError('environment.sun.direction must be a [x, y, z] tuple.');
   }
-  if (typeof env.sun.intensity !== 'number' || env.sun.intensity < 0) {
+  if (!isFiniteNumber(env.sun.intensity) || env.sun.intensity < 0) {
     throw new SceneManifestError('environment.sun.intensity must be a non-negative number.');
   }
   if (typeof env.sun.color !== 'string' || !COLOR_REGEX.test(env.sun.color)) {
@@ -241,8 +308,25 @@ export function parseSceneManifest(raw: unknown): SceneManifest {
     if (typeof ch.id !== 'string' || !/^(NPC|ANIMAL)_[A-Za-z0-9_]+$/.test(ch.id)) {
       throw new SceneManifestError(`Invalid character id: ${String(ch.id)}`);
     }
-    if (typeof ch.asset !== 'string' || ch.asset.trim().length === 0) {
-      throw new SceneManifestError(`Character ${ch.id} requires a non-empty asset path.`);
+    assertSafeAssetPath(sceneId, ch.asset, `characters.${ch.id}.asset`);
+    if (ch.tierAssets !== undefined) {
+      if (!isRecord(ch.tierAssets)) {
+        throw new SceneManifestError(`Character ${ch.id} tierAssets must be an object.`);
+      }
+      for (const tier of ['low', 'medium', 'high'] as const) {
+        if (ch.tierAssets[tier] !== undefined) {
+          assertSafeAssetPath(sceneId, ch.tierAssets[tier], `characters.${ch.id}.tierAssets.${tier}`);
+        }
+      }
+    }
+    if (!isNonEmptyString(ch.spawn)) {
+      throw new SceneManifestError(`Character ${ch.id} requires a non-empty spawn.`);
+    }
+    if (!isNonEmptyString(ch.defaultClip)) {
+      throw new SceneManifestError(`Character ${ch.id} requires a non-empty defaultClip.`);
+    }
+    if (ch.voiceSet !== undefined && !isNonEmptyString(ch.voiceSet)) {
+      throw new SceneManifestError(`Character ${ch.id} voiceSet must be a non-empty string.`);
     }
     if (!VALID_ROLES.has(ch.role as CharacterRole)) {
       throw new SceneManifestError(`Character ${ch.id} has invalid role: ${String(ch.role)}`);
@@ -253,20 +337,78 @@ export function parseSceneManifest(raw: unknown): SceneManifest {
     throw new SceneManifestError('Scene manifest requires a zones array.');
   }
   for (const z of raw.zones) {
-    if (!isRecord(z) || typeof z.id !== 'string' || typeof z.poi !== 'string' || typeof z.radius !== 'number' || z.radius <= 0) {
+    if (
+      !isRecord(z) ||
+      !isNonEmptyString(z.id) ||
+      !isNonEmptyString(z.poi) ||
+      !isFiniteNumber(z.radius) ||
+      z.radius <= 0
+    ) {
       throw new SceneManifestError('Invalid zone entry in scene manifest.');
+    }
+    if (z.ambient !== undefined) {
+      if (!Array.isArray(z.ambient) || !z.ambient.every((a) => isNonEmptyString(a))) {
+        throw new SceneManifestError(`Zone ${z.id} ambient must be an array of non-empty strings.`);
+      }
     }
   }
 
-  if (!isRecord(raw.audio) || typeof raw.audio.voices !== 'string' || raw.audio.voices.trim().length === 0) {
-    throw new SceneManifestError('Scene manifest requires audio.voices.');
+  if (raw.dialog !== undefined) {
+    assertSafeAssetPath(sceneId, raw.dialog, 'dialog');
+  }
+  if (raw.demo !== undefined) {
+    assertSafeAssetPath(sceneId, raw.demo, 'demo');
   }
 
-  if (!isRecord(raw.player) || typeof raw.player.spawn !== 'string' || typeof raw.player.eyeHeight !== 'number') {
-    throw new SceneManifestError('Scene manifest requires player.spawn and player.eyeHeight.');
+  if (!isRecord(raw.audio)) {
+    throw new SceneManifestError('Scene manifest requires an audio section.');
+  }
+  assertSafeAssetPath(sceneId, raw.audio.voices, 'audio.voices');
+  if (raw.audio.ambient !== undefined) {
+    assertSafeAssetPath(sceneId, raw.audio.ambient, 'audio.ambient');
+  }
+
+  if (!isRecord(raw.player) || !isNonEmptyString(raw.player.spawn) || !isFiniteNumber(raw.player.eyeHeight)) {
+    throw new SceneManifestError('Scene manifest requires non-empty player.spawn and finite player.eyeHeight.');
   }
   if (raw.player.eyeHeight < 0.5 || raw.player.eyeHeight > 2.5) {
     throw new SceneManifestError(`player.eyeHeight out of range [0.5, 2.5]: ${raw.player.eyeHeight}`);
+  }
+
+  if (raw.navigation !== undefined) {
+    if (!isRecord(raw.navigation)) {
+      throw new SceneManifestError('Scene manifest navigation must be an object.');
+    }
+    if (raw.navigation.bounds !== undefined) {
+      const b = raw.navigation.bounds;
+      if (
+        !isRecord(b) ||
+        !isFiniteNumber(b.minX) ||
+        !isFiniteNumber(b.maxX) ||
+        !isFiniteNumber(b.minZ) ||
+        !isFiniteNumber(b.maxZ) ||
+        b.minX >= b.maxX ||
+        b.minZ >= b.maxZ
+      ) {
+        throw new SceneManifestError('navigation.bounds requires valid minX < maxX and minZ < maxZ.');
+      }
+    }
+    if (raw.navigation.obstacles !== undefined) {
+      if (!Array.isArray(raw.navigation.obstacles)) {
+        throw new SceneManifestError('navigation.obstacles must be an array.');
+      }
+      for (const ob of raw.navigation.obstacles) {
+        if (
+          !isRecord(ob) ||
+          !isFiniteNumber(ob.x) ||
+          !isFiniteNumber(ob.z) ||
+          !isFiniteNumber(ob.r) ||
+          ob.r <= 0
+        ) {
+          throw new SceneManifestError('Each navigation.obstacles entry requires finite x, z, and r > 0.');
+        }
+      }
+    }
   }
 
   return raw as unknown as SceneManifest;
@@ -274,22 +416,68 @@ export function parseSceneManifest(raw: unknown): SceneManifest {
 
 /**
  * Resolves a scene-relative path (including `../../shared/...`) against `/scenes/<sceneId>/`.
+ * Clamps and rejects directory traversal escaping `/scenes/<sceneId>/` and `/shared/` (Review M6).
  */
 export function resolveSceneAssetUrl(sceneId: string, relativePath: string): string {
-  if (/^(https?:)?\//.test(relativePath)) {
+  if (!isNonEmptyString(relativePath) || relativePath.includes('\0') || relativePath.includes('\\')) {
+    throw new SceneManifestError(`Invalid asset path: ${String(relativePath)}`);
+  }
+
+  // External HTTP(S) and protocol-relative URLs pass through unchanged
+  if (/^(https?:)?\/\//.test(relativePath)) {
     return relativePath;
   }
-  const baseSegments = ['scenes', sceneId];
+
+  // Root-relative URLs are normalized and checked against allowed /scenes/ or /shared/ roots
+  if (relativePath.startsWith('/')) {
+    const normalized: string[] = [];
+    for (const seg of relativePath.split('/')) {
+      if (!seg || seg === '.') continue;
+      if (seg === '..') {
+        if (normalized.length === 0) {
+          throw new SceneManifestError(`Path traversal outside root rejected: ${relativePath}`);
+        }
+        normalized.pop();
+      } else {
+        normalized.push(seg);
+      }
+    }
+    if (normalized[0] !== 'scenes' && normalized[0] !== 'shared') {
+      throw new SceneManifestError(
+        `Root-relative asset path must reside under /scenes/ or /shared/: ${relativePath}`,
+      );
+    }
+    return `/${normalized.join('/')}`;
+  }
+
+  if (!ID_REGEX.test(sceneId)) {
+    throw new SceneManifestError(`Invalid sceneId for asset resolution: ${sceneId}`);
+  }
+
+  const resolved = ['scenes', sceneId];
   const relSegments = relativePath.split('/');
-  const resolved = [...baseSegments];
   for (const seg of relSegments) {
     if (!seg || seg === '.') continue;
     if (seg === '..') {
+      if (resolved.length === 0) {
+        throw new SceneManifestError(
+          `Asset path traverses above allowed root: ${relativePath}`,
+        );
+      }
       resolved.pop();
     } else {
       resolved.push(seg);
     }
   }
+
+  const isInOwnScene = resolved[0] === 'scenes' && resolved[1] === sceneId && resolved.length >= 3;
+  const isInShared = resolved[0] === 'shared' && resolved.length >= 2;
+  if (!isInOwnScene && !isInShared) {
+    throw new SceneManifestError(
+      `Asset path escapes /scenes/${sceneId}/ and /shared/: ${relativePath}`,
+    );
+  }
+
   return `/${resolved.join('/')}`;
 }
 

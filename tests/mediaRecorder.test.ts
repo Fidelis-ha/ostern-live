@@ -36,16 +36,16 @@ describe('pickSupportedVideoMime (Bibel §10 recording)', () => {
     ]);
   });
 
-  it('falls back to generic WebM when no candidate is reported as supported', () => {
+  it('returns null when no candidate is reported as supported (Review N3)', () => {
     stubMediaRecorderSupport([]);
-    expect(pickSupportedVideoMime()).toBe('video/webm');
+    expect(pickSupportedVideoMime()).toBeNull();
   });
 
-  it('falls back to generic WebM when MediaRecorder or isTypeSupported is unavailable', () => {
+  it('returns null when MediaRecorder or isTypeSupported is unavailable (Review N3)', () => {
     vi.stubGlobal('MediaRecorder', undefined);
-    expect(pickSupportedVideoMime()).toBe('video/webm');
+    expect(pickSupportedVideoMime()).toBeNull();
 
     vi.stubGlobal('MediaRecorder', {});
-    expect(pickSupportedVideoMime()).toBe('video/webm');
+    expect(pickSupportedVideoMime()).toBeNull();
   });
 });

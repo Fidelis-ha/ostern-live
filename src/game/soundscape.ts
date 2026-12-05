@@ -278,13 +278,20 @@ export class CourtyardSoundscape {
   }
 
   private resolveAmbientUrl(filename: string): string {
-    if (/^(https?:)?\//.test(filename)) return filename;
     const id = this.sceneManifest?.id ?? 'hof-am-brunnen';
+    if (/^(https?:)?\//.test(filename)) {
+      return resolveSceneAssetUrl(id, filename);
+    }
     if (filename.includes('/')) {
       return resolveSceneAssetUrl(id, filename);
     }
     const prefix = this.sceneManifest?.legacy ? 'legacy/audio/ambient/' : 'audio/ambient/';
     return resolveSceneAssetUrl(id, `${prefix}${filename}`);
+  }
+
+  private resolveVoiceUrl(filename: string): string {
+    const id = this.sceneManifest?.id ?? 'hof-am-brunnen';
+    return resolveSceneAssetUrl(id, filename);
   }
 
   private loadBuffer(url: string): Promise<AudioBuffer> {
@@ -718,19 +725,32 @@ export class CourtyardSoundscape {
     const showSub = options?.overrideSubtitle !== false;
     const nowSec = this.clock.now();
 
-    // Load optional <id>.lipsync.json in parallel / cached
-    let lipsync: LipsyncData | null = null;
-    if (entry && voiceId) {
-      lipsync = await this.lipsyncCache.loadForAudioFile(voiceId, entry.file);
+    let resolvedVoiceUrl: string | null = null;
+    if (entry?.file) {
+      try {
+        resolvedVoiceUrl = this.resolveVoiceUrl(entry.file);
+      } catch (err) {
+        console.warn(`[Soundscape] Invalid voice asset path for ${voiceId}:`, err);
+      }
     }
 
-    if (entry && this.initialized) {
+    // Load optional <id>.lipsync.json in parallel / cached
+    let lipsync: LipsyncData | null = null;
+    if (entry && voiceId && resolvedVoiceUrl) {
+      try {
+        lipsync = await this.lipsyncCache.loadForAudioFile(voiceId, resolvedVoiceUrl);
+      } catch (err) {
+        console.warn(`[Soundscape] Lipsync load skipped for ${voiceId}:`, err);
+      }
+    }
+
+    if (entry && resolvedVoiceUrl && this.initialized) {
       try {
         const ctx = this.listener.context;
         if (ctx.state === 'suspended') {
           await ctx.resume();
         }
-        const buf = await this.loadBuffer(entry.file);
+        const buf = await this.loadBuffer(resolvedVoiceUrl);
         durationSec = buf.duration;
 
         const zNode = this.zoneNodes.get(zone) ?? this.zoneNodes.get('WaterTrough');
@@ -902,6 +922,8 @@ export class CourtyardSoundscape {
         fallbackZone: closestZone.zone,
         fallbackDurationSec: durSec,
         isOverhear: true,
+      }).catch((err) => {
+        console.warn('[Soundscape] Overhear Ink voice failed:', err);
       });
       return;
     }
@@ -913,7 +935,11 @@ export class CourtyardSoundscape {
     const entry = this.manifest.lines[vid];
     const durSec = entry ? entry.duration : 6.0;
     this.overhearCooldowns.set(closestZone.zone, nowSec + durSec + closestZone.pauseBetweenSec);
-    void this.playVoiceLine(vid, { isOverhear: true, fallbackZone: closestZone.zone });
+    void this.playVoiceLine(vid, { isOverhear: true, fallbackZone: closestZone.zone }).catch(
+      (err) => {
+        console.warn('[Soundscape] Overhear voice failed:', err);
+      },
+    );
   }
 
   public dispose(): void {
