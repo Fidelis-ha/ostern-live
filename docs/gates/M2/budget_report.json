@@ -1,0 +1,105 @@
+{
+  "budgets": {
+    "maxTrianglesTotal": 300000,
+    "maxTrianglesEnv": 150000,
+    "maxDrawCalls": 150,
+    "maxTextureMemoryMB": 180,
+    "maxPlayableBaseMB": 15,
+    "maxMediumTotalMB": 45
+  },
+  "files": [
+    {
+      "file": "public/scenes/hof-am-brunnen/env_low.glb",
+      "fileSizeMB": 7.26,
+      "triangles": 113105,
+      "drawCalls": 84,
+      "meshes": 71,
+      "nodes": 143,
+      "images": 59,
+      "ktx2Images": 59,
+      "gpuInstancedNodes": 11,
+      "textureMemoryMB": 10.66,
+      "extensions": [
+        "EXT_mesh_gpu_instancing",
+        "EXT_meshopt_compression",
+        "KHR_materials_clearcoat",
+        "KHR_materials_ior",
+        "KHR_materials_sheen",
+        "KHR_materials_specular",
+        "KHR_materials_transmission",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu",
+        "KHR_texture_transform"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": true,
+        "drawCallsMedium": true,
+        "textureMemoryMedium": true,
+        "playableBaseSize": true
+      }
+    },
+    {
+      "file": "public/scenes/hof-am-brunnen/env_med.glb",
+      "fileSizeMB": 9.64,
+      "triangles": 113105,
+      "drawCalls": 84,
+      "meshes": 71,
+      "nodes": 143,
+      "images": 59,
+      "ktx2Images": 59,
+      "gpuInstancedNodes": 11,
+      "textureMemoryMB": 21.91,
+      "extensions": [
+        "EXT_mesh_gpu_instancing",
+        "EXT_meshopt_compression",
+        "KHR_materials_clearcoat",
+        "KHR_materials_ior",
+        "KHR_materials_sheen",
+        "KHR_materials_specular",
+        "KHR_materials_transmission",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu",
+        "KHR_texture_transform"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": true,
+        "drawCallsMedium": true,
+        "textureMemoryMedium": true,
+        "playableBaseSize": true
+      }
+    },
+    {
+      "file": "public/scenes/hof-am-brunnen/env_high.glb",
+      "fileSizeMB": 24.28,
+      "triangles": 113105,
+      "drawCalls": 84,
+      "meshes": 71,
+      "nodes": 143,
+      "images": 59,
+      "ktx2Images": 59,
+      "gpuInstancedNodes": 11,
+      "textureMemoryMB": 70.89,
+      "extensions": [
+        "EXT_mesh_gpu_instancing",
+        "EXT_meshopt_compression",
+        "KHR_materials_clearcoat",
+        "KHR_materials_ior",
+        "KHR_materials_sheen",
+        "KHR_materials_specular",
+        "KHR_materials_transmission",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu",
+        "KHR_texture_transform"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": true,
+        "drawCallsMedium": true,
+        "textureMemoryMedium": true,
+        "playableBaseSize": false
+      }
+    }
+  ]
+}

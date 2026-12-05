@@ -28,12 +28,22 @@ describe('SceneManifest parser & asset URL resolvers', () => {
     expect(resolveSceneAssetUrl(manifest.id, '../../shared/hdri/morning_sky.hdr')).toBe(
       '/shared/hdri/morning_sky.hdr',
     );
+    expect(resolveEnvironmentAssetUrl(manifest, 'low')).toBe(
+      '/scenes/hof-am-brunnen/env_low.glb',
+    );
     expect(resolveEnvironmentAssetUrl(manifest, 'medium')).toBe(
-      '/scenes/hof-am-brunnen/legacy/innenhof.glb',
+      '/scenes/hof-am-brunnen/env_med.glb',
+    );
+    expect(resolveEnvironmentAssetUrl(manifest, 'high')).toBe(
+      '/scenes/hof-am-brunnen/env_high.glb',
     );
     expect(resolveEnvironmentAssetUrl(manifest, 'ultra')).toBe(
       resolveEnvironmentAssetUrl(manifest, 'high'),
     );
+    expect(resolveLightmapBaseUrl(manifest, 'medium')).toBe(
+      '/scenes/hof-am-brunnen/lightmaps/1k',
+    );
+    expect(manifest.environment.reflectionProbes).toHaveLength(2);
   });
 
   it('resolves tier-specific lightmaps and character tierAssets cleanly', () => {

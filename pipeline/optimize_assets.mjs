@@ -21,9 +21,36 @@ import { ALL_EXTENSIONS } from '@gltf-transform/extensions';
 import { dedup, prune, instance, meshopt, textureCompress } from '@gltf-transform/functions';
 
 const TIER_CONFIG = {
-  low: { suffix: 'low', maxTexSize: 512, etc1sQuality: 128, uastcLevel: 2 },
-  medium: { suffix: 'med', maxTexSize: 1024, etc1sQuality: 192, uastcLevel: 2 },
-  high: { suffix: 'high', maxTexSize: 2048, etc1sQuality: 224, uastcLevel: 3 },
+  low: {
+    suffix: 'low',
+    maxTexSize: 512,
+    normalMaxSize: 512,
+    mrMaxSize: 256,
+    aoMaxSize: 256,
+    etc1sQuality: 128,
+    uastcLevel: 2,
+    rdoLambda: 4.0,
+  },
+  medium: {
+    suffix: 'med',
+    maxTexSize: 1024,
+    normalMaxSize: 512,
+    mrMaxSize: 512,
+    aoMaxSize: 256,
+    etc1sQuality: 192,
+    uastcLevel: 2,
+    rdoLambda: 2.5,
+  },
+  high: {
+    suffix: 'high',
+    maxTexSize: 2048,
+    normalMaxSize: 1024,
+    mrMaxSize: 512,
+    aoMaxSize: 512,
+    etc1sQuality: 224,
+    uastcLevel: 2,
+    rdoLambda: 2.5,
+  },
 };
 
 function parseArgs(argv) {
@@ -106,20 +133,39 @@ async function optimizeTier(inputPath, outPath, tierName, cfg, toktxBin, skipKtx
       keepLeaves: true,
       propertyTypes: ['TEXTURE', 'MATERIAL', 'MESH'],
     }),
-    instance({ min: 2 }),
   ];
 
-  // Resize textures to tier max resolution if sharp is available
+  // Resize textures per material slot if sharp is available; otherwise fall back to slot-aware gltf-transform CLI resize
+  let resizedInJs = false;
   try {
     const sharpMod = await import('sharp');
     transforms.push(
       textureCompress({
         encoder: sharpMod.default,
+        slots: /^(occlusionTexture)$/,
+        resize: [cfg.aoMaxSize, cfg.aoMaxSize],
+      }),
+      textureCompress({
+        encoder: sharpMod.default,
+        slots: /^(metallicRoughnessTexture)$/,
+        resize: [cfg.mrMaxSize, cfg.mrMaxSize],
+      }),
+      textureCompress({
+        encoder: sharpMod.default,
+        slots: /^(normalTexture)$/,
+        resize: [cfg.normalMaxSize, cfg.normalMaxSize],
+      }),
+      textureCompress({
+        encoder: sharpMod.default,
+        slots: /^(baseColorTexture|emissiveTexture)$/,
         resize: [cfg.maxTexSize, cfg.maxTexSize],
       }),
     );
+    resizedInJs = true;
   } catch {
-    console.warn(`[${tierName}] sharp not installed; texture resize will be handled by gltf-transform CLI if available.`);
+    console.log(
+      `[${tierName}] Using slot-aware gltf-transform CLI resize (albedo=${cfg.maxTexSize}, normal=${cfg.normalMaxSize}, mr=${cfg.mrMaxSize}, ao=${cfg.aoMaxSize}).`,
+    );
   }
 
   if (meshoptEncoder && (skipKtx2 || !toktxBin)) {
@@ -127,6 +173,75 @@ async function optimizeTier(inputPath, outPath, tierName, cfg, toktxBin, skipKtx
   }
 
   await doc.transform(...transforms);
+
+  // GPU-instance repeated static meshes (e.g. PROP_*) even when separate skinned/animated nodes (ANIMAL_*) exist in the GLB
+  {
+    const root = doc.getRoot();
+    const animatedOrSkinnedNodes = new Set();
+    for (const anim of root.listAnimations()) {
+      for (const ch of anim.listChannels()) {
+        const tgt = ch.getTargetNode();
+        if (tgt) animatedOrSkinnedNodes.add(tgt);
+      }
+    }
+    for (const n of root.listNodes()) {
+      if (n.getSkin()) animatedOrSkinnedNodes.add(n);
+    }
+    const meshNodeCounts = new Map();
+    for (const n of root.listNodes()) {
+      const m = n.getMesh();
+      if (m) meshNodeCounts.set(m, (meshNodeCounts.get(m) ?? 0) + 1);
+    }
+    let hasAnimatedDuplicateMesh = false;
+    for (const n of animatedOrSkinnedNodes) {
+      const m = n.getMesh();
+      if (m && (meshNodeCounts.get(m) ?? 0) >= 2) {
+        hasAnimatedDuplicateMesh = true;
+        break;
+      }
+    }
+    if (!hasAnimatedDuplicateMesh) {
+      const origListAnimations = root.listAnimations.bind(root);
+      root.listAnimations = () => [];
+      try {
+        await doc.transform(instance({ min: 2 }));
+      } finally {
+        root.listAnimations = origListAnimations;
+      }
+    } else {
+      console.warn(`[${tierName}] Skipping GPU instancing because an animated/skinned node shares a duplicated mesh.`);
+    }
+  }
+
+  // Tag exclusive data textures by slot so gltf-transform CLI can resize AO / Roughness / Normal independently
+  if (!resizedInJs && !skipKtx2 && toktxBin) {
+    const albedoSet = new Set();
+    const normalSet = new Set();
+    const mrSet = new Set();
+    const aoSet = new Set();
+    for (const mat of doc.getRoot().listMaterials()) {
+      const bc = mat.getBaseColorTexture();
+      const em = mat.getEmissiveTexture();
+      const nr = mat.getNormalTexture();
+      const mr = mat.getMetallicRoughnessTexture();
+      const ao = mat.getOcclusionTexture();
+      if (bc) albedoSet.add(bc);
+      if (em) albedoSet.add(em);
+      if (nr) normalSet.add(nr);
+      if (mr) mrSet.add(mr);
+      if (ao) aoSet.add(ao);
+    }
+    for (const tex of doc.getRoot().listTextures()) {
+      const n = tex.getName() || 'tex';
+      if (aoSet.has(tex) && !albedoSet.has(tex) && !normalSet.has(tex) && !mrSet.has(tex)) {
+        if (!n.startsWith('__ao__')) tex.setName(`__ao__${n}`);
+      } else if (mrSet.has(tex) && !albedoSet.has(tex) && !normalSet.has(tex)) {
+        if (!n.startsWith('__mr__')) tex.setName(`__mr__${n}`);
+      } else if (normalSet.has(tex) && !albedoSet.has(tex)) {
+        if (!n.startsWith('__nor__')) tex.setName(`__nor__${n}`);
+      }
+    }
+  }
 
   const tmpMid = skipKtx2 || !toktxBin ? outPath : outPath.replace(/\.glb$/i, '.pre_ktx2.glb');
   await io.write(tmpMid, doc);
@@ -138,13 +253,32 @@ async function optimizeTier(inputPath, outPath, tierName, cfg, toktxBin, skipKtx
       ? { PATH: `${toktxDir}${pathSep}${process.env.PATH || ''}` }
       : {};
 
+    let ktxInput = tmpMid;
+    const tmpResizedFiles = [];
+    if (!resizedInJs) {
+      const steps = [
+        { tag: 'ao', pattern: '__ao__*', size: cfg.aoMaxSize },
+        { tag: 'mr', pattern: '__mr__*', size: cfg.mrMaxSize },
+        { tag: 'nor', pattern: '__nor__*', size: cfg.normalMaxSize },
+        { tag: 'all', pattern: null, size: cfg.maxTexSize },
+      ];
+      for (const st of steps) {
+        const nextOut = outPath.replace(/\.glb$/i, `.rs_${st.tag}.glb`);
+        const cliArgs = ['resize', ktxInput, nextOut, '--width', String(st.size), '--height', String(st.size)];
+        if (st.pattern) cliArgs.push('--pattern', st.pattern);
+        runGltfTransformCli(cliArgs, envWithToktx);
+        tmpResizedFiles.push(nextOut);
+        ktxInput = nextOut;
+      }
+    }
+
     const tmpUastc = outPath.replace(/\.glb$/i, '.uastc_tmp.glb');
     const tmpEtc1s = outPath.replace(/\.glb$/i, '.etc1s_tmp.glb');
     // 1. UASTC (+ RDO + Zstd) for non-color data maps: normal, occlusion & metallicRoughness (Bibel §2 / DEC-004)
     runGltfTransformCli(
       [
         'uastc',
-        tmpMid,
+        ktxInput,
         tmpUastc,
         '--slots',
         '{normalTexture,occlusionTexture,metallicRoughnessTexture}',
@@ -152,7 +286,7 @@ async function optimizeTier(inputPath, outPath, tierName, cfg, toktxBin, skipKtx
         String(cfg.uastcLevel),
         '--rdo',
         '--rdo-lambda',
-        '1.5',
+        String(cfg.rdoLambda ?? 2.0),
         '--zstd',
         '18',
       ],
@@ -175,6 +309,7 @@ async function optimizeTier(inputPath, outPath, tierName, cfg, toktxBin, skipKtx
     runGltfTransformCli(['meshopt', tmpEtc1s, outPath, '--level', 'medium'], envWithToktx);
 
     fs.rmSync(tmpMid, { force: true });
+    for (const f of tmpResizedFiles) fs.rmSync(f, { force: true });
     fs.rmSync(tmpUastc, { force: true });
     fs.rmSync(tmpEtc1s, { force: true });
   } else if (!skipKtx2 && !toktxBin) {

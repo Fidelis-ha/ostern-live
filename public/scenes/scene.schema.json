@@ -72,6 +72,45 @@
           "type": "string",
           "minLength": 1
         },
+        "lightingConfig": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lightProbeSH": {
+          "type": "array",
+          "minItems": 9,
+          "maxItems": 9,
+          "items": {
+            "type": "array",
+            "items": { "type": "number" },
+            "minItems": 3,
+            "maxItems": 3
+          }
+        },
+        "reflectionProbes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "position": {
+                "type": "array",
+                "items": { "type": "number" },
+                "minItems": 3,
+                "maxItems": 3
+              },
+              "poi": { "type": "string", "minLength": 1 },
+              "texture": { "type": "string", "minLength": 1 },
+              "resolution": { "type": "integer", "minimum": 32, "maximum": 2048 },
+              "targets": {
+                "type": "array",
+                "items": { "type": "string", "minLength": 1 }
+              }
+            }
+          }
+        },
         "sun": {
           "type": "object",
           "additionalProperties": false,

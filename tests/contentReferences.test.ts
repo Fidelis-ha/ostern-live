@@ -100,26 +100,42 @@ describe('Content reference integrity (Bibel §5, §9, §10)', () => {
     }
   });
 
-  it('matches every authored character/clip against the legacy environment GLB', () => {
-    const glb = readGlbJson(
-      publicFileForUrl(resolveSceneAssetUrl(scene.id, scene.environment.tiers.medium)),
-    );
-    const nodeNames = new Set((glb.nodes ?? []).map((node) => node.name).filter(Boolean));
-    const clipNames = new Set((glb.animations ?? []).map((clip) => clip.name).filter(Boolean));
+  it('matches every authored character/clip against its character GLB and POIs against environment GLB', () => {
+    const glbCache = new Map<string, { nodes: Set<string>; clips: Set<string> }>();
+    const loadGlbIndex = (relAsset: string) => {
+      const fullPath = publicFileForUrl(resolveSceneAssetUrl(scene.id, relAsset));
+      if (!glbCache.has(fullPath)) {
+        const glb = readGlbJson(fullPath);
+        glbCache.set(fullPath, {
+          nodes: new Set((glb.nodes ?? []).map((node) => node.name).filter(Boolean)),
+          clips: new Set((glb.animations ?? []).map((clip) => clip.name).filter(Boolean)),
+        });
+      }
+      return glbCache.get(fullPath)!;
+    };
 
-    expect(nodeNames.size).toBeGreaterThan(100);
-    expect(clipNames.size).toBeGreaterThan(0);
+    const envIndex = loadGlbIndex(scene.environment.tiers.medium);
+    expect(envIndex.nodes.size).toBeGreaterThan(100);
+    expect(envIndex.clips.size).toBeGreaterThan(0);
 
     for (const character of scene.characters) {
-      expect(nodeNames.has(character.id), `Missing character node: ${character.id}`).toBe(true);
+      const charIndex = loadGlbIndex(character.asset);
       expect(
-        clipNames.has(character.defaultClip),
-        `Missing default clip "${character.defaultClip}" for ${character.id}`,
+        charIndex.nodes.has(character.id),
+        `Missing character node: ${character.id} in ${character.asset}`,
+      ).toBe(true);
+      expect(
+        charIndex.clips.has(character.defaultClip),
+        `Missing default clip "${character.defaultClip}" for ${character.id} in ${character.asset}`,
+      ).toBe(true);
+      expect(
+        envIndex.nodes.has(character.spawn),
+        `Missing character spawn POI "${character.spawn}" for ${character.id} in environment GLB`,
       ).toBe(true);
     }
 
     for (const zone of scene.zones) {
-      expect(nodeNames.has(zone.poi), `Missing zone POI node: ${zone.poi}`).toBe(true);
+      expect(envIndex.nodes.has(zone.poi), `Missing zone POI node: ${zone.poi}`).toBe(true);
     }
   });
 

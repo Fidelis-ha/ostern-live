@@ -1,0 +1,205 @@
+{
+  "lightmapScale": 4.5,
+  "reflectionProbe": "/scenes/hof-am-brunnen/probes/trough_reflection_probe.ktx2",
+  "wellReflectionProbe": "/scenes/hof-am-brunnen/probes/well_reflection_probe.ktx2",
+  "waterRippleCenter": [
+    1.0674,
+    0.4629,
+    1.3501
+  ],
+  "troughProbePosition": [
+    1.1551,
+    0.6249,
+    1.2012
+  ],
+  "wellProbePosition": [
+    -0.3,
+    0.93,
+    -5.6
+  ],
+  "atlases": {
+    "lm_ground_hero": [
+      "ENV_CourtyardWell",
+      "ENV_Ground",
+      "ENV_GroundStones",
+      "ENV_Stairs_West",
+      "ENV_WaterTrough",
+      "ENV_WellTimber"
+    ],
+    "lm_west": [
+      "ENV_West_WeatheredTimber",
+      "ENV_West_DustyEarth",
+      "ENV_West_ClayPlaster",
+      "ENV_West_DimInterior",
+      "ENV_West_Limestone",
+      "ENV_West_LimeMortar"
+    ],
+    "lm_east": [
+      "ENV_East_WeatheredTimber",
+      "ENV_East_DustyEarth",
+      "ENV_East_ClayPlaster",
+      "ENV_East_DimInterior",
+      "ENV_East_Limestone",
+      "ENV_East_LimeMortar"
+    ],
+    "lm_north_south": [
+      "ENV_NorthSouth_Limestone",
+      "ENV_NorthSouth_WeatheredTimber",
+      "ENV_NorthSouth_DustyEarth",
+      "ENV_NorthSouth_ClayPlaster",
+      "ENV_NorthSouth_DimInterior",
+      "ENV_NorthSouth_LimeMortar",
+      "ENV_South_AlleyFloor",
+      "ENV_South_AlleyEndWall"
+    ]
+  },
+  "sun": {
+    "positionDirection": [
+      0.34,
+      0.8511,
+      0.4
+    ],
+    "intensity": 5.4,
+    "color": "#fffaf0"
+  },
+  "lightProbeSH": [
+    [
+      1.65,
+      1.55707,
+      1.5019
+    ],
+    [
+      -0.39283,
+      -0.01859,
+      0.54586
+    ],
+    [
+      -0.17429,
+      -0.13635,
+      -0.10082
+    ],
+    [
+      -0.40487,
+      -0.24382,
+      -0.02979
+    ],
+    [
+      0.406,
+      0.43736,
+      0.48214
+    ],
+    [
+      -0.08027,
+      -0.08417,
+      -0.08131
+    ],
+    [
+      -0.17308,
+      -0.23203,
+      -0.32351
+    ],
+    [
+      0.07508,
+      0.05076,
+      0.0431
+    ],
+    [
+      -0.27401,
+      -0.35666,
+      -0.513
+    ]
+  ],
+  "camera": {
+    "position": [
+      -0.3,
+      1.62,
+      6.55
+    ],
+    "target": [
+      -0.0211,
+      1.4201,
+      1.5618
+    ],
+    "fovVerticalDeg": 68.0,
+    "eyeHeight": 1.62
+  },
+  "cameras": {
+    "CAM_Gate_1": {
+      "position": [
+        -0.3,
+        1.62,
+        6.55
+      ],
+      "target": [
+        -0.0211,
+        1.4201,
+        1.5618
+      ],
+      "fovVerticalDeg": 68.0,
+      "eyeHeight": 1.62
+    },
+    "CAM_Gate_2": {
+      "position": [
+        -0.42,
+        1.98,
+        5.05
+      ],
+      "target": [
+        -0.0919,
+        1.4356,
+        0.0906
+      ],
+      "fovVerticalDeg": 68.0,
+      "eyeHeight": 1.62
+    },
+    "CAM_Gate_3": {
+      "position": [
+        -1.8,
+        1.62,
+        -1.8
+      ],
+      "target": [
+        1.5633,
+        1.6452,
+        -5.4997
+      ],
+      "fovVerticalDeg": 68.0,
+      "eyeHeight": 1.62
+    },
+    "CAM_Gate_4": {
+      "position": [
+        1.2,
+        1.62,
+        -0.1
+      ],
+      "target": [
+        -2.704,
+        1.6825,
+        -3.2232
+      ],
+      "fovVerticalDeg": 68.0,
+      "eyeHeight": 1.62
+    },
+    "CAM_Gate_5": {
+      "position": [
+        -0.15,
+        1.62,
+        -8.2
+      ],
+      "target": [
+        -0.0566,
+        1.5873,
+        -3.201
+      ],
+      "fovVerticalDeg": 68.0,
+      "eyeHeight": 1.62
+    }
+  },
+  "messengerSpawn": [
+    0.02,
+    0.0,
+    1.05
+  ],
+  "messengerRotYDeg": -32.0,
+  "messengerAssetBase": "messenger_master"
+}

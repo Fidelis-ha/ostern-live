@@ -49,6 +49,7 @@ interface CameraPreset {
 interface LightingManifest {
   lightmapScale: number;
   reflectionProbe?: string;
+  wellReflectionProbe?: string;
   waterRippleCenter?: [number, number, number];
   messengerAssetBase?: string;
   atlases: Record<string, string[]>;
@@ -59,6 +60,7 @@ interface LightingManifest {
   };
   lightProbeSH: number[][];
   camera: CameraPreset;
+  cameras?: Record<string, CameraPreset>;
   headCloseupCamera?: CameraPreset;
   messengerSpawn?: [number, number, number];
   messengerRotYDeg?: number;
@@ -95,6 +97,8 @@ declare global {
 }
 
 const params = new URLSearchParams(window.location.search);
+const sceneMode = params.get('scene') === 'm2' ? 'm2' : 'spike';
+const camParam = params.get('cam') ?? '';
 const initialView = (params.get('view') === 'closeup' ? 'closeup' : 'courtyard') as 'courtyard' | 'closeup';
 const initialTier = (
   params.get('tier') === 'low' || params.get('tier') === 'medium' || params.get('tier') === 'high'
@@ -105,7 +109,7 @@ const initialTier = (
 ) as 'low' | 'medium' | 'high';
 const forceWebGL = params.get('backend') === 'webgl2';
 const hideHud = params.get('hud') === '0';
-const hideNpcInCourtyard = params.get('hideNpc') === '1';
+const hideNpcInCourtyard = params.get('hideNpc') === '1' || (sceneMode === 'm2' && params.get('showNpc') !== '1');
 
 const TIER_PATHS: Record<'low' | 'medium' | 'high', { suffix: string; lmDir: string }> = {
   low: { suffix: 'low', lmDir: '512' },
@@ -153,8 +157,12 @@ async function main(): Promise<void> {
     (renderer.backend as { isWebGPUBackend?: boolean }).isWebGPUBackend === true ? 'WebGPU' : 'WebGL2-Fallback';
 
   // 2. Load calibrated scene lighting manifest
-  const manifestRes = await fetch('/scenes/hof-am-brunnen/spike/lighting.json');
-  if (!manifestRes.ok) throw new Error(`Failed to load lighting.json (${manifestRes.status})`);
+  const manifestUrl =
+    sceneMode === 'm2'
+      ? '/scenes/hof-am-brunnen/lighting.json'
+      : '/scenes/hof-am-brunnen/spike/lighting.json';
+  const manifestRes = await fetch(manifestUrl);
+  if (!manifestRes.ok) throw new Error(`Failed to load ${manifestUrl} (${manifestRes.status})`);
   const lighting = (await manifestRes.json()) as LightingManifest;
 
   const scene = new THREE.Scene();
@@ -225,23 +233,30 @@ async function main(): Promise<void> {
   gltfLoader.setMeshoptDecoder(MeshoptDecoder);
 
   const tierCfg = TIER_PATHS[initialTier];
-  const lmBase = `/scenes/hof-am-brunnen/spike/lightmaps/${tierCfg.lmDir}`;
+  const sceneBase = sceneMode === 'm2' ? '/scenes/hof-am-brunnen' : '/scenes/hof-am-brunnen/spike';
+  const lmBase = `${sceneBase}/lightmaps/${tierCfg.lmDir}`;
   const npcAssetBase = lighting.messengerAssetBase ?? 'messenger_master';
-  const probeUrl = lighting.reflectionProbe ?? '/scenes/hof-am-brunnen/spike/trough_reflection_probe.ktx2';
+  const probeUrl = lighting.reflectionProbe ?? `${sceneBase}/trough_reflection_probe.ktx2`;
+  const wellProbeUrl = lighting.wellReflectionProbe ?? null;
 
-  const [lmGroundTrough, lmFacade, reflectionProbeTex, envGltf, npcGltf] = await Promise.all([
-    ktx2Loader.loadAsync(`${lmBase}/lm_ground_trough.ktx2`),
-    ktx2Loader.loadAsync(`${lmBase}/lm_facade.ktx2`),
+  const atlasNames = Object.keys(lighting.atlases ?? {});
+  const [atlasList, reflectionProbeTex, wellProbeTex, envGltf, npcGltf] = await Promise.all([
+    Promise.all(
+      atlasNames.map(async (atlasName) => {
+        const tex = await ktx2Loader.loadAsync(`${lmBase}/${atlasName}.ktx2`);
+        tex.colorSpace = THREE.SRGBColorSpace;
+        tex.flipY = false;
+        tex.needsUpdate = true;
+        return [atlasName, tex] as const;
+      }),
+    ),
     ktx2Loader.loadAsync(probeUrl),
-    gltfLoader.loadAsync(`/scenes/hof-am-brunnen/spike/env_${tierCfg.suffix}.glb`),
-    gltfLoader.loadAsync(`/scenes/hof-am-brunnen/spike/${npcAssetBase}_${tierCfg.suffix}.glb`),
+    wellProbeUrl ? ktx2Loader.loadAsync(wellProbeUrl) : Promise.resolve(null),
+    gltfLoader.loadAsync(`${sceneBase}/env_${tierCfg.suffix}.glb`),
+    hideNpcInCourtyard
+      ? Promise.resolve(null)
+      : gltfLoader.loadAsync(`/scenes/hof-am-brunnen/spike/${npcAssetBase}_${tierCfg.suffix}.glb`),
   ]);
-
-  for (const lmTex of [lmGroundTrough, lmFacade]) {
-    lmTex.colorSpace = THREE.SRGBColorSpace;
-    lmTex.flipY = false;
-    lmTex.needsUpdate = true;
-  }
 
   reflectionProbeTex.colorSpace = THREE.SRGBColorSpace;
   reflectionProbeTex.flipY = false;
@@ -249,25 +264,37 @@ async function main(): Promise<void> {
   reflectionProbeTex.wrapT = THREE.ClampToEdgeWrapping;
   reflectionProbeTex.needsUpdate = true;
 
+  const activeWellProbe = wellProbeTex ?? reflectionProbeTex;
+  if (wellProbeTex) {
+    wellProbeTex.colorSpace = THREE.SRGBColorSpace;
+    wellProbeTex.flipY = false;
+    wellProbeTex.wrapS = THREE.RepeatWrapping;
+    wellProbeTex.wrapT = THREE.ClampToEdgeWrapping;
+    wellProbeTex.needsUpdate = true;
+  }
+
   // Map mesh/object names to their lightmap atlas
   const objectToAtlas = new Map<string, THREE.Texture>();
-  for (const objName of lighting.atlases.lm_ground_trough ?? []) {
-    objectToAtlas.set(objName, lmGroundTrough);
-  }
-  for (const objName of lighting.atlases.lm_facade ?? []) {
-    objectToAtlas.set(objName, lmFacade);
+  const atlasTexMap = new Map<string, THREE.Texture>(atlasList);
+  for (const [atlasName, objNames] of Object.entries(lighting.atlases ?? {})) {
+    const tex = atlasTexMap.get(atlasName);
+    if (!tex) continue;
+    for (const objName of objNames) {
+      objectToAtlas.set(objName, tex);
+    }
   }
 
   const lmScaleNode = float(lighting.lightmapScale);
   const noLightsNode = lights([]);
 
-  // Exact equirectangular orientation mapping for Blender Cycles baked local reflection probe (flipY=false):
-  // In probe PNG: u=0.5 is Three.js -Z (limestone facade), u=0.75 is +X (sun), u=0.25 is -X (pitcher), v=0 is +Y (sky)!
-  // Three.js equirectUV(d) computes u = atan2(d.z, d.x)/(2pi)+0.5, v = asin(d.y)/pi+0.5
-  // Passing d = vec3(-R.z, -R.y, R.x) aligns all 6 cardinal directions 1:1!
+  // Exact equirectangular orientation mapping for Blender Cycles baked local reflection probes (flipY=false):
   const sampleLocalProbe = (reflDir: ReturnType<typeof vec3>) => {
     const probeDir = vec3(reflDir.z.negate(), reflDir.y.negate(), reflDir.x);
     return texture(reflectionProbeTex, equirectUV(probeDir)).rgb;
+  };
+  const sampleWellProbe = (reflDir: ReturnType<typeof vec3>) => {
+    const probeDir = vec3(reflDir.z.negate(), reflDir.y.negate(), reflDir.x);
+    return texture(activeWellProbe, equirectUV(probeDir)).rgb;
   };
 
   function resolveEnvAtlas(obj: THREE.Object3D): THREE.Texture | null {
@@ -293,9 +320,14 @@ async function main(): Promise<void> {
 
   envGltf.scene.traverse((child) => {
     if (!(child instanceof THREE.Mesh)) return;
+    if (child.name.startsWith('NAV_') || child.name.startsWith('COL_')) {
+      child.visible = false;
+      return;
+    }
     const geom = child.geometry as THREE.BufferGeometry;
     const triCount = geom.index ? geom.index.count / 3 : (geom.attributes.position?.count ?? 0) / 3;
-    envTriangles += triCount;
+    const instCount = child instanceof THREE.InstancedMesh ? child.count : 1;
+    envTriangles += triCount * instCount;
 
     const srcMat = child.material as THREE.MeshStandardMaterial;
     const matName = srcMat?.name ?? '';
@@ -344,14 +376,24 @@ async function main(): Promise<void> {
       return;
     }
 
-    // 5b. Trough Water Surface -> Pure TSL Local Reflection Probe + Mineral-Dark Depth (#404746) + Animated Ripples!
-    if (matName.includes('Water') || child.name.includes('WaterSurface')) {
+    // 5b. Trough & Well Water Surfaces -> Pure TSL Local Reflection Probes + Mineral-Dark Depth + Animated Ripples!
+    if (
+      matName.includes('TroughWater') ||
+      matName.includes('WellWater') ||
+      child.name.includes('WaterTrough_Surface') ||
+      child.name.includes('WaterSurface') ||
+      child.name.includes('CourtyardWell_Water') ||
+      child.name.includes('Well_Water')
+    ) {
+      const isWellWater = child.name.includes('Well_Water') || child.name.includes('CourtyardWell_Water');
       const waterMat = new MeshStandardNodeMaterial({
         roughness: 0.025,
         metalness: 0.0,
       });
       const distRipple = length(positionWorld.xz.sub(rippleCenterXZ));
-      const ringWave = sin(distRipple.mul(62.0).sub(time.mul(5.2))).mul(exp(distRipple.negate().mul(3.4)));
+      const ringWave = isWellWater
+        ? float(0.0)
+        : sin(distRipple.mul(62.0).sub(time.mul(5.2))).mul(exp(distRipple.negate().mul(3.4)));
       const microWave = mx_noise_float(
         positionWorld.mul(10.5).add(vec3(time.mul(0.40), 0.0, time.mul(-0.30))),
       ).sub(0.5);
@@ -363,15 +405,14 @@ async function main(): Promise<void> {
 
       const viewI = positionWorld.sub(cameraPosition).normalize();
       const reflDir = reflect(viewI, waveN);
-      const probeReflect = sampleLocalProbe(reflDir);
+      const probeReflect = isWellWater ? sampleWellProbe(reflDir) : sampleLocalProbe(reflDir);
 
-      // Schlick Fresnel (water IOR 1.333 -> crisp dark mineral water looking steeply down, bright sky/facade at grazing angles!)
+      // Schlick Fresnel (water IOR 1.333)
       const ndv = clamp(max(dot(viewI.negate(), waveN), 0.0), 0.0, 1.0);
       const fresnel = clamp(float(0.06).add(float(0.94).mul(pow(float(1.0).sub(ndv), 3.6))), 0.06, 0.92);
 
-      // Mineral-dark shaded trough water (#404746 target appearance under sky reflection)
-      const deepWater = color(0x131d1c);
-      const impactFoam = exp(distRipple.negate().mul(22.0)).mul(0.45);
+      const deepWater = isWellWater ? color(0x0c1415) : color(0x131d1c);
+      const impactFoam = isWellWater ? float(0.0) : exp(distRipple.negate().mul(22.0)).mul(0.45);
       const rippleGlint = clamp(ringWave, 0.0, 1.0).mul(0.16);
       const sunGlint = pow(clamp(dot(reflect(sunDirNode.negate(), waveN), viewI.negate()), 0.0, 1.0), 96.0).mul(1.1);
 
@@ -416,7 +457,9 @@ async function main(): Promise<void> {
         envNodeMat.normalNode = normalMap(texture(srcMat.normalMap, uv0), vec2(1.05, 1.05));
       }
 
-      const lmIrr = texture(atlasTex, uv1).rgb.mul(lmScaleNode);
+      const isDimInterior = matName.includes('DimInterior') || child.name.includes('DimInterior') || child.name.includes('Interior');
+      const bounceFloor = isDimInterior ? vec3(0.028, 0.026, 0.024) : vec3(0.145, 0.140, 0.132);
+      const lmIrr = texture(atlasTex, uv1).rgb.mul(lmScaleNode).add(bounceFloor);
 
       const nDotLDetail = clamp(dot(transformedNormalWorld, sunDirNode), 0.12, 1.35);
       const nDotLGeom = clamp(dot(normalWorld, sunDirNode), 0.24, 1.05);
@@ -455,62 +498,91 @@ async function main(): Promise<void> {
       return;
     }
 
-    // 5d. Dynamic / Foreground PROPS (Pitcher, Woven Straw Baskets, Debris, Spout) -> TSL + Baked Object-AO + Real-Time Shadow!
-    const propMat = new MeshStandardNodeMaterial({
-      roughness: srcMat.roughness ?? 0.84,
-      metalness: srcMat.metalness ?? 0.0,
-      side: child.name.includes('Basket') || child.name.includes('Straw') || child.name.includes('Tuft')
-        ? THREE.DoubleSide
-        : THREE.FrontSide,
-    });
-    const uv0 = uv(0);
-    let pCol = srcMat.map ? texture(srcMat.map, uv0).rgb : color(srcMat.color ?? 0x9b745a);
-
-    // Evaluate baked in-situ Object-AO occlusionTexture on UV0!
-    if (srcMat.aoMap) {
-      const aoVal = texture(srcMat.aoMap, uv0).r;
-      propMat.aoNode = aoVal;
-      pCol = pCol.mul(mix(float(0.44), float(1.0), aoVal));
-      aoMaterialsWired++;
-    }
-
-    if (hasVertexColor) {
-      const vc = attribute('color', 'vec3');
-      const cavityAO = mix(float(0.32), float(1.0), smoothstep(float(0.08), float(0.65), vc.z));
-      pCol = pCol.mul(cavityAO);
-      pCol = mix(pCol, color(0x2b221b), clamp(vc.y.mul(0.35), 0.0, 0.55));
-      if (matName.includes('Terracotta')) {
-        const baseR = srcMat.roughnessMap ? texture(srcMat.roughnessMap, uv0).g : float(0.80);
-        propMat.roughnessNode = clamp(baseR.sub(vc.y.mul(0.48)), 0.16, 0.92);
+    // 5d. Dynamic / Foreground PROPS & ANIMALS -> TSL + Baked Object-AO + Real-Time Shadow!
+    const convertPropMat = (sMat: THREE.MeshStandardMaterial): THREE.Material => {
+      const mNm = sMat?.name ?? '';
+      const isDouble =
+        child.name.includes('Basket') ||
+        child.name.includes('Straw') ||
+        child.name.includes('Tuft') ||
+        child.name.includes('Cloth') ||
+        child.name.includes('Canopy') ||
+        child.name.includes('Foliage') ||
+        child.name.includes('Shavings') ||
+        sMat.side === THREE.DoubleSide;
+      const propMat = new MeshStandardNodeMaterial({
+        roughness: sMat.roughness ?? 0.84,
+        metalness: sMat.metalness ?? 0.0,
+        side: isDouble ? THREE.DoubleSide : THREE.FrontSide,
+      });
+      const uv0 = uv(0);
+      let pCol = sMat.map ? texture(sMat.map, uv0).rgb : color(sMat.color ?? 0x9b745a);
+      if (sMat.map && sMat.color && (sMat.color.r < 0.99 || sMat.color.g < 0.99 || sMat.color.b < 0.99)) {
+        pCol = pCol.mul(color(sMat.color));
       }
-    } else if (srcMat.roughnessMap) {
-      propMat.roughnessNode = texture(srcMat.roughnessMap, uv0).g;
-    }
 
-    propMat.colorNode = pCol;
-    if (srcMat.normalMap) {
-      propMat.normalNode = normalMap(texture(srcMat.normalMap, uv0), vec2(0.88, 0.88));
-    }
+      // Evaluate baked in-situ Object-AO occlusionTexture on UV0!
+      if (sMat.aoMap) {
+        const aoVal = texture(sMat.aoMap, uv0).r;
+        propMat.aoNode = aoVal;
+        pCol = pCol.mul(mix(float(0.48), float(1.0), aoVal));
+        aoMaterialsWired++;
+      }
 
-    // Hero foreground props cast & receive real-time shadows within the local 3.6m sun shadow frustum
+      if (hasVertexColor && !child.name.includes('ANIMAL_')) {
+        const vc = attribute('color', 'vec3');
+        const cavityAO = mix(float(0.32), float(1.0), smoothstep(float(0.08), float(0.65), vc.z));
+        pCol = pCol.mul(cavityAO);
+        pCol = mix(pCol, color(0x2b221b), clamp(vc.y.mul(0.35), 0.0, 0.55));
+        if (mNm.includes('Terracotta')) {
+          const baseR = sMat.roughnessMap ? texture(sMat.roughnessMap, uv0).g : float(0.80);
+          propMat.roughnessNode = clamp(baseR.sub(vc.y.mul(0.48)), 0.16, 0.92);
+        }
+      } else if (sMat.roughnessMap) {
+        propMat.roughnessNode = texture(sMat.roughnessMap, uv0).g;
+      }
+
+      propMat.colorNode = pCol;
+      if (sMat.normalMap) {
+        propMat.normalNode = normalMap(texture(sMat.normalMap, uv0), vec2(0.85, 0.85));
+      }
+      return propMat;
+    };
+
     if (
       child.name.includes('Pitcher') ||
       child.name.includes('Basket') ||
-      child.name.includes('WaterSpout')
+      child.name.includes('WaterSpout') ||
+      child.name.includes('ANIMAL_')
     ) {
       child.castShadow = true;
       child.receiveShadow = true;
     }
-    child.material = propMat;
+    if (Array.isArray(child.material)) {
+      child.material = child.material.map((m) => convertPropMat(m as THREE.MeshStandardMaterial));
+    } else {
+      child.material = convertPropMat(child.material as THREE.MeshStandardMaterial);
+    }
   });
 
   scene.add(envGltf.scene);
 
-  // 6. Place & Convert Full Realistic Master Character NPC_Messenger to Hero TSL NodeMaterials!
+  // Start embedded env animations (ANIMAL_Goat Goat_Idle, ANIMAL_Chicken_* Chicken_Peck)
+  let envMixer: THREE.AnimationMixer | null = null;
+  if (envGltf.animations && envGltf.animations.length > 0) {
+    envMixer = new THREE.AnimationMixer(envGltf.scene);
+    for (const clip of envGltf.animations) {
+      envMixer.clipAction(clip).play();
+    }
+    envMixer.update(0.0);
+  }
+
+  // 6. Optional Master Character NPC_Messenger
+  let npcMixer: THREE.AnimationMixer | null = null;
+  if (npcGltf) {
   npcGltf.scene.position.copy(npcSpawnVec);
   npcGltf.scene.rotation.y = THREE.MathUtils.degToRad(lighting.messengerRotYDeg ?? -24.0);
 
-  let npcMixer: THREE.AnimationMixer | null = null;
   if (npcGltf.animations && npcGltf.animations.length > 0) {
     npcMixer = new THREE.AnimationMixer(npcGltf.scene);
     const idleAction = npcMixer.clipAction(npcGltf.animations[0]);
@@ -729,11 +801,12 @@ async function main(): Promise<void> {
   });
 
   scene.add(npcGltf.scene);
+  }
 
-  // Verify 100% NodeMaterial compliance (zero GLSL ShaderMaterial anywhere in scene!)
+  // Verify 100% NodeMaterial compliance on all visible meshes (zero GLSL ShaderMaterial anywhere in scene!)
   let nodeMaterialsOnly = true;
   scene.traverse((obj) => {
-    if (obj instanceof THREE.Mesh) {
+    if (obj instanceof THREE.Mesh && obj.visible) {
       const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
       for (const m of mats) {
         if (m instanceof THREE.ShaderMaterial || !('isNodeMaterial' in m)) {
@@ -755,7 +828,11 @@ async function main(): Promise<void> {
     pitchOffset = 0;
 
     const preset =
-      viewMode === 'closeup' && lighting.headCloseupCamera ? lighting.headCloseupCamera : lighting.camera;
+      camParam && lighting.cameras && lighting.cameras[camParam]
+        ? lighting.cameras[camParam]
+        : viewMode === 'closeup' && lighting.headCloseupCamera
+          ? lighting.headCloseupCamera
+          : lighting.camera;
     camera.fov = preset.fovVerticalDeg;
     camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
     camera.position.set(...preset.position);
@@ -763,8 +840,9 @@ async function main(): Promise<void> {
     camera.updateProjectionMatrix();
     baseQuat.copy(camera.quaternion);
 
-    // Full realistic NPC_Messenger is visible in BOTH courtyard AND close-up views (unless explicitly hidden via ?hideNpc=1)
-    npcGltf.scene.visible = viewMode === 'closeup' || !hideNpcInCourtyard;
+    if (npcGltf) {
+      npcGltf.scene.visible = viewMode === 'closeup' || !hideNpcInCourtyard;
+    }
 
     document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((btn) => {
       btn.classList.toggle('active', btn.dataset.view === viewMode);
@@ -918,7 +996,7 @@ async function main(): Promise<void> {
     backend: backendName,
     tier: initialTier,
     view: currentView,
-    triangles: Math.round(envTriangles + (npcGltf.scene.visible ? npcTriangles : 0)),
+    triangles: Math.round(envTriangles + (npcGltf && npcGltf.scene.visible ? npcTriangles : 0)),
     drawCalls: 0,
     envTriangles: Math.round(envTriangles),
     npcTriangles: Math.round(npcTriangles),
@@ -943,6 +1021,9 @@ async function main(): Promise<void> {
     const now = performance.now();
     const dt = Math.min(0.05, Math.max(0.0, (now - lastNow) / 1000));
     lastNow = now;
+    if (envMixer) {
+      envMixer.update(dt);
+    }
     if (npcMixer) {
       // Gentle living breathing idle loop
       npcMixer.update(dt * 0.65);
@@ -995,7 +1076,7 @@ async function main(): Promise<void> {
       const spread = Math.max(...lumas) - Math.min(...lumas);
 
       metrics.view = currentView;
-      metrics.triangles = Math.round(envTriangles + (npcGltf.scene.visible ? npcTriangles : 0));
+      metrics.triangles = Math.round(envTriangles + (npcGltf && npcGltf.scene.visible ? npcTriangles : 0));
       metrics.drawCalls = frameDrawCalls;
       metrics.samplePixelLuma = Number(meanLuma.toFixed(1));
       metrics.samplePixelSpread = Number(spread.toFixed(1));

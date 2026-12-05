@@ -1,6 +1,6 @@
 # ostern-live.de – Asset- & Lizenz-Inventur (CREDITS)
 
-> Stand: 05.12.2026 (Meilenstein M0.5 / `DEC-014` 100 % Open-Source-Figurenpipeline).
+> Stand: 05.12.2026 (Meilenstein M2 – Vollständige Hof-Umgebung `hof-am-brunnen`, Props, Cloth-Sim, Reflection-Probes, Lightmaps & Tiere).
 > Gemäß `docs/PROJEKT_BIBEL.md` §12 muss jedes neue Fremd-Asset vor Abschluss eines Meilensteins mit Quelle und Lizenz hier eingetragen werden.
 
 ---
@@ -40,6 +40,18 @@
 | **PBR-Textur `hessian_380`** (2K) | Grobe Woll-/Sackleinen-Webstruktur für Überwurf (`NPC_Messenger_Coat`) & gewebten Gürtel (`NPC_Messenger_Belt`) | Rico Cilliers (colormass) – `https://polyhaven.com/a/hessian_380` | **CC0 1.0** | Geprüft (M0.5) |
 | **PBR-Textur `brown_leather`** (2K) | Ledersandalen (`NPC_Messenger_Sandals`) | Rob Tuytel – `https://polyhaven.com/a/brown_leather` | **CC0 1.0** | Geprüft (M0.5) |
 | **Gebackene M0.5-Maps & Eigen-Geometrie** | Lokale Trog-Reflection-Probe (`trough_reflection_probe.ktx2`), Objekt-AO-Maps (`PROP_SpilledPitcher`, `PROP_Basket_1..2`, `NPC_Messenger_*`), 2K-1:1-Haut-/Iris-/Haarkarten-Maps, Türinnenraum, Wasserstrahl/Spritzwasser, Kleidung & 58-Bone-Rig | Eigenwerk in Blender 5.3 + Cycles (`hof-am-brunnen_master.blend`) | Projektlizenz (MIT) | Geprüft (M0.5) |
+
+## 2c. M2 Hof am Brunnen – Vollständige Umgebung, Props, Cloth-Sim, Probes, Lightmaps & Tiere (`public/scenes/hof-am-brunnen/`)
+
+> Alle PBR-Quelltexturen stammen ausschließlich aus den bereits in Abschnitt 2 & 2b geprüften **Poly Haven CC0 1.0**-Paketen (`qwantani_morning_puresky`, `rock_surface`, `plaster_stone_wall_01`, `plaster_stone_wall_02`, `dirt`, `plank_flooring_03`, `reed_roof_04`, `riet_01`, `hessian_380`, `rough_linen`). Es wurden **keine** Non-Commercial-Assets (NC), **keine** Sketchfab-Fremdmodelle und **keine** kostenpflichtigen KI-3D-Generatoren (`generate_3d`) eingesetzt.
+
+| Asset / Paket | Pfad / Verwendung | Quelle / Urheber | Lizenz | Status |
+|---|---|---|---|---|
+| **Modulares 18×24 m Hof-Architektur-Kit (M2)** | `env_{low,med,high}.glb`, `env_greybox.glb` (10 individuelle 2–3-geschossige Häuser, unregelmäßige Kalksteinquader, Lehmputz-Inseln `#AE9E8B`, abgedunkelte Türinnenräume, glaslose Holzgitter-Fenster, Bögen, Außentreppe, Vordächer, offener Hofbrunnen mit Holzgalgen, M0.5-Wassertrog) | Eigenwerk in Blender 5.3 (`hof-am-brunnen_master.blend`), texturiert mit Poly Haven CC0 (`rock_surface`, `plaster_stone_wall_01/02`, `dirt`, `plank_flooring_03`) | Projektlizenz (MIT) / Texturen **CC0 1.0** | Geprüft (M2) |
+| **Hof-Props & GPU-Instanzen (72 `PROP_*`, 39 Basis-Meshes)** | Amphoren, Vorratskrüge, Kochtöpfe, Wasserkrüge, Tonschalen, geflochtene Strohkörbe mit ausgefransten Rändern, Getreidesäcke, Schreiner-Werkbank mit Brettern, Spänen & 1.-Jh.-Werkzeugen, Brunneneimer & Hanfseil, Hocker, Beistelltisch, Steine, Oliven-/Feigen-Laub, loses Stroh | Eigenwerk in Blender 5.3 (`hof-am-brunnen_master.blend`), texturiert mit Poly Haven CC0 (`rock_surface`, `plank_flooring_03`, `reed_roof_04`, `riet_01`, `hessian_380`) + eigene Cycles-Objekt-AO-Maps (`UV0`) | Projektlizenz (MIT) / Texturen **CC0 1.0** | Geprüft (M2) |
+| **Cloth-Sim-Wäscheleinen & Sonnensegel** | `PROP_Clothesline_Cloth_1..6`, `PROP_RoofCanopy_Cloth_1`, `PROP_Clothesline_Rope_1` (physikalisch simuliert & gebacken inkl. Objekt-AO) | Eigenwerk in Blender 5.3 Cloth-Sim (`hof-am-brunnen_master.blend`), Gewebe-Basis Poly Haven CC0 (`hessian_380`, `rough_linen`) | Projektlizenz (MIT) / Texturen **CC0 1.0** | Geprüft (M2) |
+| **Gebackene 4-Atlas-HDR-Lightmaps, L2-SH-Sonde & Lokale Wasser-Reflection-Probes** | `lightmaps/{512,1k,2k}/lm_{ground_hero,west,east,north_south}.ktx2`, `probes/{trough,well}_reflection_probe.{ktx2,hdr}`, `lighting.json` | Eigenwerk in Blender 5.3 + Cycles (`qwantani_morning_puresky` CC0 als Himmelslicht), KTX2 via Khronos `toktx` (Apache-2.0) | Projektlizenz (MIT) / HDRI **CC0 1.0** | Geprüft (M2) |
+| **Geriggte & animierte Hoftiere (`ANIMAL_Goat`, `ANIMAL_Chicken_1..3`)** | Ziege (12-Bone-Rig, `Goat_Idle`-Loop) und 3 Hühner (je 7-Bone-Rig, phasenversetzte `Chicken_Peck`-Loops) inkl. prozedural/PBR-erzeugter Fell- & Gefieder-Texturen | Eigenwerk in Blender 5.3 (`hof-am-brunnen_master.blend`) | Projektlizenz (MIT) | Geprüft (M2) |
 
 ## 3. Legacy-3D-Umgebung, Props & Texturen (`public/scenes/hof-am-brunnen/legacy/`, `blender/innenhof_master.blend`)
 
