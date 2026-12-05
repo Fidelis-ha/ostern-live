@@ -9,7 +9,7 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { Camera, Trash2, X } from 'lucide-react';
+import { Camera, Film, Play, Trash2, X } from 'lucide-react';
 import type { SavedStoryRecord } from '../../types';
 import { deleteUserStory, exportStoryForWhatsApp } from '../../media/storyStore';
 
@@ -29,6 +29,7 @@ export const StoryArchiveModal: React.FC<StoryArchiveModalProps> = ({
   const [currentIndex, setCurrentIndex] = useState(0);
   const [progressPct, setProgressPct] = useState(0);
   const [videoSrc, setVideoSrc] = useState<string | null>(null);
+  const [videoUnavailable, setVideoUnavailable] = useState(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const holdTimerRef = useRef<number | null>(null);
   const wasHoldingRef = useRef(false);
@@ -44,6 +45,8 @@ export const StoryArchiveModal: React.FC<StoryArchiveModalProps> = ({
     let cancelled = false;
     let blobUrl: string | null = null;
     setProgressPct(0);
+    setVideoSrc(null);
+    setVideoUnavailable(false);
 
     const resolveSrc = async () => {
       if (currentStory.blob) {
@@ -55,20 +58,20 @@ export const StoryArchiveModal: React.FC<StoryArchiveModalProps> = ({
       if (currentStory.preinstalledUrl) {
         try {
           const head = await fetch(currentStory.preinstalledUrl, { method: 'HEAD' });
-          if (!head.ok) {
-            if (!cancelled) {
-              onClose();
-              onFallbackLiveDemo();
-            }
+          const contentType = (head.headers.get('content-type') ?? '').toLowerCase();
+          const isRealVideo =
+            head.ok &&
+            (contentType.startsWith('video/') || contentType === 'application/octet-stream');
+          if (!isRealVideo) {
+            if (!cancelled) setVideoUnavailable(true);
             return;
           }
           if (!cancelled) setVideoSrc(currentStory.preinstalledUrl);
         } catch {
-          if (!cancelled) {
-            onClose();
-            onFallbackLiveDemo();
-          }
+          if (!cancelled) setVideoUnavailable(true);
         }
+      } else {
+        if (!cancelled) setVideoUnavailable(true);
       }
     };
 
@@ -78,7 +81,7 @@ export const StoryArchiveModal: React.FC<StoryArchiveModalProps> = ({
       cancelled = true;
       if (blobUrl) URL.revokeObjectURL(blobUrl);
     };
-  }, [currentStory, onClose, onFallbackLiveDemo]);
+  }, [currentStory, onClose]);
 
   useEffect(() => {
     const v = videoRef.current;
@@ -210,14 +213,49 @@ export const StoryArchiveModal: React.FC<StoryArchiveModalProps> = ({
       {/* Tap navigation video stage */}
       <div
         className="absolute inset-0 z-10"
-        onPointerDown={handleTapDown}
-        onPointerUp={handleTapUp}
+        onPointerDown={!videoUnavailable ? handleTapDown : undefined}
+        onPointerUp={!videoUnavailable ? handleTapUp : undefined}
       >
-        {videoSrc ? (
+        {videoUnavailable ? (
+          <div
+            className="flex h-full w-full flex-col items-center justify-center bg-gradient-to-b from-stone-900 via-stone-950 to-black px-7 text-center"
+            data-testid="archive-video-fallback"
+          >
+            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl border border-amber-200/35 bg-amber-200/12 text-amber-200">
+              <Film className="h-7 w-7" aria-hidden="true" />
+            </div>
+            <h2 className="font-display text-lg font-bold tracking-tight text-stone-100">
+              {currentStory.isDemoStory ? 'Live-3D Beispiel-Story' : 'Video nicht verfügbar'}
+            </h2>
+            <p className="mt-2 max-w-[280px] text-xs leading-relaxed text-stone-300">
+              {currentStory.isDemoStory
+                ? 'Der vorab gerenderte Demo-Clip ist offline nicht eingebettet. Du kannst die 22-Sekunden-Szene direkt live in 3D ansehen.'
+                : 'Diese gespeicherte Videodatei konnte im Browser nicht geladen werden.'}
+            </p>
+            {currentStory.isDemoStory ? (
+              <button
+                type="button"
+                onClick={() => {
+                  onClose();
+                  onFallbackLiveDemo();
+                }}
+                data-testid="archive-fallback-live-demo-btn"
+                className="mt-5 inline-flex items-center gap-2 rounded-2xl bg-stone-100 px-5 py-3 text-xs font-semibold text-stone-950 shadow-lg transition-colors hover:bg-white cursor-pointer"
+              >
+                <Play className="h-3.5 w-3.5 fill-current" aria-hidden="true" />
+                <span>Live-Demo in 3D abspielen (22 Sek.)</span>
+              </button>
+            ) : null}
+          </div>
+        ) : videoSrc ? (
           <video
             ref={videoRef}
             src={videoSrc}
             playsInline
+            onError={() => {
+              setVideoSrc(null);
+              setVideoUnavailable(true);
+            }}
             onEnded={() => {
               if (currentIndex < stories.length - 1) {
                 setCurrentIndex((i) => i + 1);
@@ -232,13 +270,23 @@ export const StoryArchiveModal: React.FC<StoryArchiveModalProps> = ({
 
       {/* Share footer */}
       <footer className="relative z-20 bg-gradient-to-t from-black/80 to-transparent px-4 pb-[calc(env(safe-area-inset-bottom,0px)+18px)] pt-3">
-        <button
-          type="button"
-          onClick={() => void exportStoryForWhatsApp(currentStory)}
-          className="w-full rounded-xl bg-[#25d366] py-3 text-sm font-bold text-emerald-950 cursor-pointer"
-        >
-          Für WhatsApp-Status speichern / teilen
-        </button>
+        {videoSrc && !videoUnavailable ? (
+          <button
+            type="button"
+            onClick={() => void exportStoryForWhatsApp(currentStory)}
+            className="w-full rounded-xl bg-[#25d366] py-3 text-sm font-bold text-emerald-950 cursor-pointer"
+          >
+            Für WhatsApp-Status speichern / teilen
+          </button>
+        ) : (
+          <button
+            type="button"
+            onClick={onClose}
+            className="w-full rounded-xl border border-white/20 bg-stone-900/90 py-3 text-sm font-semibold text-stone-100 transition-colors hover:bg-stone-800 cursor-pointer"
+          >
+            Zurück in den Hof · Eigene Story filmen
+          </button>
+        )}
       </footer>
     </div>
   );

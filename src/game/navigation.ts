@@ -49,9 +49,14 @@ const DEFAULT_COURTYARD_OBSTACLES: ObstacleCircle[] = [
   { x: 1.48, z: 4.45, r: 1.05 },   // WaterTrough
   { x: 4.05, z: -2.15, r: 1.15 },  // CarpenterBench
   { x: -3.75, z: 1.15, r: 1.18 },  // GrainCorner baskets/sacks
-  { x: 0.52, z: 3.85, r: 0.58 },   // NPC_Messenger
-  { x: -0.48, z: 4.35, r: 0.58 },  // NPC_Listener
 ];
+
+const DEFAULT_NPC_OBSTACLES: ObstacleCircle[] = [
+  { x: 0.52, z: 3.85, r: 0.85 },   // NPC_Messenger fallback
+  { x: -0.48, z: 4.35, r: 0.85 },  // NPC_Listener fallback
+];
+
+export const MIN_NPC_COLLISION_RADIUS_M = 0.85;
 
 let recastInitialized = false;
 
@@ -64,6 +69,23 @@ export class NavigationSystem {
 
   public bounds: WalkableBounds = { ...DEFAULT_COURTYARD_BOUNDS };
   public obstacles: ObstacleCircle[] = DEFAULT_COURTYARD_OBSTACLES.map((o) => ({ ...o }));
+  private npcObstacles: ObstacleCircle[] = DEFAULT_NPC_OBSTACLES.map((o) => ({ ...o }));
+
+  /**
+   * Registers stationary NPC body circles (enforcing >= 0.85 m clearance)
+   * so the first-person camera never clips into NPC arms, sleeves, or torsos.
+   */
+  public setDynamicNpcObstacles(circles: readonly ObstacleCircle[]): void {
+    this.npcObstacles = circles.map((c) => ({
+      x: c.x,
+      z: c.z,
+      r: Math.max(MIN_NPC_COLLISION_RADIUS_M, c.r),
+    }));
+  }
+
+  public getDynamicNpcObstacles(): readonly ObstacleCircle[] {
+    return this.npcObstacles;
+  }
 
   private readonly raycaster = new THREE.Raycaster();
   private readonly groundPlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
@@ -274,14 +296,27 @@ export class NavigationSystem {
       }
     }
 
-    // Circular obstacle push-out (well, trough, workbench, baskets, NPCs)
-    for (const ob of this.obstacles) {
-      const dx = x - ob.x;
-      const dz = z - ob.z;
-      const d = Math.hypot(dx, dz);
-      if (d < ob.r && d > 1e-4) {
-        x = ob.x + (dx / d) * ob.r;
-        z = ob.z + (dz / d) * ob.r;
+    // Circular obstacle push-out (2 passes so overlapping NPC/prop circles settle cleanly)
+    for (let pass = 0; pass < 2; pass++) {
+      for (const ob of this.obstacles) {
+        const dx = x - ob.x;
+        const dz = z - ob.z;
+        const d = Math.hypot(dx, dz);
+        if (d < ob.r && d > 1e-4) {
+          x = ob.x + (dx / d) * ob.r;
+          z = ob.z + (dz / d) * ob.r;
+        }
+      }
+      for (const ob of this.npcObstacles) {
+        const dx = x - ob.x;
+        const dz = z - ob.z;
+        const d = Math.hypot(dx, dz);
+        if (d < ob.r) {
+          const dirX = d > 1e-4 ? dx / d : 0;
+          const dirZ = d > 1e-4 ? dz / d : -1;
+          x = ob.x + dirX * ob.r;
+          z = ob.z + dirZ * ob.r;
+        }
       }
     }
 

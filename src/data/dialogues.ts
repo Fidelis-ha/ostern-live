@@ -183,4 +183,23 @@ export const INTERACTIVE_NPCS: NpcConfig[] = [
       },
     ],
   },
+  {
+    id: 'NPC_Passerby_1',
+    nodeName: 'NPC_Passerby_1',
+    displayName: 'Passant auf dem Hofweg',
+    zone: 'CourtyardWell',
+    interactPrompt: 'Ansprechen / Filmen · Im Hof',
+    position: new THREE.Vector3(-2.35, 0, -2.85),
+    lookAtPlayerOnTalk: true,
+    initialReactionVoiceId: 'well_cam_react',
+    choices: [
+      {
+        id: 'passerby_charm',
+        tag: 'Charmant',
+        playerLine: '„Keine Sorge – ich halte nur fest, wie Jerusalem an diesem Morgen aussieht.“',
+        npcReplyVoiceId: 'well_reply_warm',
+        targetSpeaker: 'NPC_Passerby_1',
+      },
+    ],
+  },
 ];

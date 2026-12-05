@@ -19,7 +19,7 @@ import {
   listAllStories,
   PREINSTALLED_DEMO_STORY,
 } from '../media/storyStore';
-import type { CharismaChoice } from '../types';
+import type { DialogChoice } from '../game/dialogRuntime';
 import { useAppStore } from './store';
 import { PhoneFrame } from './components/PhoneFrame';
 import { ViewfinderHud } from './components/ViewfinderHud';
@@ -109,9 +109,9 @@ export const App: React.FC = () => {
         if (cancelled) return;
         useAppStore.getState().setSubtitle(speaker, text);
       },
-      onDemoVisualsChange: (stickerTop, endCardText) => {
+      onDemoVisualsChange: (stickerTop, endCardText, progress) => {
         if (cancelled) return;
-        useAppStore.getState().setDemoVisuals(stickerTop, endCardText);
+        useAppStore.getState().setDemoVisuals(stickerTop, endCardText, progress);
       },
       onDemoComplete: () => {
         if (cancelled) return;
@@ -218,7 +218,7 @@ export const App: React.FC = () => {
     controllerRef.current?.openFocusedNpcDialogue();
   }, []);
 
-  const handleSelectDialogueChoice = useCallback((choice: CharismaChoice) => {
+  const handleSelectDialogueChoice = useCallback((choice: DialogChoice) => {
     controllerRef.current?.selectDialogueChoice(choice);
   }, []);
 
@@ -320,6 +320,7 @@ export const App: React.FC = () => {
           onCloseDialogue={handleCloseDialogue}
           onToggleShutter={() => void handleToggleShutter()}
           onOpenArchive={handleOpenArchive}
+          onSkipDemo={enterFreePlayNow}
         />
 
         {phase === 'loading' ? <LoadingScreen progress={loadProgress} /> : null}

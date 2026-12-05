@@ -4,9 +4,9 @@
  */
 
 import React from 'react';
-import { Compass, Crosshair, Gauge, Sparkles, X } from 'lucide-react';
+import { Compass, Crosshair, Gauge, Sparkles, Subtitles, X } from 'lucide-react';
 import type { QualityTier } from '../../engine/sceneManifest';
-import { useAppStore } from '../store';
+import { useAppStore, type SubtitleSize } from '../store';
 
 interface SettingsDrawerProps {
   onClose: () => void;
@@ -24,6 +24,12 @@ const TIER_OPTIONS: Array<{ value: QualityTier | 'auto'; label: string }> = [
   { value: 'high', label: 'Hoch' },
 ];
 
+const SUBTITLE_SIZE_OPTIONS: Array<{ value: SubtitleSize; label: string }> = [
+  { value: 'sm', label: 'Klein' },
+  { value: 'md', label: 'Mittel' },
+  { value: 'lg', label: 'Groß' },
+];
+
 export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   onClose,
   onToggleReduceMotion,
@@ -33,6 +39,10 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
   hasGyroApi,
 }) => {
   const reduceMotion = useAppStore((s) => s.reduceMotion);
+  const subtitlesEnabled = useAppStore((s) => s.subtitlesEnabled);
+  const subtitleSize = useAppStore((s) => s.subtitleSize);
+  const setSubtitlesEnabled = useAppStore((s) => s.setSubtitlesEnabled);
+  const setSubtitleSize = useAppStore((s) => s.setSubtitleSize);
   const qualityTier = useAppStore((s) => s.qualityTier);
   const manualQualityOverride = useAppStore((s) => s.manualQualityOverride);
   const gyroStatus = useAppStore((s) => s.gyroStatus);
@@ -69,7 +79,7 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
       aria-labelledby="settings-title"
       data-testid="settings-drawer"
     >
-      <div className="w-full max-w-sm rounded-3xl border border-white/15 bg-stone-950/96 p-5 text-stone-100 shadow-2xl">
+      <div className="max-h-[86%] w-full max-w-sm overflow-y-auto rounded-3xl border border-white/15 bg-stone-950/96 p-5 text-stone-100 shadow-2xl">
         <div className="flex items-center justify-between border-b border-white/10 pb-3">
           <h2 id="settings-title" className="font-display text-base font-bold">
             Einstellungen
@@ -85,8 +95,64 @@ export const SettingsDrawer: React.FC<SettingsDrawerProps> = ({
         </div>
 
         <div className="mt-4 space-y-4">
+          {/* Live Subtitles Toggle & Size Selector (Default ON per Bibel §9) */}
+          <div className="space-y-2.5">
+            <div className="flex items-center justify-between gap-3">
+              <div className="space-y-0.5">
+                <div className="flex items-center gap-1.5 text-sm font-medium text-stone-100">
+                  <Subtitles className="h-4 w-4 text-amber-200" />
+                  <span>Live-Untertitel</span>
+                </div>
+                <p className="text-xs text-stone-400">
+                  Zeigt Sprecherlabel und gesprochenen Text im Sucher an.
+                </p>
+              </div>
+              <button
+                type="button"
+                role="switch"
+                aria-checked={subtitlesEnabled}
+                aria-label="Live-Untertitel umschalten"
+                data-testid="subtitles-toggle-switch"
+                onClick={() => setSubtitlesEnabled(!subtitlesEnabled)}
+                className={`relative h-7 w-12 shrink-0 rounded-full transition-colors cursor-pointer ${
+                  subtitlesEnabled ? 'bg-amber-200' : 'bg-stone-700'
+                }`}
+              >
+                <span
+                  className={`block h-5 w-5 rounded-full bg-stone-950 transition-transform ${
+                    subtitlesEnabled ? 'translate-x-6' : 'translate-x-1'
+                  }`}
+                />
+              </button>
+            </div>
+
+            {subtitlesEnabled ? (
+              <div className="grid grid-cols-3 gap-1 rounded-xl bg-stone-900 p-1">
+                {SUBTITLE_SIZE_OPTIONS.map((opt) => {
+                  const active = subtitleSize === opt.value;
+                  return (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() => setSubtitleSize(opt.value)}
+                      data-testid={`subtitle-size-${opt.value}`}
+                      aria-pressed={active}
+                      className={`rounded-lg py-1.5 text-xs font-semibold transition-colors cursor-pointer whitespace-nowrap ${
+                        active
+                          ? 'bg-stone-100 text-stone-950'
+                          : 'text-stone-300 hover:text-white'
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
+          </div>
+
           {/* Reduce Motion ("Bewegung reduzieren") */}
-          <div className="flex items-center justify-between gap-3">
+          <div className="flex items-center justify-between gap-3 border-t border-white/10 pt-4">
             <div className="space-y-0.5">
               <div className="flex items-center gap-1.5 text-sm font-medium text-stone-100">
                 <Sparkles className="h-4 w-4 text-amber-200" />

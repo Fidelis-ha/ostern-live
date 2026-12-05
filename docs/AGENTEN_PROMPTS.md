@@ -24,9 +24,10 @@ Grundlage: [PROJEKT_BIBEL.md](./PROJEKT_BIBEL.md) · Plan: [ostern-live_Konzept.
 | 12 | Dialoge, Audio-Mix, NPC-Verhalten | Neon · AI Studio | M4 | 11, 03 | 07–10 |
 | 13 | Aufnahme, HQ-Export, Editor, Archiv | Neon · AI Studio | M4 | 11 | 07–10, 12 |
 | 14 | Integration, Demo-Clip & MP4 | Neon · Antigravity | M5 | 06–13 | – |
+| 14b | Gameplay-Video-Audit & Regie-Polish | Neon · AI Studio / Antigravity | M5.5 | 14 | – |
 | 15 | Review & Tests (nach jedem Push) | DeepSeek v4.1 Flash · OpenCode | laufend | – | alles |
-| 16 | Deploy, PWA-Präsentationsmodus, Recht | Hydrogen · Antigravity | M6 | 14 | 17 |
-| 17 | Abschluss-QA auf Geräten | Neon · Antigravity | M6 | 14, 16 | – |
+| 16 | Deploy, PWA-Präsentationsmodus, Recht | Hydrogen · Antigravity | M6 | 14 | 14b, 17 |
+| 17 | Abschluss-QA auf Geräten | Neon · Antigravity | M6 | 14, 14b, 16 | – |
 
 ---
 
@@ -204,7 +205,7 @@ Bericht: Tabelle aller Zeilen (id, Sprecher, Dauer), Casting-Dateien zum Anhöre
 Du bist 3D-Environment-Artist für ostern-live.de. Lies docs/PROJEKT_BIBEL.md (§6, §7), docs/DECISIONS.md (DEC-013), docs/ART_BIBLE.md und docs/gates/M0.5-korrekturspike/ (freigegebener Look). Sieh dir Konzeptbild.jpg genau an. git pull --rebase.
 Arbeite in blender/hof-am-brunnen_master.blend weiter (der M0.5-Korrektur-Spike ist der verbindliche Qualitätsmaßstab). Nutze das Blender-MCP aktiv und prüfe nach jedem Schritt mit look gegen das Konzeptbild.
 
-1. Blockout in realen Maßen (Hof ca. 18 x 24 m, Häuser 2-3 Geschosse), Layout exakt wie Konzeptbild: Trog vorne rechts, Brunnen Mitte, Werkbank rechts hinten, Getreide-Ecke links, Amphoren links vorne, Wäscheleinen quer, Durchgänge hinten. Exportiere den Blockout sofort als Greybox (public/scenes/hof-am-brunnen/env_greybox.glb) inkl. NAV_*, COL_*, POI_*, SPAWN_Player, CAM_* und AUDIO_* Empties, damit die App-Entwicklung (Prompt 11) damit testen kann. Commit + push.
+1. Blockout in realen Maßen (Hof ca. 18 x 24 m, Häuser 2-3 Geschosse), Layout exakt wie Konzeptbild: Trog vorne rechts, Brunnen Mitte, Werkbank rechts hinten, Getreide-Ecke links, Amphoren links vorne, Wäscheleinen quer, Durchgänge hinten. **9:16-Startbild-Komposition:** `SPAWN_Player` (1,62 m Augenhöhe, 26 mm) muss so platziert und ausgerichtet sein, dass im allerersten 9:16-Hochkant-Frame der Wassertrog mit Botin, Mann UND dem auslaufenden Tonkrug vollständig und klar lesbar im Bild stehen (kein abgeschnittener Kopf/Trog hinter dem Start-Overlay). Exportiere den Blockout sofort als Greybox (public/scenes/hof-am-brunnen/env_greybox.glb) inkl. NAV_*, COL_*, POI_*, SPAWN_Player, CAM_* und AUDIO_* Empties, damit die App-Entwicklung (Prompt 11) damit testen kann. Commit + push.
 2. Modulares Architektur-Kit (unregelmäßig handbehauene Kalkstein-Wandsegmente mit fließenden Lehmputz-Überzügen #AE9E8B, Ecken, lesbare abgedunkelte Türinnenräume, Fenster ohne Glas mit Holzgittern, Stürze, Treppen, Dachbalken, Vordächer), daraus den Hof bauen. Variation: kein Haus gleicht dem anderen, kein gleichförmiges Ziegelraster.
 3. Materialien laut Art-Bible, keine sichtbare Kachelung, Schmutz/Staub/Abnutzung am Mauerfuß, dunkle feuchte Nässe-Laufspuren an Trog, auslaufendem Krug und Brunnen.
 4. Props laut Konzeptbild und Bibel (Amphoren, Krüge, warm geflochtene Körbe mit ausgefransten Rändern, Säcke, Getreide, Werkbank mit Brettern/Spänen/Werkzeug, Brunnen mit Eimer, Seil, Holzgestell, Hocker, Steine, Pflanzen, lose Strohhalme & Alltags-Kleinkram). Wiederholungen als GPU-Instanzen. Alle beweglichen PROP_* erhalten eine gebackene Objekt-AO-Map (occlusionTexture auf UV0). Wäsche und Vordachplanen per Cloth-Sim, gebacken.
@@ -212,7 +213,7 @@ Arbeite in blender/hof-am-brunnen_master.blend weiter (der M0.5-Korrektur-Spike 
 6. Tiere: realistische geriggte Ziege + Hühner über search_assets (Sketchfab, Lizenz CC0/CC-BY prüfen, keine NC-Assets, in CREDITS eintragen) oder generate_3d nur nach Rückfrage (kann Credits kosten). Einfache Idle-Loops (Goat_Idle, Chicken_Peck).
 7. Licht wie im M0.5-Spike, Lightmaps auf UV1 für alle ENV_*-Objekte, Bakes in 2K/1K/512 (Atlas, über Nacht ok).
 8. Drei Exportstufen (env_low/med/high.glb) über pipeline/optimize_assets.mjs, Budgets aus Bibel §6 mit pipeline/report_budget.mjs einhalten (Medium Env <= 150k Tris). scene.json aktualisieren (inkl. Reflection-Probe-Einträge), pipeline/validate_scene.mjs muss grün sein.
-9. Gate M2: 5 feste Blickpunkte (CAM_Gate_1..5, darunter exakt der Blick des Konzeptbilds) als look-Screenshots UND als echte Hardware-WebGPU-Browser-Screenshots über tools/spike-viewer (390x844) neben dem Konzeptbild in docs/gates/M2/. Budget-Protokoll dazu.
+9. Gate M2: 5 feste Blickpunkte (CAM_Gate_1..5, darunter exakt der Blick des Konzeptbilds sowie der exakte 9:16-Startblick von `SPAWN_Player`) als look-Screenshots UND als echte Hardware-WebGPU-Browser-Screenshots über tools/spike-viewer (390x844) neben dem Konzeptbild in docs/gates/M2/. Budget-Protokoll dazu.
 10. Nur GLBs (< 25 MB je Datei), Lightmaps, Probes, scene.json, Gate-Dateien (relative Pfade!) committen (keine .blend). Präfix "assets:".
 Bericht mit Vergleichsbildern, Budgets, Liste aller Fremd-Assets.
 ```
@@ -246,7 +247,7 @@ WICHTIG: Alle 8 weiteren Personen müssen DENSELBEN realistischen Stil und diese
 3. Kleidung per historischem 1.-Jh.-Baukasten (mehrlagige Tuniken, Mäntel, Kopftücher mit Innenhaube, Gürtel, Lederschürze des Handwerkers) mit grober Leinen-/Woll-Webstruktur-PBR und geteilten Kleidungs-Texturatlanten aus der Art-Bible-Palette; Cloth-Sim in Ruhepose + Falten-AO + Staub am Saum.
 4. Visemes (viseme_A..H, viseme_X) für alle sprechenden NPCs (mind. Well_1..3, Carpenter, Grain, Passerby_1..3 soweit Dialogzeilen vorhanden) und Blinzeln (eyeBlink_L/R) für alle 8 Figuren.
 5. Budgets nach Bibel §6 (DEC-012): LOD0 <= 20k Tris (Nahbereich < 4 m), LOD1 <= 10k (Mitteldistanz 4-12 m), LOD2 <= 3k (> 15 m); Kopf-Textur 1K (LOD0) / 512 (LOD1/LOD2), geteilte Kleidungs-Atlanten zur DrawCall- und VRAM-Ersparnis (Gesamtszene Medium <= 300k Tris, <= 180 MB VRAM).
-6. Export je Figur (LOD0/LOD1/LOD2) nach public/scenes/hof-am-brunnen/chars/ (bzw. public/shared/characters/, wenn szenenübergreifend nutzbar – Passanten!). Budget-Report, scene.json-Einträge ergänzen, validate_scene grün, docs/CREDITS.md aktualisieren.
+6. Export je Figur (LOD0/LOD1/LOD2) nach public/scenes/hof-am-brunnen/chars/ (bzw. public/shared/characters/, wenn szenenübergreifend nutzbar – Passanten!). **Hof-Ausrichtungs- & Kollisionsregel:** Alle stationären Nebenfiguren (`NPC_Grain`, `NPC_Carpenter`, `NPC_Well_1..3`) an ihren POIs so ausrichten, dass sie sich im 3/4-Winkel zum begehbaren Innenhof öffnen (niemals mit dem Gesicht direkt vor eine kahle Hauswand setzen), und Extremposen (Arme/Knien/Bücken) gegen Körper-/Kleidungs-Clipping prüfen. Budget-Report, scene.json-Einträge ergänzen, validate_scene grün, docs/CREDITS.md aktualisieren.
 7. Gate M3: Nahaufnahmen (1,5 m) aller 8 Figuren neben ihren Referenzblättern + Gruppenbild aller 10 Figuren nebeneinander (Konsistenz-Check: kein Stilbruch!) + komplette Hof-Szene aus Konzeptbild-Blick mit allen 10 Figuren an ihren POIs nach docs/gates/M3/.
 Commit "assets:" + push.
 ```
@@ -309,8 +310,8 @@ Fortsetzung für ostern-live.de. Lies docs/PROJEKT_BIBEL.md (§10), docs/ARCHITE
 1. Live-Aufnahme: Auslöser tippen = Start/Stopp, halten = Aufnahme solange gehalten, max. 20 s, Fortschrittsring. Fester 720x1280-Compositing-Canvas (auch im Breitbild), MediaRecorder (video/mp4;codecs=avc1,mp4a bevorzugt, Fallback webm), Audio über MediaStreamDestination aus dem Mixer.
 2. Parallel Replay-Protokoll aufzeichnen (Bibel §10): pro Frame Kamera-Pose, Clock-Zeit, alle Dialog-/Audio-Ereignisse, NPC-Zustände/Seeds, Zoomstufe. Kompakt speichern (IndexedDB zusammen mit dem Video).
 3. HQ-Export: Szene mit der Offline-Clock deterministisch neu abspielen, Ultra-Preset (1080x1920, 2x Supersampling, Schatten 4096 weich, GTAO hoch, SSR auf Wasser, 8 jitterte Subframes pro Frame akkumuliert, LOD0 + 2K-Texturen nachladen), Frames per WebCodecs VideoEncoder (H.264 High) encodieren, Audio per OfflineAudioContext aus denselben Ereignissen neu mischen (AAC über AudioEncoder, Fallback: Opus/WebM nur wenn AAC nicht verfügbar), Mux mit Mediabunny zu MP4. Fortschrittsbalken + Restzeit, abbrechbar, Hintergrund-fähig, Speicher schonend (Frame-für-Frame, kein Zwischenspeichern aller Frames). Feature-Detection mit sauberem Fallback (dann HQ = Live-Video mit eingebrannten Overlays).
-4. Editor (über geloopter Vorschau): Text-Tool "Aa" mit 3 Schriftstilen (OFL-Fonts, lokal gebündelt), frei verschieb-/skalier-/drehbar per Touch; Sticker ("08:14 Uhr", "📍 Jerusalem · Hof am Brunnen", "Alle machen einfach weiter…"); Originalton an/aus; Untertitel-Burn-in an/aus; einfacher Trimmer. Overlays werden in Live- UND HQ-Export identisch eingebrannt (gleicher Overlay-Renderer).
-5. Archiv "Deine Storys" (IndexedDB via idb): Vorinstallierte Beispiel-Story (Demo), Story-Player mit Fortschrittsbalken, Tap links/rechts, Halten = Pause; pro Story Buttons "HQ-Version erstellen" und "Für WhatsApp-Status speichern/teilen" (navigator.share({files}) wenn canShare, sonst Download). Speicherverbrauch anzeigen, Löschen.
+4. Editor (über geloopter Vorschau): Sofortiges `poster`-Thumbnail aus dem letzten Aufnahme-Frame setzen (verhindert kurzen Schwarzbild-Flash beim Öffnen des Editors). Text-Tool "Aa" mit 3 Schriftstilen (OFL-Fonts, lokal gebündelt), frei verschieb-/skalier-/drehbar per Touch; Sticker ("08:14 Uhr", "📍 Jerusalem · Hof am Brunnen", "Alle machen einfach weiter…"); Originalton an/aus; Untertitel-Burn-in an/aus; einfacher Trimmer. Overlays werden in Live- UND HQ-Export identisch eingebrannt (gleicher Overlay-Renderer).
+5. Archiv "Deine Storys" (IndexedDB via idb): Vorinstallierte Beispiel-Story (Demo) mit fehlertolerantem Fallback (falls die Demo-MP4 offline/vor dem Render noch fehlt oder keinen `video/*`-Content-Type liefert, niemals ein schwarzes `<video>` zeigen, sondern sauber auf den Live-3D-Demo-Clip verweisen und Teilen deaktivieren). Story-Player mit Fortschrittsbalken, Tap links/rechts, Halten = Pause; pro Story Buttons "HQ-Version erstellen" und "Für WhatsApp-Status speichern/teilen" (navigator.share({files}) wenn canShare, sonst Download). Speicherverbrauch anzeigen, Löschen.
 6. Tests: Vitest für Replay-Serialisierung, Determinismus (zweimal offline gerendert → identische Kamera-/Zustandsfolge), Overlay-Layout (npm run lint, npm run test, npm run build in AI Studio ausführen); Playwright-E2E-Testdatei (aufnehmen → Editor → speichern → Archiv) in tests/e2e anlegen (lokale Ausführung, falls AI Studio kein Chromium hat).
 Commits "media:"/"ui:" auf main.
 ```
@@ -322,9 +323,30 @@ Projekt ostern-live.de (g:\0_Claude\261127_Oster-App-Vorstellung). Lies docs/PRO
 1. Integration: Alle finalen Assets (env_*, chars/*, Animationen, Voices, Lipsync, Ambient, dialog.json) in scene.json verdrahten, validate_scene grün, alle Tiers laden. Fehlende/abweichende Node- oder Clip-Namen als Liste an den zuständigen Bereich melden (docs/reviews/integration_M5.md) statt Assets eigenmächtig umzubauen.
 2. Demo-Choreografie: public/scenes/hof-am-brunnen/demo_timeline.json (Kamera-Keyframes über CAM_*/POI_*, Ereignisse: Dialogzeilen, Sticker, Endtafel). Der In-App-Demo-Clip läuft live in der Engine (Startoverlay + Beispiel-Story im Archiv). Endbildschirm: "Nochmal ansehen", "Als WhatsApp-Status herunterladen", "Jetzt selbst spielen". Handheld-Bewegung natürlich, kein Kinoschwenk.
 3. MP4-Export über den HQ-Pfad: pipeline/render_demo.mjs startet die App per Playwright (channel "chrome", headed, WebGPU aktiv; Fallback WebGL2), löst den HQ-Export der Demo-Timeline aus und speichert exports/ostern-live-demo-9x16.mp4 (1080x1920, 30 fps, H.264 High yuv420p, AAC 48 kHz, -14 LUFS integriert, faststart). Kopie (720x1280, kleinere Bitrate) nach public/scenes/hof-am-brunnen/demo/ für die Beispiel-Story.
-4. Prüfen: ffprobe (Codec, Auflösung, Dauer 22 s ±0,3, fps), Audio-Video-Sync an 3 Stellen (Lippen vs. Ton), 6 Kontaktbilder nach docs/gates/M5/.
+4. Prüfen: ffprobe (Codec, Auflösung, Dauer 22 s ±0,3, fps), Audio-Video-Sync an 3 Stellen (Lippen vs. Ton), 6 Kontaktbilder nach docs/gates/M5/. Zusätzlich **Low-FPS / CPU-Throttle-Sync-Prüfung** des Live-In-App-Demo-Clips (4× CPU-Throttling oder Software-WebGL): Der Live-Demo-Clip muss in realen `22 s ± 0,5 s` durchlaufen (kein Zeitlupen-Drift durch Frame-Clamping) und synchron zu den Stimmen bleiben.
 5. Playwright-Verifikation 390x844 und 1280x720: Startoverlay, Gehen per Tippen, Dialog mit Botin + Mann + Brunnenfrau + Handwerker (alle Charisma-Antworten), Aufnahme → Editor → Archiv → HQ-Export. Screenshots + Performance-Trace (FPS, Draw Calls) je Tier nach docs/gates/M5/.
 Commit "pipeline:"/"content:" + push. Bericht mit Kontaktbildern, Messwerten, offenen Mängeln (priorisiert).
+```
+
+## 14b · Gameplay-Video-Audit & Regie-Polish — Neon · AI Studio / Antigravity
+
+```text
+Projekt ostern-live.de, Meilenstein M5.5 (verbindliches visuelles & spielerisches Regie-Gate vor Abschluss-QA Prompt 17). Lies docs/PROJEKT_BIBEL.md (§1, §9, §11), docs/ARCHITECTURE.md und den M5-Bericht in docs/gates/M5/. git pull --rebase.
+
+Ziel: Die vollständig integrierte finale Szene nicht nur anhand einzelner Standbilder, sondern über komplette Gameplay-Videos und gezielte Nahaufnahmen wie ein Regisseur prüfen und letzte Übergangs-, Framing- und UI-Fehler beheben.
+
+1. Systematische Screenshot-Serie (390x844 Mobil-Hochkant UND 1280x720 Breitbild) nach docs/gates/M5.5/:
+   - Start-Overlay (Sichtbarkeit von Hof, Wassertrog und Figuren hinter/über der Karte; gerätespezifische Steuerungshinweise Desktop vs. Touch).
+   - Alle 4 Hauptzonen im Nah- und Halbnahbereich (Wassertrog Botin+Mann+Krug, Brunnenfrauen, Handwerker-Werkbank, Getreide-Ecke) sowie 2x-Zoom-Nahaufnahme vor Botin und Mann (Prüfung auf Gesichts-Realismus, Blickrichtung, kein Ärmel-/Körper-Clipping).
+   - Aktiver Dialog (Chips + Live-Untertitel ohne Überlappung), Einstellungen, Story-Archiv und Story-Editor.
+2. Zwei vollständige Gameplay-Videos per Playwright aufzeichnen und Bild-für-Bild / Sekunde-für-Sekunde auswerten:
+   - Video A (Walkthrough ~45–60 s): Start → Hof-Rundgang durch alle 4 Zonen → Figur ansprechen → 2 Antwort-Runden → Weggehen (Dialog muss höflich schließen, Zonen-Untertitel darf beim Zonenwechsel nicht kleben bleiben) → 8 s Live-Aufnahme (Chips ausgeblendet, Zoom bedienbar) → Editor (kein Schwarzbild-Flash) → Speichern → Archiv.
+   - Video B (Live-Demo-Clip komplett 22 s): Start → Demo-Button → alle 3 Akte (Brunnen/Handwerker, Botin, Mann + auslaufender Krug + Endtafel) in realen 22 s ± 0,5 s, Fortschrittsbalken, Überspringen-Button, sauberer Übergang in den Demo-Endscreen.
+3. Defekt-Triage & Polish-Schleife (max. 2 Runden):
+   - Engine-/UI-/Kamera-/Audio-/Timing-Mängel direkt in src/ und tests/ beheben und mit neuem Video + Screenshots gegenprüfen.
+   - Etwaige verbliebene 3D-Asset- oder Animations-Mängel (Rigging, Clipping, Texturen) klar priorisiert in docs/reviews/audit_M5.5.md für Carbon dokumentieren (keine provisorischen Code-Hacks gegen defekte Meshes).
+4. Verifikation: npm run lint, npm run test, npm run build grün; Abschlussbericht mit Vorher/Nachher-Vergleich in docs/gates/M5.5/.
+Commit "polish:"/"docs:" + push.
 ```
 
 ## 15 · Review & Tests (nach jedem größeren Push) — DeepSeek v4.1 Flash · OpenCode

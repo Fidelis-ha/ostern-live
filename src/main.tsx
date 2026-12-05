@@ -5,7 +5,7 @@
 import React from 'react';
 import { createRoot } from 'react-dom/client';
 import './style.css';
-import { App } from './ui/App';
+import { RootApp } from './ui/RootApp';
 
 const rootEl = document.getElementById('root');
 if (!rootEl) {
@@ -14,6 +14,6 @@ if (!rootEl) {
 
 createRoot(rootEl).render(
   <React.StrictMode>
-    <App />
+    <RootApp />
   </React.StrictMode>,
 );

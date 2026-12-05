@@ -59,11 +59,31 @@ describe('EngineClock', () => {
     expect(clock.getFrameIndex()).toBe(0);
   });
 
-  it('switches cleanly between realtime and fixed-step modes', () => {
-    const clock = new EngineClock({ mode: 'realtime' });
+  it('switches cleanly between realtime and fixed-step modes and tracks unclampedDelta', () => {
+    let wallMs = 5000;
+    const clock = new EngineClock({
+      mode: 'realtime',
+      maxDeltaSec: 0.05,
+      nowProvider: () => wallMs,
+    });
+    clock.step(); // initialize wall reference
+
+    // Low-FPS 250ms frame: simulation delta is clamped to 0.05s, while unclampedDelta keeps true 0.25s wall time
+    wallMs += 250;
+    expect(clock.step()).toBeCloseTo(0.05, 6);
+    expect(clock.unclampedDelta()).toBeCloseTo(0.25, 6);
+
+    // Tab stall (3000ms) caps unclampedDelta at 1.0s for safety
+    wallMs += 3000;
+    clock.step();
+    expect(clock.delta()).toBeCloseTo(0.05, 6);
+    expect(clock.unclampedDelta()).toBeCloseTo(1.0, 6);
+
+    // Fixed-step mode: unclampedDelta equals exact fixedStepSec
     clock.setMode('fixed-step', 1 / 60);
     expect(clock.getMode()).toBe('fixed-step');
     expect(clock.step()).toBeCloseTo(1 / 60, 6);
+    expect(clock.unclampedDelta()).toBeCloseTo(1 / 60, 6);
   });
 });
 

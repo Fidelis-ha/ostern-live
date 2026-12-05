@@ -26,6 +26,7 @@ export class EngineClock {
 
   private elapsedSec = 0;
   private deltaSec = 0;
+  private unclampedDeltaSec = 0;
   private frameIndex = 0;
   private lastWallMs: number | null = null;
   private paused = false;
@@ -72,9 +73,19 @@ export class EngineClock {
     return this.elapsedSec * 1000;
   }
 
-  /** Delta of the most recent step in seconds. */
+  /** Clamped simulation delta of the most recent step in seconds. */
   public delta(): number {
     return this.deltaSec;
+  }
+
+  /**
+   * Unclamped real-time delta (capped at 1.0 s for tab-switch safety) in `realtime` mode,
+   * or exact `fixedStepSec` in `fixed-step` mode. Use for audio-synced live timelines
+   * (e.g. DemoDirector) so low-FPS devices never fall into slow motion while offline
+   * fixed-step capture remains 100% deterministic.
+   */
+  public unclampedDelta(): number {
+    return this.unclampedDeltaSec;
   }
 
   /** Monotonic frame counter since creation / last reset. */
@@ -84,32 +95,39 @@ export class EngineClock {
 
   /**
    * Advances the clock by one frame.
-   * - In `realtime` mode: uses wall-clock delta clamped to `maxDeltaSec`.
+   * - In `realtime` mode: uses wall-clock delta clamped to `maxDeltaSec` for simulation,
+   *   and preserves `unclampedDelta()` (capped at 1.0 s) for audio-synced live timelines.
    * - In `fixed-step` mode: advances by `overrideDtSec ?? fixedStepSec`.
    */
   public step(overrideDtSec?: number): number {
     if (this.paused && overrideDtSec === undefined) {
       this.deltaSec = 0;
+      this.unclampedDeltaSec = 0;
       return 0;
     }
 
     let dt: number;
+    let rawDt: number;
     if (this.mode === 'fixed-step') {
-      dt = Math.max(0, overrideDtSec ?? this.fixedStepSec);
+      rawDt = Math.max(0, overrideDtSec ?? this.fixedStepSec);
+      dt = rawDt;
     } else if (overrideDtSec !== undefined) {
-      dt = Math.min(this.maxDeltaSec, Math.max(0, overrideDtSec));
+      rawDt = Math.min(1.0, Math.max(0, overrideDtSec));
+      dt = Math.min(this.maxDeltaSec, rawDt);
     } else {
       const currentWallMs = this.nowProvider();
       if (this.lastWallMs === null) {
+        rawDt = 0;
         dt = 0;
       } else {
-        const rawDt = Math.max(0, (currentWallMs - this.lastWallMs) / 1000);
+        rawDt = Math.min(1.0, Math.max(0, (currentWallMs - this.lastWallMs) / 1000));
         dt = Math.min(this.maxDeltaSec, rawDt);
       }
       this.lastWallMs = currentWallMs;
     }
 
     this.deltaSec = dt;
+    this.unclampedDeltaSec = rawDt;
     this.elapsedSec += dt;
     this.frameIndex += 1;
     return dt;
@@ -123,6 +141,7 @@ export class EngineClock {
     const clampedTarget = Math.max(0, targetSec);
     const dt = Math.max(0, clampedTarget - this.elapsedSec);
     this.deltaSec = dt;
+    this.unclampedDeltaSec = dt;
     this.elapsedSec = clampedTarget;
     this.frameIndex += 1;
     this.lastWallMs = null;
@@ -132,6 +151,7 @@ export class EngineClock {
   public reset(startSec = 0): void {
     this.elapsedSec = Math.max(0, startSec);
     this.deltaSec = 0;
+    this.unclampedDeltaSec = 0;
     this.frameIndex = 0;
     this.lastWallMs = null;
   }

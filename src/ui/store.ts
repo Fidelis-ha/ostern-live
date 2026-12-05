@@ -15,6 +15,7 @@ import type { RawRecordingResult } from '../media/storyRecorder';
 import type { NpcConfig, SavedStoryRecord } from '../types';
 
 export type AppPhase = 'loading' | 'start' | 'playing' | 'demo' | 'demo-end' | 'error';
+export type SubtitleSize = 'sm' | 'md' | 'lg';
 
 export interface UiErrorState {
   title: string;
@@ -29,8 +30,10 @@ export interface AppUiState {
   loadProgress: AssetLoadProgress;
   error: UiErrorState | null;
 
-  // Controls, Motion & Quality
+  // Controls, Motion, Subtitles & Quality
   reduceMotion: boolean;
+  subtitlesEnabled: boolean;
+  subtitleSize: SubtitleSize;
   qualityTier: QualityTier;
   manualQualityOverride: boolean;
   zoomLevel: 1 | 2;
@@ -47,6 +50,7 @@ export interface AppUiState {
   subtitle: { speaker: string | null; text: string | null };
   demoStickerTop: string | null;
   demoEndCardText: string | null;
+  demoProgress: number;
 
   // Recording, Editor & Archive
   isRecording: boolean;
@@ -66,6 +70,8 @@ export interface AppUiState {
   setSceneReady: (m: SceneManifest, tier: QualityTier, backend: ActiveBackend) => void;
   setError: (err: UiErrorState | null) => void;
   setReduceMotion: (val: boolean) => void;
+  setSubtitlesEnabled: (enabled: boolean) => void;
+  setSubtitleSize: (size: SubtitleSize) => void;
   setQualityTier: (tier: QualityTier, manual: boolean) => void;
   setZoomLevel: (z: 1 | 2) => void;
   setMuted: (m: boolean) => void;
@@ -77,7 +83,11 @@ export interface AppUiState {
   setFocusedNpc: (npc: NpcConfig | null) => void;
   setActiveDialogue: (dlg: ActiveDialogueState | null) => void;
   setSubtitle: (speaker: string | null, text: string | null) => void;
-  setDemoVisuals: (stickerTop: string | null, endCardText: string | null) => void;
+  setDemoVisuals: (
+    stickerTop: string | null,
+    endCardText: string | null,
+    progress?: number,
+  ) => void;
   setRecordingState: (active: boolean, elapsedSec?: number, ratio?: number) => void;
   setEditorRecording: (rec: RawRecordingResult | null) => void;
   setArchiveOpen: (open: boolean) => void;
@@ -95,6 +105,28 @@ const debugParamInitial =
   typeof window !== 'undefined' &&
   new URLSearchParams(window.location.search).get('debug') === '1';
 
+function readStoredSubtitleEnabled(): boolean {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return true;
+    const raw = window.localStorage.getItem('ostern_subtitles_enabled');
+    if (raw === '0' || raw === 'false') return false;
+    return true; // Default ON per Bibel §9
+  } catch {
+    return true;
+  }
+}
+
+function readStoredSubtitleSize(): SubtitleSize {
+  try {
+    if (typeof window === 'undefined' || !window.localStorage) return 'md';
+    const raw = window.localStorage.getItem('ostern_subtitles_size');
+    if (raw === 'sm' || raw === 'md' || raw === 'lg') return raw;
+    return 'md';
+  } catch {
+    return 'md';
+  }
+}
+
 export const useAppStore = create<AppUiState>((set) => ({
   phase: 'loading',
   manifest: null,
@@ -109,6 +141,8 @@ export const useAppStore = create<AppUiState>((set) => ({
   error: null,
 
   reduceMotion: prefersReducedMotionInitial,
+  subtitlesEnabled: readStoredSubtitleEnabled(),
+  subtitleSize: readStoredSubtitleSize(),
   qualityTier: 'medium',
   manualQualityOverride: false,
   zoomLevel: 1,
@@ -124,6 +158,7 @@ export const useAppStore = create<AppUiState>((set) => ({
   subtitle: { speaker: null, text: null },
   demoStickerTop: null,
   demoEndCardText: null,
+  demoProgress: 0,
 
   isRecording: false,
   recElapsedSec: 0,
@@ -146,6 +181,22 @@ export const useAppStore = create<AppUiState>((set) => ({
     })),
   setError: (error) => set({ error, phase: error ? 'error' : 'start' }),
   setReduceMotion: (reduceMotion) => set({ reduceMotion }),
+  setSubtitlesEnabled: (subtitlesEnabled) => {
+    try {
+      window.localStorage?.setItem('ostern_subtitles_enabled', subtitlesEnabled ? '1' : '0');
+    } catch {
+      // ignore storage errors
+    }
+    set({ subtitlesEnabled });
+  },
+  setSubtitleSize: (subtitleSize) => {
+    try {
+      window.localStorage?.setItem('ostern_subtitles_size', subtitleSize);
+    } catch {
+      // ignore storage errors
+    }
+    set({ subtitleSize });
+  },
   setQualityTier: (qualityTier, manualQualityOverride) =>
     set({ qualityTier, manualQualityOverride }),
   setZoomLevel: (zoomLevel) => set({ zoomLevel }),
@@ -172,8 +223,18 @@ export const useAppStore = create<AppUiState>((set) => ({
   setFocusedNpc: (focusedNpc) => set({ focusedNpc }),
   setActiveDialogue: (activeDialogue) => set({ activeDialogue }),
   setSubtitle: (speaker, text) => set({ subtitle: { speaker, text } }),
-  setDemoVisuals: (demoStickerTop, demoEndCardText) =>
-    set({ demoStickerTop, demoEndCardText }),
+  setDemoVisuals: (demoStickerTop, demoEndCardText, progress = 0) =>
+    set((s) => {
+      const quantized = Math.round(Math.min(1, Math.max(0, progress)) * 200) / 200;
+      if (
+        s.demoStickerTop === demoStickerTop &&
+        s.demoEndCardText === demoEndCardText &&
+        s.demoProgress === quantized
+      ) {
+        return s;
+      }
+      return { demoStickerTop, demoEndCardText, demoProgress: quantized };
+    }),
   setRecordingState: (isRecording, recElapsedSec = 0, recRatio = 0) =>
     set({ isRecording, recElapsedSec, recRatio }),
   setEditorRecording: (editorRecording) => set({ editorRecording }),

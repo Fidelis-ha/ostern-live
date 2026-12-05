@@ -18,6 +18,7 @@ export interface DemoFrameState {
   subtitle: { speaker: string; text: string } | null;
   messengerLookAtCam: number;
   listenerLookAtCam: number;
+  progress: number;
 }
 
 function smoothstep(edge0: number, edge1: number, x: number): number {
@@ -29,7 +30,7 @@ export class DemoDirector {
   public readonly durationSec = 22.0;
   public isRunning = false;
 
-  private startSimSec = 0;
+  private elapsedDemoSec = 0;
   private triggeredVoices = new Set<string>();
 
   constructor(
@@ -41,14 +42,19 @@ export class DemoDirector {
 
   public startLive(): void {
     this.isRunning = true;
-    this.startSimSec = this.clock.now();
+    this.elapsedDemoSec = 0;
     this.triggeredVoices.clear();
     this.soundscape.setDemoMode(true);
   }
 
   public stopLive(): void {
     this.isRunning = false;
+    this.elapsedDemoSec = 0;
     this.soundscape.setDemoMode(false);
+  }
+
+  public getProgress(): number {
+    return THREE.MathUtils.clamp(this.elapsedDemoSec / this.durationSec, 0, 1);
   }
 
   /** Pure function of demo time `t` in [0, 22]. */
@@ -150,6 +156,7 @@ export class DemoDirector {
       subtitle,
       messengerLookAtCam: smoothstep(7.8, 9.2, t) * (1 - smoothstep(15.2, 16.5, t)),
       listenerLookAtCam: smoothstep(15.2, 16.4, t) * (1 - smoothstep(19.0, 20.5, t)),
+      progress: THREE.MathUtils.clamp(t / this.durationSec, 0, 1),
     };
   }
 
@@ -162,7 +169,8 @@ export class DemoDirector {
 
   public updateLive(): DemoFrameState | null {
     if (!this.isRunning) return null;
-    const t = this.clock.now() - this.startSimSec;
+    this.elapsedDemoSec += this.clock.unclampedDelta();
+    const t = this.elapsedDemoSec;
 
     if (t >= this.durationSec) {
       this.stopLive();

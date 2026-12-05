@@ -27,6 +27,17 @@
     -webkit-font-smoothing: antialiased;
     overscroll-behavior: none;
   }
+
+  html.showcase-mode,
+  body.showcase-mode,
+  body.showcase-mode #root {
+    height: auto;
+    min-height: 100%;
+    overflow-x: hidden;
+    overflow-y: auto;
+    scroll-behavior: smooth;
+    overscroll-behavior: auto;
+  }
 }
 
 /* ==========================================================================

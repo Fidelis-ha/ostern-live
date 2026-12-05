@@ -3,8 +3,10 @@
  *
  * Strictly zero React imports. Mounts onto a dedicated `<canvas>` element,
  * orchestrates EngineClock, SeededRng, EngineRenderer, SceneRuntime, NavigationSystem,
- * PlayerController, NpcSystem, CourtyardSoundscape, InteractionController,
- * DemoDirector, and StoryCamRecorder, and emits clean state callbacks to the UI layer.
+ * PlayerController, DialogRuntime (inkjs), NpcBehaviorSystem (FSMs), NpcSystem
+ * (Rhubarb lipsync + seeded blinks + emotion brows + post-animation Look-At),
+ * CourtyardSoundscape (4-bus spatial focus mixer), InteractionController, DemoDirector,
+ * and StoryCamRecorder, and emits clean state callbacks to the UI layer.
  */
 
 import * as THREE from 'three';
@@ -26,6 +28,8 @@ import type { LodSummary } from './lodManager';
 import { NavigationSystem } from '../game/navigation';
 import { PlayerController, type GyroStatus } from '../game/player';
 import { NpcSystem } from '../game/npc';
+import { NpcBehaviorSystem, type BehaviorDirective } from '../game/npcBehavior';
+import { DialogRuntime, type DialogChoice, type DialogLine } from '../game/dialogRuntime';
 import {
   InteractionController,
   type ActiveDialogueState,
@@ -37,7 +41,7 @@ import {
   type RawRecordingResult,
 } from '../media/storyRecorder';
 import { INTERACTIVE_NPCS } from '../data/dialogues';
-import type { CharismaChoice, NpcConfig } from '../types';
+import type { NpcConfig } from '../types';
 
 export interface DebugTelemetry {
   fps: number;
@@ -63,7 +67,11 @@ export interface EngineUiBridge {
   onFocusedNpcChange: (npc: NpcConfig | null) => void;
   onDialogueChange: (dialogue: ActiveDialogueState | null) => void;
   onSubtitleChange: (speaker: string | null, text: string | null) => void;
-  onDemoVisualsChange: (stickerTop: string | null, endCardText: string | null) => void;
+  onDemoVisualsChange: (
+    stickerTop: string | null,
+    endCardText: string | null,
+    progress?: number,
+  ) => void;
   onDemoComplete: () => void;
   onRecordingProgress: (elapsedSec: number, ratio: number) => void;
   onRecordingFinished: (result: RawRecordingResult) => void;
@@ -71,8 +79,14 @@ export interface EngineUiBridge {
   onQualityTierChange: (tier: QualityTier, manualOverride: boolean) => void;
 }
 
+/** Walking beyond 3.75 m (or > 3.05 m while turned away) politely ends the active dialogue. */
+const DIALOGUE_WALK_AWAY_DISTANCE_M = 3.75;
+const DIALOGUE_TURN_AWAY_DISTANCE_M = 3.05;
+
 const _camWorldPos = new THREE.Vector3();
+const _camForward = new THREE.Vector3();
 const _shadowFocusPos = new THREE.Vector3();
+const _npcWorldPos = new THREE.Vector3();
 
 export class EngineAppController {
   public readonly clock: EngineClock;
@@ -84,6 +98,8 @@ export class EngineAppController {
   private navigation: NavigationSystem;
   private soundscape: CourtyardSoundscape;
   private player: PlayerController;
+  private dialogRuntime: DialogRuntime;
+  private npcBehavior: NpcBehaviorSystem;
   private npcSystem: NpcSystem;
   private interaction: InteractionController;
   private demo: DemoDirector;
@@ -94,6 +110,8 @@ export class EngineAppController {
   private baseFov = 62;
   private focusedNpc: NpcConfig | null = null;
   private activeTalkingSpeaker: string | null = null;
+  private activeLineDirective: DialogLine | null = null;
+  private behaviorDirectiveMap = new Map<string, BehaviorDirective>();
   private currentSub: { speaker: string | null; text: string | null } = {
     speaker: null,
     text: null,
@@ -156,6 +174,17 @@ export class EngineAppController {
       },
       (speakerId) => {
         this.activeTalkingSpeaker = speakerId;
+        if (!speakerId && !this.interaction.activeDialogue) {
+          this.activeLineDirective = null;
+        }
+      },
+      (overhearLine) => {
+        if (!this.interaction.activeDialogue) {
+          this.activeLineDirective = overhearLine;
+          if (overhearLine.speakerId && overhearLine.animClip) {
+            this.runtime.playCharacterClip(overhearLine.speakerId, overhearLine.animClip);
+          }
+        }
       },
     );
 
@@ -173,13 +202,32 @@ export class EngineAppController {
     );
     this.player.controlsLocked = true;
 
+    this.dialogRuntime = new DialogRuntime();
+    this.npcBehavior = new NpcBehaviorSystem(
+      this.clock,
+      this.rng,
+      this.navigation,
+      (id, x, z) => this.runtime.lighting.updateBlobShadowPosition(id, x, z),
+    );
     this.npcSystem = new NpcSystem(this.clock, this.rng);
-    this.interaction = new InteractionController(this.soundscape, (dlg) => {
-      this.bridge.onDialogueChange(dlg);
-    });
+
+    this.interaction = new InteractionController(
+      this.soundscape,
+      this.dialogRuntime,
+      this.clock,
+      (dlg) => {
+        this.bridge.onDialogueChange(dlg);
+      },
+      (line) => {
+        this.activeLineDirective = line;
+        if (line?.speakerId && line.animClip) {
+          this.runtime.playCharacterClip(line.speakerId, line.animClip);
+        }
+      },
+    );
 
     this.demo = new DemoDirector(this.camera, this.soundscape, this.clock, () => {
-      this.bridge.onDemoVisualsChange(null, null);
+      this.bridge.onDemoVisualsChange(null, null, 0);
       this.bridge.onSubtitleChange(null, null);
       this.bridge.onDemoComplete();
     });
@@ -270,25 +318,64 @@ export class EngineAppController {
       });
       if (this.disposed) return;
 
-      // 4. Bind player spawn & NPC facial/gaze controllers
+      // 4. Bind player spawn, NPC behavior state machines & facial/gaze controllers
       const spawn = this.runtime.getPlayerSpawnTransform();
       this.player.setSpawn(spawn.position, spawn.yaw, spawn.eyeHeight);
       if (this.runtime.environmentRoot) {
-        this.npcSystem.bindFromScene(this.runtime.environmentRoot, INTERACTIVE_NPCS);
+        this.npcBehavior.bindActors(this.runtime.nodes.characters);
+        this.npcSystem.bindFromScene(
+          this.runtime.environmentRoot,
+          INTERACTIVE_NPCS,
+          this.runtime.nodes.characters,
+        );
+
+        // Register stationary human NPCs as >= 0.85 m collision circles so camera never clips into sleeves/torsos
+        const stationaryNpcCircles: Array<{ x: number; z: number; r: number }> = [];
+        for (const [id, root] of this.runtime.nodes.characters.entries()) {
+          if (id.startsWith('ANIMAL_') || id.startsWith('NPC_Passerby')) continue;
+          root.getWorldPosition(_npcWorldPos);
+          stationaryNpcCircles.push({
+            x: _npcWorldPos.x,
+            z: _npcWorldPos.z,
+            r: 0.85,
+          });
+        }
+        if (stationaryNpcCircles.length > 0) {
+          this.navigation.setDynamicNpcObstacles(stationaryNpcCircles);
+        }
       }
 
-      // 5. Preload voices manifest
+      // 5. Preload Ink dialog.json (when configured) + voices & ambient manifests
       this.bridge.onLoadProgress({
         phase: 'audio',
         percent: 94,
         loadedBytes: 0,
         totalBytes: 0,
-        message: 'Lade Stimmen & Hofklang…',
+        message: 'Lade Dialoge, Stimmen & Hofklang…',
       });
-      await this.soundscape.preloadManifest(manifest).catch((err) => {
-        console.warn('[EngineAppController] Voices manifest preload warning:', err);
-      });
+
+      const [inkLoaded] = await Promise.all([
+        this.dialogRuntime.loadFromManifest(manifest),
+        this.soundscape
+          .preloadManifest(manifest, {
+            audioNodes: this.runtime.nodes.audioNodes,
+            pois: this.runtime.nodes.pois,
+            scene: this.runtime.scene,
+          })
+          .catch((err) => {
+            console.warn('[EngineAppController] Audio manifest preload warning:', err);
+          }),
+      ]);
       if (this.disposed) return;
+
+      if (inkLoaded) {
+        for (const z of manifest.zones) {
+          const lines = this.dialogRuntime.readOverhearLines(z.id);
+          if (lines.length > 0) {
+            this.soundscape.setInkOverhearLines(z.id, lines);
+          }
+        }
+      }
 
       this.bridge.onGyroStatusChange(this.player.getGyroStatus());
       this.bridge.onQualityTierChange(tierDecision.tier, false);
@@ -317,7 +404,7 @@ export class EngineAppController {
 
   public startFreePlay(): void {
     this.demo.stopLive();
-    this.bridge.onDemoVisualsChange(null, null);
+    this.bridge.onDemoVisualsChange(null, null, 0);
     this.camera.fov = this.zoomLevel === 2 ? 34 : this.baseFov;
     this.camera.updateProjectionMatrix();
     this.player.controlsLocked = false;
@@ -329,7 +416,7 @@ export class EngineAppController {
     this.player.exitPointerLock();
     this.demo.stopLive();
     this.interaction.closeDialogue();
-    this.bridge.onDemoVisualsChange(null, null);
+    this.bridge.onDemoVisualsChange(null, null, 0);
     this.player.controlsLocked = true;
   }
 
@@ -337,12 +424,8 @@ export class EngineAppController {
     this.player.exitPointerLock();
     this.interaction.closeDialogue();
     this.player.controlsLocked = true;
-    void this.soundscape
-      .unlockAndStartAmbient(this.runtime.scene)
-      .catch(() => {})
-      .finally(() => {
-        this.demo.startLive();
-      });
+    this.demo.startLive();
+    void this.soundscape.unlockAndStartAmbient(this.runtime.scene).catch(() => {});
   }
 
   public setZoom(level: 1 | 2): void {
@@ -419,7 +502,7 @@ export class EngineAppController {
     }
   }
 
-  public selectDialogueChoice(choice: CharismaChoice): void {
+  public selectDialogueChoice(choice: DialogChoice): void {
     this.interaction.selectChoice(choice);
   }
 
@@ -455,6 +538,8 @@ export class EngineAppController {
     this.soundscape.dispose();
     this.player.dispose();
     this.navigation.dispose();
+    this.npcBehavior.clear();
+    this.npcSystem.clear();
     this.runtime.dispose();
     this.renderer.dispose();
   }
@@ -513,11 +598,16 @@ export class EngineAppController {
       this.bridge.onQualityTierChange(fpsAdj.state.tier, fpsAdj.state.manualOverride);
     }
 
-    // Update Demo or Live Player + NPCs + Audio
+    let demoMessengerBlend = 0;
+    let demoListenerBlend = 0;
+
+    // 1. Update Demo or Live Player + NPC Behavior FSMs + Interaction + Audio
     if (this.demo.isRunning) {
       const st = this.demo.updateLive();
       if (st) {
-        this.bridge.onDemoVisualsChange(st.stickerTop, st.endCardText);
+        demoMessengerBlend = st.messengerLookAtCam;
+        demoListenerBlend = st.listenerLookAtCam;
+        this.bridge.onDemoVisualsChange(st.stickerTop, st.endCardText, st.progress);
         if (
           this.currentSub.speaker !== (st.subtitle?.speaker ?? null) ||
           this.currentSub.text !== (st.subtitle?.text ?? null)
@@ -528,20 +618,56 @@ export class EngineAppController {
           };
           this.bridge.onSubtitleChange(this.currentSub.speaker, this.currentSub.text);
         }
-        this.npcSystem.update({
-          camera: this.camera,
-          activeTalkingSpeaker: this.activeTalkingSpeaker,
-          speechLevel: this.soundscape.getActiveSpeechLevel(),
-          activeDialogueNpc: null,
-          isDemoRunning: true,
-          demoMessengerBlend: st.messengerLookAtCam,
-          demoListenerBlend: st.listenerLookAtCam,
-        });
       }
     } else {
       this.player.update();
-      this.soundscape.update(this.player.position);
+      this.interaction.update();
 
+      // Polite walk-away termination: leaving > 3.75 m (or > 3.05 m while facing away) ends active dialogue cleanly
+      if (this.interaction.activeDialogue) {
+        const activeNpcPos = this.interaction.activeDialogue.npc.position;
+        const dx = activeNpcPos.x - this.player.position.x;
+        const dz = activeNpcPos.z - this.player.position.z;
+        const distToPartner = Math.hypot(dx, dz);
+        let turnedAway = false;
+        if (distToPartner > DIALOGUE_TURN_AWAY_DISTANCE_M) {
+          _camForward.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
+          const fLen = Math.hypot(_camForward.x, _camForward.z) || 1;
+          const dot = (dx * _camForward.x + dz * _camForward.z) / (distToPartner * fLen);
+          turnedAway = dot < -0.25;
+        }
+        if (distToPartner > DIALOGUE_WALK_AWAY_DISTANCE_M || turnedAway) {
+          this.interaction.endPolitelyByWalkAway();
+        }
+      }
+
+      this.soundscape.update(this.player.position, !this.player.controlsLocked);
+    }
+
+    // 2. Update NPC & Animal Finite-State Machines (Tempo-Kontrastprinzip)
+    this.npcBehavior.update({
+      playerPos: this.player.position,
+      activeDialogueNpcId: this.interaction.activeDialogue?.npc.id ?? null,
+      activeDialogueZone: this.interaction.activeDialogue?.npc.zone ?? null,
+      isDemoRunning: this.demo.isRunning,
+    });
+
+    this.behaviorDirectiveMap.clear();
+    for (const dir of this.npcBehavior.getAllDirectives()) {
+      this.behaviorDirectiveMap.set(dir.id, dir);
+      // Drive clip switching from FSM unless an explicit dialog `# anim:` tag is currently active for that speaker
+      if (
+        dir.desiredClip &&
+        !(this.activeLineDirective?.speakerId === dir.id && this.activeLineDirective.animClip)
+      ) {
+        this.runtime.playCharacterClip(dir.id, dir.desiredClip);
+      }
+    }
+
+    // Sync moving NPC world positions (e.g. passersby) & detect focused NPC (< 3.5 m in central viewfinder)
+    this.npcSystem.syncInteractivePositions(INTERACTIVE_NPCS);
+
+    if (!this.demo.isRunning) {
       const nextFocus =
         this.player.controlsLocked || this.interaction.activeDialogue
           ? null
@@ -556,17 +682,9 @@ export class EngineAppController {
         this.lastFocusedNpcId = nextId;
         this.bridge.onFocusedNpcChange(nextFocus);
       }
-
-      this.npcSystem.update({
-        camera: this.camera,
-        activeTalkingSpeaker: this.activeTalkingSpeaker,
-        speechLevel: this.soundscape.getActiveSpeechLevel(),
-        activeDialogueNpc: this.interaction.activeDialogue?.npc ?? null,
-        isDemoRunning: false,
-      });
     }
 
-    // Update scene runtime (AnimationMixers, TSL water shaders, particles, 10-character LODs, local shadow frustum)
+    // 3. Update SceneRuntime FIRST (runs AnimationMixers, TSL water, particles, LODs, local shadow frustum)
     this.camera.getWorldPosition(_camWorldPos);
     this.npcSystem.getShadowFocusPosition(
       this.player.position,
@@ -575,7 +693,29 @@ export class EngineAppController {
     );
     this.runtime.update(_camWorldPos, _shadowFocusPos);
 
-    // Render frame (measure draw calls / tris when debug overlay is open or on telemetry cadence)
+    // 4. Apply Post-Animation Overrides AFTER AnimationMixer.update(dt):
+    //    Rhubarb lipsync (60ms coarticulation) + seeded blinks + emotion brows + Head/Eye Look-At overlay!
+    const activeVoice = this.soundscape.getActiveVoicePlayback();
+    this.npcSystem.applyPostAnimationOverrides({
+      camera: this.camera,
+      activeTalkingSpeaker: this.activeTalkingSpeaker,
+      speechLevel: this.soundscape.getActiveSpeechLevel(),
+      activeLipsync: activeVoice
+        ? {
+            speakerId: activeVoice.speakerId,
+            timeSec: Math.max(0, nowSec - activeVoice.startedAtSec),
+            data: activeVoice.lipsync,
+          }
+        : null,
+      activeLineDirective: this.activeLineDirective,
+      activeDialogueNpc: this.interaction.activeDialogue?.npc ?? null,
+      behaviorDirectives: this.behaviorDirectiveMap,
+      isDemoRunning: this.demo.isRunning,
+      demoMessengerBlend,
+      demoListenerBlend,
+    });
+
+    // 5. Render frame (measure draw calls / tris when debug overlay is open or on telemetry cadence)
     const shouldMeasure = this.debugEnabled && nowSec - this.lastTelemetryPushSec >= 0.25;
     this.renderer.render(this.runtime.scene, this.camera, shouldMeasure);
 
@@ -625,7 +765,10 @@ export class EngineAppController {
       const synthLevel = synthSpeaker
         ? 0.45 + 0.45 * Math.abs(Math.sin(tSec * 13.5) * Math.cos(tSec * 7.2))
         : 0;
-      this.npcSystem.update({
+      this.camera.getWorldPosition(_camWorldPos);
+      this.npcSystem.getShadowFocusPosition(_camWorldPos, null, _shadowFocusPos);
+      this.runtime.update(_camWorldPos, _shadowFocusPos);
+      this.npcSystem.applyPostAnimationOverrides({
         camera: this.camera,
         activeTalkingSpeaker: synthSpeaker,
         speechLevel: synthLevel,
@@ -634,10 +777,7 @@ export class EngineAppController {
         demoMessengerBlend: st.messengerLookAtCam,
         demoListenerBlend: st.listenerLookAtCam,
       });
-      this.camera.getWorldPosition(_camWorldPos);
-      this.npcSystem.getShadowFocusPosition(_camWorldPos, null, _shadowFocusPos);
-      this.runtime.update(_camWorldPos, _shadowFocusPos);
-      this.bridge.onDemoVisualsChange(st.stickerTop, st.endCardText);
+      this.bridge.onDemoVisualsChange(st.stickerTop, st.endCardText, st.progress);
       this.bridge.onSubtitleChange(st.subtitle?.speaker ?? null, st.subtitle?.text ?? null);
       this.renderer.render(this.runtime.scene, this.camera, false);
     };
@@ -658,6 +798,8 @@ export class EngineAppController {
       getBackend: () => this.renderer.getBackend(),
       getClockMode: () => this.clock.getMode(),
       getLodSummary: () => this.runtime.lodManager.getSummary(),
+      getFocusMixState: () => this.soundscape.getFocusMixState(),
+      getNpcDirectives: () => this.npcBehavior.getAllDirectives(),
     };
   }
 }

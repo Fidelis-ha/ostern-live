@@ -58,13 +58,20 @@ export class SceneRuntime {
 
   private skyDome: THREE.Mesh;
   private mixers: THREE.AnimationMixer[] = [];
+  private characterClips = new Map<
+    string,
+    {
+      mixer: THREE.AnimationMixer;
+      clips: Map<string, THREE.AnimationClip>;
+      activeAction: THREE.AnimationAction | null;
+      activeClipName: string | null;
+    }
+  >();
   private waterHandles: TimeDrivenMaterialHandle[] = [];
   private waterDroplets: THREE.Points | null = null;
   private dropletOrigin = new THREE.Vector3();
   private dustMotes: THREE.Points | null = null;
   private clothMeshes: THREE.Mesh[] = [];
-  private passerby1: THREE.Object3D | null = null;
-  private passerby2: THREE.Object3D | null = null;
   private currentTier: QualityTier = 'medium';
   private particleRng: SeededRng;
 
@@ -244,33 +251,31 @@ export class SceneRuntime {
       this.clothMeshes[idx].rotation.x = Math.sin(t * 1.5 + idx * 0.85) * 0.038;
     }
 
-    // Legacy courtyard passerby loops
-    if (this.passerby1) {
-      const phase1 = (t * 0.2) % (Math.PI * 2);
-      const nx = -2.35 + Math.sin(phase1) * 1.15;
-      const nz = -2.85 + Math.cos(phase1) * 1.45;
-      const dx = Math.cos(phase1) * 1.15;
-      const dz = -Math.sin(phase1) * 1.45;
-      this.passerby1.position.set(nx, 0.02, nz);
-      this.passerby1.rotation.y = Math.atan2(dx, dz) + Math.PI;
-      this.lighting.updateBlobShadowPosition('NPC_Passerby_1', nx, nz);
-    }
-    if (this.passerby2) {
-      const phase2 = (t * 0.17 + 1.8) % (Math.PI * 2);
-      const nx = 2.05 + Math.cos(phase2) * 0.95;
-      const nz = -3.75 + Math.sin(phase2) * 1.25;
-      const dx = -Math.sin(phase2) * 0.95;
-      const dz = Math.cos(phase2) * 1.25;
-      this.passerby2.position.set(nx, 0.02, nz);
-      this.passerby2.rotation.y = Math.atan2(dx, dz) + Math.PI;
-      this.lighting.updateBlobShadowPosition('NPC_Passerby_2', nx, nz);
-    }
-
     // Distance-based LOD evaluation for all 10 characters
     this.lodManager.update(cameraWorldPos);
 
     // Local 3–4 m real-time sun shadow frustum tracking
     this.lighting.updateShadowFocus(shadowFocusPos);
+  }
+
+  /**
+   * Crossfades a character's AnimationMixer to a named clip (from `# anim:<Clip>` or FSM)
+   * when that clip exists on the character rig.
+   */
+  public playCharacterClip(characterId: string, clipName: string | null, fadeSec = 0.25): void {
+    if (!clipName) return;
+    const entry = this.characterClips.get(characterId);
+    if (!entry || entry.activeClipName === clipName) return;
+    const nextClip = entry.clips.get(clipName);
+    if (!nextClip) return;
+
+    const nextAction = entry.mixer.clipAction(nextClip);
+    nextAction.reset().fadeIn(fadeSec).play();
+    if (entry.activeAction && entry.activeAction !== nextAction) {
+      entry.activeAction.fadeOut(fadeSec);
+    }
+    entry.activeAction = nextAction;
+    entry.activeClipName = clipName;
   }
 
   public getPlayerSpawnTransform(): { position: THREE.Vector3; yaw: number; eyeHeight: number } {
@@ -373,7 +378,18 @@ export class SceneRuntime {
       } else if (name.startsWith('AUDIO_')) {
         this.nodes.audioNodes.set(name, obj);
       } else if (name.startsWith('NPC_') || name.startsWith('ANIMAL_')) {
-        this.nodes.characters.set(name, obj);
+        let ancestor = obj.parent;
+        let hasCharacterAncestor = false;
+        while (ancestor && ancestor !== root) {
+          if (ancestor.name.startsWith('NPC_') || ancestor.name.startsWith('ANIMAL_')) {
+            hasCharacterAncestor = true;
+            break;
+          }
+          ancestor = ancestor.parent;
+        }
+        if (!hasCharacterAncestor) {
+          this.nodes.characters.set(name, obj);
+        }
       }
 
       if (!(obj as THREE.Mesh).isMesh) return;
@@ -451,9 +467,6 @@ export class SceneRuntime {
       streamObj.getWorldPosition(this.dropletOrigin);
       this.createWaterSplashParticles(this.dropletOrigin);
     }
-
-    this.passerby1 = root.getObjectByName('NPC_Passerby_1') ?? null;
-    this.passerby2 = root.getObjectByName('NPC_Passerby_2') ?? null;
   }
 
   private async mountCharacters(
@@ -486,11 +499,21 @@ export class SceneRuntime {
 
           if (gltf.animations.length > 0) {
             const mixer = new THREE.AnimationMixer(node);
+            const clipMap = new Map<string, THREE.AnimationClip>();
+            for (const c of gltf.animations) {
+              clipMap.set(c.name, c);
+            }
             const defaultClip =
-              gltf.animations.find((c) => c.name === ch.defaultClip) ??
-              gltf.animations[0];
-            mixer.clipAction(defaultClip).play();
+              clipMap.get(ch.defaultClip) ?? gltf.animations[0];
+            const activeAction = mixer.clipAction(defaultClip);
+            activeAction.play();
             this.mixers.push(mixer);
+            this.characterClips.set(ch.id, {
+              mixer,
+              clips: clipMap,
+              activeAction,
+              activeClipName: defaultClip.name,
+            });
           }
         } catch (err) {
           console.warn(`[SceneRuntime] Optional character ${ch.id} skipped:`, err);
@@ -616,10 +639,9 @@ export class SceneRuntime {
       this.dustMotes = null;
     }
     this.mixers = [];
+    this.characterClips.clear();
     this.waterHandles = [];
     this.clothMeshes = [];
-    this.passerby1 = null;
-    this.passerby2 = null;
     this.lodManager.clear();
     this.nodes = this.createEmptyIndex();
   }

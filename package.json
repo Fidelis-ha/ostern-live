@@ -5,8 +5,9 @@
   "description": "ostern-live.de – First-Person Story-Cam 3D-Browserspiel (Jerusalemer Nachbarschaftshof am Brunnen)",
   "type": "module",
   "scripts": {
-    "dev": "vite --host 0.0.0.0 --port 3000",
-    "dev:http": "vite --host 0.0.0.0 --port 3000",
+    "dev": "node server.ts",
+    "start": "NODE_ENV=production node server.ts",
+    "dev:http": "node server.ts",
     "build": "tsc && vite build",
     "lint": "tsc --noEmit",
     "test": "vitest run --exclude tests/e2e/**",
@@ -19,20 +20,26 @@
     "render:demo": "node scripts/render_demo_clip.mjs"
   },
   "dependencies": {
+    "@google/genai": "^3.7.0",
     "@recast-navigation/three": "^0.44.0",
     "@tailwindcss/vite": "^4.3.5",
+    "@types/express": "^5.0.6",
+    "@types/multer": "^2.3.0",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^4.3.4",
     "detect-gpu": "^5.0.70",
+    "express": "^5.3.0",
     "idb": "^8.0.2",
     "lucide-react": "^1.87.0",
+    "multer": "^2.5.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "recast-navigation": "^0.44.0",
     "tailwindcss": "^4.3.5",
     "three": "^0.174.0",
     "three-mesh-bvh": "^0.10.0",
+    "tsx": "^4.23.15",
     "zustand": "^5.1.0"
   },
   "devDependencies": {

@@ -1,0 +1,8 @@
+{
+  "name": "ostern-live.de · Markenfilm & 3D Story-Cam",
+  "description": "Professioneller Marken- und Projektfilm für potenzielle Mitwirkende von ostern-live.de inkl. Google-AI-Pro-Film-Studio und interaktiver 3D Story-Cam.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
