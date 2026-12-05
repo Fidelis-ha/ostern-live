@@ -17,7 +17,7 @@ Grundlage: [PROJEKT_BIBEL.md](./PROJEKT_BIBEL.md) · Plan: [ostern-live_Konzept.
 | 05 | Veo-Mocap-Referenzvideos | Veo · Gemini-App/Flow (du) | M1 | 04 | 02b, 06, 07, 11 |
 | 06 | Stimmen & Lippensync-Pipeline | Hydrogen · Antigravity | M1 | 03 freigegeben | 02b, 05, 07, 11 |
 | 07 | Umgebung komplett | Carbon · Antigravity + Blender-MCP | M2 | Gate 02b (M0.5) | 06, 08, 11–13 |
-| 08 | Hauptfiguren (Master-Pipeline) | Carbon · Antigravity + Blender-MCP | M3 | 04, Gate 02b (M0.5) | 11–13 |
+| 08 | Hauptfiguren (100 % Open-Source Master-Pipeline `DEC-014`) | Carbon · Antigravity + Blender-MCP | M3 | 04, Gate 02b (M0.5), DEC-014 | 11–13 |
 | 09 | Alle weiteren 8 realistischen Personen & Tiere | Carbon · Antigravity + Blender-MCP | M3 | 08 | 11–13 |
 | 10 | Mocap-Retargeting & Animationen | Carbon · Antigravity + Blender-MCP | M3 | 05, 08, 09 | 11–13 |
 | 11 | Engine-Refactor, Rendering, Steuerung | Neon · AI Studio | M4 | 01 | 02b, 05–10 |
@@ -218,27 +218,29 @@ Arbeite in blender/hof-am-brunnen_master.blend weiter (der M0.5-Korrektur-Spike 
 Bericht mit Vergleichsbildern, Budgets, Liste aller Fremd-Assets.
 ```
 
-## 08 · Hauptfiguren (Master-Pipeline) — Carbon · Antigravity + Blender-MCP
+## 08 · Hauptfiguren (100 % Open-Source Master-Pipeline `DEC-014`) — Carbon · Antigravity + Blender-MCP
 
 ```text
-Du bist Character-Artist für ostern-live.de. Lies docs/PROJEKT_BIBEL.md (§5, §6, §8), docs/DECISIONS.md (DEC-012), docs/ART_BIBLE.md (Figurenkarten) und die Referenzen in docs/art/refs/characters/ sowie das freigegebene Ergebnis aus docs/gates/M0.5-korrekturspike/. git pull --rebase.
-Arbeite in blender/characters_master.blend (eigene Datei; später per Link in die Szene). Nutze die in Gate M0.5 freigegebene realistische Master-Pipeline (Standard: DEC-012 Option A CC0-Master-Kopf/Körper + optionaler Open-Weights-Formtransfer; Fallback Option B nur nach ausdrücklicher Freigabe & strikt ohne öffentliches GitHub-Upload der GLBs). Prüfe mit look in Nahaufnahme (Kamera auf 1,62 m, 1,2 m Abstand, 26 mm) gegen die Referenzblätter.
+Du bist Character-Artist für ostern-live.de. Lies docs/PROJEKT_BIBEL.md (§5, §6, §8), docs/DECISIONS.md (DEC-012, DEC-014), docs/ART_BIBLE.md (Figurenkarten) und die Referenzen in docs/art/refs/characters/ sowie das Ergebnis aus docs/gates/M0.5-korrekturspike/. git pull --rebase.
+Arbeite in blender/characters_master.blend (eigene Datei; später per Link in die Szene). Nutze strikt die 100 % offene, EU- & GitHub-kompatible Master-Pipeline nach DEC-014: Microsoft TRELLIS.2-4B (MIT-Lizenz, kostenlos über huggingface.co/spaces/microsoft/TRELLIS.2 oder Cloud-GPU; KEIN EU-gesperrtes Hunyuan3D, KEIN FLAME/SMPL-X-NC, KEIN CC4/MetaHuman) → Shrinkwrap/Multires + Cycles Selected-to-Active 2K-PBR-Bake (plus Delighting via Marigold V2 / Lotus Apache-2.0) auf unser topologie-identisches CC0-Master-Mesh aus M0.5 (Blender Studio Human Base Meshes CC0, 1:1-2K-Kopf-UV, 56-Bone-Rig, 16 Rhubarb/ARKit-Shapekeys). Prüfe mit look in Nahaufnahme (Kamera auf 1,62 m, 1,0–1,2 m Abstand, 26 mm) gegen die Referenzblätter.
 
-Figuren: NPC_Messenger (finaler Ganzkörper auf Basis M0.5) und NPC_Listener (beide Nahaufnahme-Qualität, sie sprechen direkt in die Kamera).
-1. Topologie-identischer Master-Kopf & individueller Körper nach Referenzblatt (levantinisch, Alter laut Figurenkarte, asymmetrische Gesichtszüge, dedizierte 1:1-2K-Kopf-UV-Insel). Kein generisches MakeHuman-Gesicht.
-2. Haut, Augen & Mund: Poren-/Fältchen-Normals, Sonnenbräune/Hautzonen, ausmodellierte Lidkante + Tränenkarunkel, dunkle obere Lid-Occlusion-Karte, feuchte Cornea (IOR 1.376), abgedunkelte warme Mundhöhle mit natürlichen Zähnen/Zunge; Wimpern, Brauen, sichtbarer Haaransatz/Scheitel und Bart als Alpha-Haarkarten.
-3. Kleidung nach Art-Bible: mehrlagig modelliert, Cloth-Sim in Ruhepose für natürlichen Faltenwurf, auf das einheitliche Master-Skelett geskinnt (Gewichte prüfen in Extremposen: Arme hoch, Hände vor Brust, Drehung). Grobe Leinen-/Woll-PBR (docs/art/refs/fabrics/), Falten-AO, Staub am Saum, Abnutzung. Botin: sichtbare Innenhaube + mehrlagig drapiertes Kopftuch + Mantel + Tunika; Mann: Arbeitstunika mit Gürtel, nasse Flecken am Ärmel (Krug).
-4. Gesichts-Shapekeys exakt nach Bibel §5 (viseme_A..H, viseme_X, eyeBlink_L/R, browInnerUp, browDown, mouthSmile, mouthFrown, jawOpen) – durch topologie-identisches Master-Mesh direkt geteilt. Teste jede Mundform mit look.
+WICHTIG (Mini-Gate zuerst!): Verifiziere den TRELLIS.2 → Shrinkwrap/Bake → CC0-Master-Durchlauf ZUERST allein an NPC_Messenger (Nahaufnahme < 1,2 m neben docs/art/refs/characters/npc_messenger_face_front.jpg + M0.5-Vergleich), bevor du NPC_Listener und die übrigen 8 Figuren (Prompt 09) durchziehst.
+
+Figuren: NPC_Messenger (finaler Ganzkörper auf Basis M0.5 + TRELLIS.2-Transfer) und NPC_Listener (beide Nahaufnahme-Qualität, sie sprechen direkt in die Kamera).
+1. 3D-Form- & PBR-Transfer (100 % Open-Source): Erzeuge je Figur die hochauflösende Kopf- & Gewand-Vorlage mit TRELLIS.2-4B (MIT, Eingabe: face_front + sheet; Ablage lokal unter blender/trellis2_raw/, nicht in Git). Übertrage Form & Falten per Shrinkwrap/Multires (mit geschützten Augenlid-/Lippen-Loops!) auf das topologie-identische CC0-Master-Kopf-Mesh; backe Albedo, Roughness und Tangent-Space-Normals in Cycles (Selected-to-Active) auf die dedizierte 1:1-2K-Kopf-UV und neutralisiere etwaige Studio-Schatten (Delighting).
+2. Haut, Augen & Mund: Gebackene + CC0-Mikroporen-/Fältchen-Normals, natürliche Sonnenbräune/Hautzonen (Alter ~38–42 J. laut Figurenkarte, keine geglättete Plastik-Haut), ausmodellierte Lidkante + Tränenkarunkel, dunkle obere Lid-Occlusion-Karte, feuchte Cornea (IOR 1.376), abgedunkelte warme Mundhöhle mit natürlichen Zähnen/Zunge; Wimpern, Brauen, sichtbarer Haaransatz/Scheitel und Bart als Alpha-Haarkarten.
+3. Kleidung nach Art-Bible: Aus der TRELLIS.2-Falten-Vorlage retopologisiert/nachdrapiert + Blender-Cloth-Sim in Ruhepose, auf das einheitliche 56-Bone-Master-Skelett geskinnt (optional UniRig MIT als Hilfswerkzeug; Gewichte in Extremposen prüfen: Arme hoch, Hände vor Brust, Drehung). Grobe Leinen-/Woll-PBR (Poly Haven CC0 nach docs/art/refs/fabrics/), Falten-AO, Staub am Saum. Botin: sichtbare Innenhaube + mehrlagig drapiertes Kopftuch + Woll-Überwurf + Tunika; Mann: Arbeitstunika mit Gürtel, nasse Flecken am Ärmel (Krug).
+4. Gesichts-Shapekeys exakt nach Bibel §5 (viseme_A..H, viseme_X, eyeBlink_L/R, browInnerUp, browDown, mouthSmile, mouthFrown, jawOpen) – durch topologie-identisches Master-Mesh direkt aus M0.5 erhalten & geteilt. Teste jede Mundform mit look.
 5. LOD0 (<= 32k Tris inkl. Kleidung/Haar) und LOD1 (<= 12k) mit gebackenen Normals & Objekt-AO; Texturen 2K Kopf / 1K Kleidung (LOD0) bzw. 1K (LOD1).
 6. Testpose + kurzer Sprechtest (eine Zeile aus public/scenes/hof-am-brunnen/audio/voices/ + lipsync.json, Shapekeys per Skript animiert) – Eevee-Render als MP4 nach docs/gates/M3/.
-7. Export: public/scenes/hof-am-brunnen/chars/messenger.glb, messenger_lod1.glb, listener.glb, listener_lod1.glb über pipeline/optimize_assets.mjs (Shapekeys & UASTC-Maps müssen erhalten bleiben!). Im tools/spike-viewer mit lokalem 3-m-Gesichts-Schatten-Frustum neben dem Trog anzeigen und echte WebGPU-Screenshots 390x844 nach docs/gates/M3/.
-Lizenz-Hygiene: Alle Fremd-Assets (nur CC0/CC-BY, keine NC-Modelle!) in docs/CREDITS.md eintragen. Commit "assets:" + push. Bericht mit Nahaufnahmen neben Referenzblättern und ehrlicher Einschätzung der Restmängel.
+7. Export: public/scenes/hof-am-brunnen/chars/messenger.glb, messenger_lod1.glb, listener.glb, listener_lod1.glb über pipeline/optimize_assets.mjs (Shapekeys & UASTC-Maps für normal/occlusion/metallicRoughness müssen erhalten bleiben!). Im tools/spike-viewer mit lokalem 1024er-Gesichts-Schatten-Frustum neben dem Trog anzeigen und echte Hardware-WebGPU-Screenshots 390x844 nach docs/gates/M3/.
+Lizenz-Hygiene: Strikt nur MIT / Apache-2.0 / CC0 / CC-BY (keine NC-Modelle, kein Hunyuan3D, kein CC4/MetaHuman); alle Tools & Quellen in docs/CREDITS.md eintragen. Commit "assets:" + push. Bericht mit Nahaufnahmen neben Referenzblättern und ehrlicher Einschätzung der Restmängel.
 ```
 
 ## 09 · Alle weiteren 8 realistischen Personen & Tiere — Carbon · Antigravity + Blender-MCP
 
 ```text
-Fortsetzung von Prompt 08 (exakt dieselbe realistische Master-Pipeline und dasselbe einheitliche Skelett, gleiche Datei blender/characters_master.blend). Lies docs/PROJEKT_BIBEL.md (§6, §8), docs/DECISIONS.md (DEC-012) und docs/ART_BIBLE.md (Figurenkarten) sowie die Referenzen in docs/art/refs/characters/. git pull --rebase.
+Fortsetzung von Prompt 08 (exakt dieselbe 100 % Open-Source Master-Pipeline nach DEC-014 — TRELLIS.2 MIT → Shrinkwrap/Bake auf CC0-Master — und dasselbe einheitliche 56-Bone-Skelett, gleiche Datei blender/characters_master.blend). Lies docs/PROJEKT_BIBEL.md (§6, §8), docs/DECISIONS.md (DEC-012, DEC-014) und docs/ART_BIBLE.md (Figurenkarten) sowie die Referenzen in docs/art/refs/characters/. git pull --rebase.
 Figuren: NPC_Well_1..3, NPC_Carpenter, NPC_Grain, NPC_Passerby_1..3.
 
 WICHTIG: Alle 8 weiteren Personen müssen DENSELBEN realistischen Stil und dieselbe Gesichts-/Haar-/Kleidungsqualität erreichen wie die Helden (KEIN Rückfall auf künstliche Standard-MPFB2-Gesichter oder glatte Plastik-Kopftücher – im offenen Hof darf kein Stilbruch sichtbar sein!).

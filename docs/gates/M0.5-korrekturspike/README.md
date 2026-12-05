@@ -1,6 +1,8 @@
 # Gate M0.5 – Korrektur-Spike (`hof-am-brunnen`)
 
-> Stand: 03.12.2026 · Referenz: `Konzeptbild.jpg`, `docs/PROJEKT_BIBEL.md` (§6–§8), `docs/DECISIONS.md` (`DEC-012`, `DEC-013`), `docs/ART_BIBLE.md`, `docs/gates/M0-lookspike/README.md`.
+> Stand: 03.12.2026 · Referenz: `Konzeptbild.jpg`, `docs/PROJEKT_BIBEL.md` (§6–§8), `docs/DECISIONS.md` (`DEC-012`, `DEC-013`, Nachtrag `DEC-014`), `docs/ART_BIBLE.md`, `docs/gates/M0-lookspike/README.md`.
+>
+> **Nachtrag 05.12.2026 (`DEC-014`):** Statt des unten erwogenen proprietären Fallbacks (Option B / CC4) bleibt das Projekt per Projektleiter-Entscheidung **100 % Open-Source & EU-konform**: M3 (`08`/`09`) schließt die Close-up-Lücke über **`Microsoft TRELLIS.2-4B` (MIT)** + Delighting (`Marigold V2` / `Lotus`, Apache 2.0) → Shrinkwrap/Multires + Cycles-2K-PBR-Bake auf das bestehende M0.5-CC0-Master-Mesh (zuerst im 1-Figur-Mini-Gate an `NPC_Messenger`).
 
 ## 1. Kurz-Urteil (Go / No-Go)
 

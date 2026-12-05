@@ -1,6 +1,6 @@
 # ostern-live.de – Asset- & Lizenz-Inventur (CREDITS)
 
-> Stand: 03.12.2026 (Meilenstein M0.5 „Korrektur-Spike“).
+> Stand: 05.12.2026 (Meilenstein M0.5 / `DEC-014` 100 % Open-Source-Figurenpipeline).
 > Gemäß `docs/PROJEKT_BIBEL.md` §12 muss jedes neue Fremd-Asset vor Abschluss eines Meilensteins mit Quelle und Lizenz hier eingetragen werden.
 
 ---
@@ -86,8 +86,8 @@
 2. **Herkunft von `morning_sky.hdr`:** Im Radiance-Header fehlt die Quellenangabe. Empfehlung: In M1/M2 durch die dokumentierte Poly-Haven-CC0-HDRI (`qwantani_morning_puresky`) als `public/shared/hdri/neutral_spring_1k.ktx2` ersetzen.
 3. **Poly-Haven-Props in `innenhof_master.blend`:** Beim Neuaufbau der Szene in M0.5/M2 alle verwendeten Poly-Haven- / AmbientCG- / Sketchfab-Assets mit exakter URL & CC0-/CC-BY-Nachweis hier nachtragen.
 4. **Konzeptbild (`Konzeptbild.jpg`) & KI-Referenzen (`docs/art/refs/`):** Interne Referenzbilder im Repo (nicht im `public/`-Web-Bundle). Die Referenzen in `docs/art/refs/` wurden mit **Nano Banana Pro (SynthID)** erzeugt und dienen ausschließlich als Vorlage für 3D-Modellierung und Look-Entwicklung.
-5. **Lizenz-Leitplanken für Figuren-Assets (`DEC-012`):**
-   - **Erlaubt (inkl. öffentlichem GitHub):** *Blender Studio Human Base Meshes* (CC0), geprüfte *Sketchfab CC0 / CC-BY*-Modelle (mit Urheber-Nennung hier in `CREDITS.md`), *Poly Haven / AmbientCG* (CC0), Open-Weights-Formtransfer via *Hunyuan3D 2.1* / *TRELLIS* (kommerziell zulässige Open-Weights, ohne NC-Abhängigkeiten).
-   - **Verboten (Non-Commercial-Falle):** *3DScanStore Free Heads* (Personal/NC only), *FLAME 2017–2020 / MICA / HRN mit InsightFace-NC-Gewichten*, *Meshy / Tripo Free Tier* (NC).
-   - **Verboten in öffentlichem GitHub (EULA):** Exportierte *MetaHuman*- und *Reallusion CC4/5*-GLBs dürfen niemals öffentlich auf GitHub abgelegt werden (bei etwaigem Fallback-Einsatz strikt `.gitignore` + Auslieferung nur über Cloudflare R2).
+5. **Lizenz-Leitplanken für Figuren-Assets (`DEC-012` & `DEC-014` — 100 % Open-Source & EU-konform):**
+   - **Erlaubt (inkl. öffentlichem GitHub):** *Blender Studio Human Base Meshes* (CC0), geprüfte *Sketchfab CC0 / CC-BY*-Modelle (mit Urheber-Nennung hier in `CREDITS.md`), *Poly Haven / AmbientCG* (CC0), **`Microsoft TRELLIS.2-4B`** (MIT), **`Hi3DGen` / `Direct3D-S2`** (MIT), **`UniRig`** (MIT), **`Meta MHR` (Momentum Human Rig)** (Apache 2.0) sowie **`Marigold V2` / `Lotus`** (Apache 2.0) für Delighting/Normal-Extraktion.
+   - **Verboten (Non-Commercial- & EU-Lizenz-Falle):** *3DScanStore Free Heads* (Personal/NC only), *FLAME 2017–2020 / SMPL-X / MICA / HRN* (NC), **Alibaba `LAM` / `LHM++`** (hängen an FLAME/SMPL-X NC), **Tencent `Hunyuan3D 2.x/3.x`** (Tencent Community License schließt EU, UK & Südkorea ausdrücklich aus!), *Meshy / Tripo Free Tier* (NC).
+   - **Gestrichen / verboten (EULA):** *MetaHuman* und *Reallusion CC4/5* (Option B per `DEC-014` zugunsten einer 100 % Open-Source-Pipeline gestrichen).
 
