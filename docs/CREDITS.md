@@ -62,12 +62,16 @@
 | **Gebackene Texturen (`blender/baked_tex/`)** | `blender/baked_tex/*.jpg`, `*.png` | Prozedural / in Blender gebacken aus Szene & CC0-Materialien | Eigenwerk / CC0-Basis | **OFFEN:** Prüfen, ob Fremd-Quelltexturen (z. B. AmbientCG / Poly Haven) als Basis genutzt wurden |
 | **Ground AO `courtyard_ao.jpg`** | `public/scenes/hof-am-brunnen/legacy/courtyard_ao.jpg` | In Blender aus `innenhof_master.blend` gebacken | Eigenwerk (MIT) | Geprüft |
 
-## 4. Audio & Stimmen (`public/scenes/hof-am-brunnen/legacy/audio/`)
+## 4. Audio, Stimmen & Lippensync (`public/scenes/hof-am-brunnen/audio/`, `legacy/audio/`)
 
 | Asset | Pfad | Quelle / Urheber | Lizenz | Status |
 |---|---|---|---|---|
-| **Legacy-Sprachclips (`voices/*.mp3`, 22 Dateien)** | `public/scenes/hof-am-brunnen/legacy/audio/voices/` | Generiert via `scripts/generate_voices.py` mit `edge-tts` (Microsoft Edge Neural Voices) + FFmpeg | **Nur Prototyp / intern!** Microsoft Edge TTS ist nicht für öffentliche/kommerzielle Distribution lizenziert | **OFFEN (Pflicht vor Release):** Vor Veröffentlichung 1:1 durch **Gemini TTS** (API mit kommerzieller Nutzung) oder echte Sprecher ersetzen (Bibel §2 & §9) |
-| **Legacy-Ambient-Loops (`ambient/*.mp3`, 5 Dateien)** | `public/scenes/hof-am-brunnen/legacy/audio/ambient/` | Prozedural synthetisiert via Python/NumPy/FFmpeg in `scripts/generate_voices.py` (teilweise gemischt mit Edge-TTS-Stimmen in `courtyard_murmur.mp3`) | Eigenwerk, **aber `courtyard_murmur.mp3` enthält Edge-TTS-Stimmen!** | **OFFEN (Pflicht vor Release):** `courtyard_murmur.mp3` neu erzeugen ohne Edge-TTS (z. B. CC0-Freesound oder eigene/Gemini-Stimmen) |
+| **Gemini TTS Sprach-Pipeline (42 Zeilen, Variante A)** | `pipeline/generate_voices.py` → `public/scenes/hof-am-brunnen/audio/voices/*.mp3`, `voices_manifest.json` | Google Gemini TTS (`gemini-3.8-flash-tts`, Fallbacks `gemini-3.8-flash-lite-tts` / `gemini-2.5-*-preview-tts`) via offiziellem `google-genai` SDK + FFmpeg (`-18 LUFS`, trocken, Mono 48 kHz, 96 kbit/s) | Gemini API / Google AI Studio Nutzungsbedingungen (öffentliche Auslieferung zulässig; 1:1 durch Studio-Sprecher ersetzbar per Bibel §9) | Casting abgeschlossen (30/30 Hörproben in `pipeline/out/casting/`) · **OFFEN:** Stimmenwahl in `content/scenes/hof-am-brunnen/casting.json` → danach 42 Zeilen + Lipsync |
+| **Lippensync-Viseme (`*.lipsync.json`)** | `pipeline/lipsync.mjs` → `public/scenes/hof-am-brunnen/audio/voices/*.lipsync.json` | Generiert lokal mit **Rhubarb Lip Sync 1.14.0** (`-r phonetic --extendedShapes GHX --dialogFile`) | Eigenoutput / Rhubarb MIT (PocketSphinx BSD-2-Clause) | Pipeline bereit & verifiziert (wartet auf Sprachdateien) |
+| **Kompilierter Ink-Dialog (`dialog.json`)** | `public/scenes/hof-am-brunnen/dialog.json` | Kompiliert aus `content/scenes/hof-am-brunnen/dialog.ink` via `inklecate 1.2.1` (`pipeline/compile_ink.mjs`) | Projektlizenz (MIT) | Erzeugt & in `scene.json` verdrahtet |
+| **Neue Ambient- & Foley-Loops (9 Sounds)** | `pipeline/AMBIENT_SOURCING.md`, `pipeline/process_ambient.mjs` → `public/scenes/hof-am-brunnen/audio/ambient/*.{ogg,mp3}`, `ambient_manifest.json` | Kuratierte Quellenliste: **Freesound.org (CC0 1.0)** (`kayaker25`, `Breviceps`, `trezz77`, `E_A`, `indirect`, `6polnic`, `wormer2`, `chanyatenn`, `AGFX`, `beskhu`, `DeqstersLab`, `Flem0527`, `deraj`, `PotatokingXII`, `jedg`, `bmacphail`, `RichieMcMullen`) & **Sonniss GDC Game Audio Bundle** (`sonniss.com/gameaudiogdc`) | **CC0 1.0 Public Domain** (Freesound) bzw. **Sonniss GDC Royalty-Free** (lebenslang kommerziell, keine Namensnennung nötig, kein KI-Training) | **OFFEN:** Manuelle Downloads in `pipeline/in/ambient/` durch Projektleiter; anschließend exakte Dateiquellen hier bestätigen |
+| **Legacy-Sprachclips (`voices/*.mp3`, 22 Dateien)** | `public/scenes/hof-am-brunnen/legacy/audio/voices/` | Alt-Prototyp via entferntem `scripts/generate_voices.py` (`edge-tts` + FFmpeg) | **Nur Prototyp / intern!** Microsoft Edge TTS ist nicht für öffentliche/kommerzielle Distribution lizenziert | **OFFEN (Pflicht vor Release):** Wird durch neue Gemini-TTS-Dateien abgelöst und vor Launch entfernt |
+| **Legacy-Ambient-Loops (`ambient/*.mp3`, 5 Dateien)** | `public/scenes/hof-am-brunnen/legacy/audio/ambient/` | Prozedural synthetisiert (teilweise gemischt mit Edge-TTS-Stimmen in `courtyard_murmur.mp3`) | Eigenwerk, **aber `courtyard_murmur.mp3` enthält Edge-TTS-Stimmen!** | **OFFEN (Pflicht vor Release):** Wird durch `audio/ambient/` (CC0 / Sonniss) abgelöst |
 | **Legacy-Demo-Video** | `public/scenes/hof-am-brunnen/legacy/demo/ostern-live-demo-9x16.mp4` | Gerendert aus App + Legacy-Audio (`scripts/render_demo_clip.mjs`) | Enthält Legacy-Edge-TTS-Audio | Wird mit neuen M2/M3-Assets & Gemini-TTS neu gerendert |
 
 ## 5. Decoder, Bibliotheken & Pipeline-Tools
@@ -82,6 +86,7 @@
 | **inkjs / inklecate** | `devDependencies` / `G:\tools\inklecate\` | inkle Ltd. | MIT | Geprüft |
 | **KTX-Software (`toktx`)** | `G:\tools\KTX-Software\` | Khronos Group | Apache-2.0 | Geprüft (Build-Tool) |
 | **Rhubarb Lip Sync** | `G:\tools\rhubarb\` | Daniel S. Wolf | MIT (inkl. PocketSphinx BSD-2-Clause) | Geprüft (Build-Tool) |
+| **Google GenAI Python SDK (`google-genai`)** | Python-Umgebung (`pipeline/generate_voices.py`) | Google (`googleapis/python-genai`) | Apache-2.0 | Geprüft (Build-Tool) |
 | **Vitest, Vite, TypeScript, Playwright, Ajv** | `devDependencies` | Open-Source-Projekte | MIT / Apache-2.0 | Geprüft (Dev/Test-Tools) |
 
 ## 6. KI-generierte Art-Referenzen (`docs/art/refs/`)

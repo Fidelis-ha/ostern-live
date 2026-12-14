@@ -209,6 +209,7 @@
       "radius": 3.5
     }
   ],
+  "dialog": "dialog.json",
   "audio": {
     "voices": "legacy/audio/voices/voices_manifest.json"
   },

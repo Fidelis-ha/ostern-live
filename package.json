@@ -16,7 +16,10 @@
     "assets:optimize": "node pipeline/optimize_assets.mjs",
     "ink:compile": "node pipeline/compile_ink.mjs",
     "budget:report": "node pipeline/report_budget.mjs",
-    "voices": "python scripts/generate_voices.py",
+    "voices": "python pipeline/generate_voices.py",
+    "voices:casting": "python pipeline/generate_voices.py --casting",
+    "lipsync": "node pipeline/lipsync.mjs",
+    "ambient:build": "node pipeline/process_ambient.mjs",
     "render:demo": "node scripts/render_demo_clip.mjs"
   },
   "dependencies": {

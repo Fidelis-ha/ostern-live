@@ -16,7 +16,7 @@
 | **MPFB2 (Blender Extension)** | Build `20261010` (`bl_ext.blender_org.mpfb`) | Extension-Repo `extensions.blender.org`<br>User-Data: **`G:\tools\mpfb2_data`** | Parametrische Menschenfiguren inkl. CC0-Packs (Skins, Eyes, Hair, Clothes, Eyebrows, Faceunits, Visemes) |
 | **FFmpeg** | `9.1` (WinGet) | `%LOCALAPPDATA%\Microsoft\WinGet\Packages\Gyan.FFmpeg_...\bin\ffmpeg.exe` | Audio-Normalisierung & Demo-MP4-Encoding |
 | **Node.js / npm** | lokal installiert | `C:\Program Files\nodejs\node.exe`<br>npm-Cache empfohlen: `G:\tmp\npm-cache` | Vite, TypeScript, Pipeline-Skripte, Vitest, Playwright |
-| **Python** | `3.14` | `C:\Python314\python.exe` | Voice-Skripte (`scripts/generate_voices.py`) |
+| **Python** | `3.14` (`google-genai 3.9.0`) | `C:\Python314\python.exe` | Gemini-TTS-Voice-Pipeline (`pipeline/generate_voices.py`) |
 
 ---
 
@@ -51,5 +51,9 @@ $env:npm_config_cache = 'G:\tmp\npm-cache'
 |---|---|---|
 | `npm run scene:validate` | `pipeline/validate_scene.mjs` | Prüft `scene.json` gegen `scene.schema.json`, Dateien und GLB-Node-Namen (Bibel §5) |
 | `npm run assets:optimize` | `pipeline/optimize_assets.mjs` | Erzeugt `low`/`medium`/`high` GLBs mit Meshopt + KTX2 (UASTC/ETC1S) |
-| `npm run ink:compile` | `pipeline/compile_ink.mjs` | Kompiliert `content/scenes/<id>/dialog.ink` → `public/scenes/<id>/dialog.json` |
+| `npm run ink:compile` | `pipeline/compile_ink.mjs` | Kompiliert `content/scenes/<id>/dialog.ink` → `public/scenes/<id>/dialog.json` und prüft Audio-IDs |
 | `npm run budget:report` | `pipeline/report_budget.mjs` | Zählt Dreiecke, Draw Calls, GPU-Texturspeicher und vergleicht mit Bibel §6 |
+| `npm run voices:casting` | `pipeline/generate_voices.py --casting` | Erzeugt je 3 Gemini-TTS-Kandidatenstimmen pro Sprecher nach `pipeline/out/casting/` und stoppt zur Auswahl |
+| `npm run voices` | `pipeline/generate_voices.py` | Erzeugt alle 42 Sprachzeilen (2 Takes, automatische Ziel-Dauer-Wahl, -18 LUFS trocken, MP3 96k) + `voices_manifest.json` |
+| `npm run lipsync` | `pipeline/lipsync.mjs` | Führt Rhubarb (`-r phonetic --extendedShapes GHX --dialogFile`) pro Sprachdatei aus → `<id>.lipsync.json` |
+| `npm run ambient:build` | `pipeline/process_ambient.mjs` | Schneidet Rohdateien aus `pipeline/in/ambient/` zu nahtlosen Crossfade-Loops (-24 LUFS, OGG+MP3) + `ambient_manifest.json` |

@@ -9,6 +9,11 @@ exports/
 *.blend
 *.blend1
 
+# Audio pipeline staging (raw downloads, casting samples, multi-takes)
+pipeline/out/
+pipeline/in/ambient/*
+!pipeline/in/ambient/README.txt
+
 # Environment & Secrets
 .env
 .env.*
@@ -19,3 +24,5 @@ exports/
 npm-debug.log*
 .DS_Store
 Thumbs.db
+__pycache__/
+*.py[cod]

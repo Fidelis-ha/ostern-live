@@ -60,7 +60,7 @@ Der schwere Stein war weggerollt! Das Grab war offen – und die Leinentücher l
 Warte… langsam. Du zitterst ja am ganzen Leib. Wir haben doch am Freitag gesehen, wie sie ihn hineingelegt haben… # speaker:NPC_Listener # audio:listener_overhear_01 # anim:Listener_Frozen_Breath # look:NPC_Messenger # emotion:erschuettert_leise
 Ich weiß! Ich war selbst mit den anderen Frauen dort, im ersten Licht, mit den Salbölen. Wir wussten nicht mal, wer uns den Stein wegrollen sollte. # speaker:NPC_Messenger # audio:messenger_overhear_02 # anim:Messenger_Talk_Urgent_02 # look:NPC_Listener # emotion:gehetzt_aufgewuehlt
 Und… und dann? Hat ihn jemand fortgebracht? # speaker:NPC_Listener # audio:listener_overhear_02 # anim:Listener_Frozen_Breath # look:NPC_Messenger # emotion:fluesternd_stockend
-Nein! Da waren Stimmen, hell wie der Morgen – sie sagten, er ist nicht bei den Toten. Und auf dem Rückweg stand er plötzlich selbst vor uns. Er lebt! # speaker:NPC_Messenger # audio:messenger_overhear_03 # anim:Messenger_Talk_Urgent_01 # look:NPC_Listener # emotion:ueberwaeltigt_zitternd
+Nein! Da standen zwei Engel in glänzenden Gewändern – sie sagten, er ist nicht bei den Toten. Und auf dem Rückweg stand er plötzlich selbst vor uns. Er lebt! # speaker:NPC_Messenger # audio:messenger_overhear_03 # anim:Messenger_Talk_Urgent_01 # look:NPC_Listener # emotion:ueberwaeltigt_zitternd
 -> END
 
 // ============================================================================

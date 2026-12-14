@@ -41,6 +41,8 @@ Bitte bei der Durchsicht jeweils ankreuzen oder kommentieren:
 - In `messenger_overhear_03` heißt es: *„Da waren Stimmen, hell wie der Morgen – sie sagten, er ist nicht bei den Toten. Und auf dem Rückweg stand er plötzlich selbst vor uns. Er lebt!“*
 - **Prüffrage:** Ist die poetisch-zurückhaltende Umschreibung *„Stimmen, hell wie der Morgen“* (statt explizit „zwei Engel in glänzenden Gewändern“, Lk 24,4) theologisch sauber, oder sollte die Engelserscheinung klarer benannt werden?
 - **Prüffrage:** Ist die Kombination aus Lk 24,1–10 (Salböle, leeres Grab, Botschaft) und Mt 28,9 (Begegnung auf dem Rückweg) stimmig – und ist es sinnvoll, Maria Magdalenas *„beim Namen gerufen“* (Joh 20,16) bewusst **auszulassen**, damit eine spätere Gartenszene eigenständig bleibt?
+#### Antwort
+Es soll von Engelerscheinungen gesprochen werden. Die Evangelien berichten ja auch.direkt 
 
 ### Frage 3 · Kernaussage des Mannes zur Bedeutung der Auferstehung
 - In `listener_reply_03` sagt der Mann: *„Weil man nicht einfach wieder in seinen alten Tag zurückgeht, wenn das stimmt. Wenn er lebt… dann stimmt nichts mehr von dem, womit ich mich gestern abgefunden habe.“*
@@ -68,6 +70,7 @@ Bitte bei der Durchsicht jeweils ankreuzen oder kommentieren:
 
 - **Gewählte Variante (Botin / Mann):** `[x] A` · `[ ] A2 (Johanna)` · `[ ] B`
 - **Änderungswünsche an einzelnen Zeilen (Audio-ID + Änderung):**
+  - `messenger_overhear_03`: gemäß Antwort zu Frage 2 angepasst auf direkte Benennung der Engelserscheinung (*„Nein! Da standen zwei Engel in glänzenden Gewändern – sie sagten, er ist nicht bei den Toten. Und auf dem Rückweg stand er plötzlich selbst vor uns. Er lebt!“*) und synchronisiert in `drehbuch.md`, `dialog.ink` und `regie_tts.json`.
   - Freigegeben inkl. der vom Projektleiter im Dokument eingetragenen Anmerkungen (Stimmen werden über das Google-AI-Pro-Abo / Gemini TTS erzeugt).
 - **Theologische Prüfung:** Freigegeben (Variante A, Stand 2026-12-14)
 - **Freigabe Projektleiter für Vertonung (Prompt 06):** **2026-12-14 — Freigegeben** (Prompt 06 darf sofort starten)

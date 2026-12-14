@@ -128,8 +128,8 @@
     > „Ich weiß! Ich war selbst mit den anderen Frauen dort, im ersten Licht, mit den Salbölen. Wir wussten nicht mal, wer uns den Stein wegrollen sollte.“
 18. **`listener_overhear_02`** (`NPC_Listener`, ~3,4 s)  
     > „Und… und dann? Hat ihn jemand fortgebracht?“
-19. **`messenger_overhear_03`** (`NPC_Messenger`, ~6,2 s)  
-    > „Nein! Da waren Stimmen, hell wie der Morgen – sie sagten, er ist nicht bei den Toten. Und auf dem Rückweg stand er plötzlich selbst vor uns. Er lebt!“
+19. **`messenger_overhear_03`** (`NPC_Messenger`, ~6,4 s)  
+    > „Nein! Da standen zwei Engel in glänzenden Gewändern – sie sagten, er ist nicht bei den Toten. Und auf dem Rückweg stand er plötzlich selbst vor uns. Er lebt!“
 
 ---
 

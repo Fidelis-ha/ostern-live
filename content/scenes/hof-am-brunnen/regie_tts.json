@@ -379,10 +379,10 @@
     {
       "id": "messenger_overhear_03",
       "speaker": "NPC_Messenger",
-      "text": "Nein! Da waren Stimmen, hell wie der Morgen – sie sagten, er ist nicht bei den Toten. Und auf dem Rückweg stand er plötzlich selbst vor uns. Er lebt!",
-      "regie": "Startet energisch mit 'Nein!', wird dann staunend und bricht am Ende bei 'Er lebt!' leicht zwischen Traenen und unbaendiger Gewissheit.",
+      "text": "Nein! Da standen zwei Engel in glänzenden Gewändern – sie sagten, er ist nicht bei den Toten. Und auf dem Rückweg stand er plötzlich selbst vor uns. Er lebt!",
+      "regie": "Startet energisch mit 'Nein!', wird dann staunend bei 'zwei Engel in glänzenden Gewändern' und bricht am Ende bei 'Er lebt!' leicht zwischen Traenen und unbaendiger Gewissheit.",
       "tags": ["[breath]", "[short pause]"],
-      "zielDauerSek": 6.2
+      "zielDauerSek": 6.4
     },
     {
       "id": "well1_react_01",
