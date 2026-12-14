@@ -145,7 +145,7 @@ async function main(): Promise<void> {
 
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.AgXToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  renderer.toneMappingExposure = 1.05;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.setPixelRatio(
@@ -181,8 +181,8 @@ async function main(): Promise<void> {
   const skyMat = new MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false });
   const skyViewDir = positionWorld.normalize();
   const skyElev = clamp(skyViewDir.y, 0.0, 1.0);
-  const horizonCol = color(0xdde5ec);
-  const zenithCol = color(0x6d93ba);
+  const horizonCol = color(0xf0f4f8).mul(1.75);
+  const zenithCol = color(0xadc7de).mul(1.25);
   const baseSky = mix(horizonCol, zenithCol, skyElev.pow(0.58));
   const sunHalo = clamp(dot(skyViewDir, sunDirNode), 0.0, 1.0).pow(24.0).mul(0.35);
   skyMat.colorNode = baseSky.add(color(0xfff8eb).mul(sunHalo));
@@ -390,35 +390,36 @@ async function main(): Promise<void> {
         roughness: 0.025,
         metalness: 0.0,
       });
-      const distRipple = length(positionWorld.xz.sub(rippleCenterXZ));
+      const organicDist = length(positionWorld.xz.sub(rippleCenterXZ)).add(
+        mx_noise_float(positionWorld.mul(4.5).add(vec3(time.mul(0.25), 0.0, 0.0))).sub(0.5).mul(0.035),
+      );
       const ringWave = isWellWater
         ? float(0.0)
-        : sin(distRipple.mul(62.0).sub(time.mul(5.2))).mul(exp(distRipple.negate().mul(3.4)));
+        : sin(organicDist.mul(48.0).sub(time.mul(4.8))).mul(exp(organicDist.negate().mul(3.8)));
       const microWave = mx_noise_float(
-        positionWorld.mul(10.5).add(vec3(time.mul(0.40), 0.0, time.mul(-0.30))),
+        positionWorld.mul(11.5).add(vec3(time.mul(0.38), 0.0, time.mul(-0.28))),
       ).sub(0.5);
       const dirToCenter = positionWorld.xz.sub(rippleCenterXZ).normalize();
-      const waveNx = dirToCenter.x.mul(ringWave.mul(0.085)).add(microWave.mul(0.028));
-      const waveNz = dirToCenter.y.mul(ringWave.mul(0.085)).add(microWave.mul(0.028));
+      const waveNx = dirToCenter.x.mul(ringWave.mul(0.032)).add(microWave.mul(0.026));
+      const waveNz = dirToCenter.y.mul(ringWave.mul(0.032)).add(microWave.mul(0.026));
       const waveN = vec3(waveNx, float(1.0), waveNz).normalize();
       waterMat.normalNode = waveN;
 
       const viewI = positionWorld.sub(cameraPosition).normalize();
       const reflDir = reflect(viewI, waveN);
-      const probeReflect = isWellWater ? sampleWellProbe(reflDir) : sampleLocalProbe(reflDir);
+      const probeReflect = (isWellWater ? sampleWellProbe(reflDir) : sampleLocalProbe(reflDir)).mul(1.22);
 
-      // Schlick Fresnel (water IOR 1.333)
+      // Schlick Fresnel (water IOR 1.333) with bright morning sky reflection
       const ndv = clamp(max(dot(viewI.negate(), waveN), 0.0), 0.0, 1.0);
-      const fresnel = clamp(float(0.06).add(float(0.94).mul(pow(float(1.0).sub(ndv), 3.6))), 0.06, 0.92);
+      const fresnel = clamp(float(0.14).add(float(0.86).mul(pow(float(1.0).sub(ndv), 3.4))), 0.14, 0.94);
 
-      const deepWater = isWellWater ? color(0x0c1415) : color(0x131d1c);
-      const impactFoam = isWellWater ? float(0.0) : exp(distRipple.negate().mul(22.0)).mul(0.45);
-      const rippleGlint = clamp(ringWave, 0.0, 1.0).mul(0.16);
-      const sunGlint = pow(clamp(dot(reflect(sunDirNode.negate(), waveN), viewI.negate()), 0.0, 1.0), 96.0).mul(1.1);
+      const deepWater = isWellWater ? color(0x121c1d) : color(0x1a2626);
+      const impactFoam = isWellWater ? float(0.0) : exp(organicDist.negate().mul(26.0)).mul(0.42);
+      const sunGlint = pow(clamp(dot(reflect(sunDirNode.negate(), waveN), viewI.negate()), 0.0, 1.0), 96.0).mul(1.25);
 
       waterMat.colorNode = deepWater;
-      waterMat.emissiveNode = mix(deepWater.mul(0.45), probeReflect, fresnel.mul(0.92))
-        .add(color(0xe4ecf2).mul(impactFoam.add(rippleGlint)))
+      waterMat.emissiveNode = mix(deepWater.mul(0.48), probeReflect, fresnel.mul(0.94))
+        .add(color(0xe4ecf2).mul(impactFoam))
         .add(color(0xfffaf0).mul(sunGlint));
       waterMat.roughnessNode = float(0.024);
       child.material = waterMat;
@@ -458,7 +459,7 @@ async function main(): Promise<void> {
       }
 
       const isDimInterior = matName.includes('DimInterior') || child.name.includes('DimInterior') || child.name.includes('Interior');
-      const bounceFloor = isDimInterior ? vec3(0.028, 0.026, 0.024) : vec3(0.145, 0.140, 0.132);
+      const bounceFloor = isDimInterior ? vec3(0.028, 0.026, 0.024) : vec3(0.15, 0.145, 0.138);
       const lmIrr = texture(atlasTex, uv1).rgb.mul(lmScaleNode).add(bounceFloor);
 
       const nDotLDetail = clamp(dot(transformedNormalWorld, sunDirNode), 0.12, 1.35);

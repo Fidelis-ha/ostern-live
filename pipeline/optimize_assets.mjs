@@ -46,10 +46,10 @@ const TIER_CONFIG = {
     maxTexSize: 2048,
     normalMaxSize: 1024,
     mrMaxSize: 512,
-    aoMaxSize: 512,
-    etc1sQuality: 224,
+    aoMaxSize: 256,
+    etc1sQuality: 208,
     uastcLevel: 2,
-    rdoLambda: 2.5,
+    rdoLambda: 3.4,
   },
 };
 
