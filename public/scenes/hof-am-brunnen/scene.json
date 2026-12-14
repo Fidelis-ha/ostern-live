@@ -8,7 +8,7 @@
     "tiers": {
       "low": "env_low.glb",
       "medium": "env_med.glb",
-      "high": "env_high.glb"
+      "high": "env_med.glb"
     },
     "lightmaps": {
       "low": "lightmaps/512",
@@ -60,7 +60,7 @@
   "characters": [
     {
       "id": "NPC_Messenger",
-      "asset": "legacy/innenhof.glb",
+      "asset": "legacy/legacy_npcs.glb",
       "spawn": "POI_Messenger",
       "defaultClip": "Talk_Urgent",
       "voiceSet": "messenger",
@@ -68,7 +68,7 @@
     },
     {
       "id": "NPC_Listener",
-      "asset": "legacy/innenhof.glb",
+      "asset": "legacy/legacy_npcs.glb",
       "spawn": "POI_Listener",
       "defaultClip": "Idle_Still",
       "voiceSet": "listener",
@@ -76,7 +76,7 @@
     },
     {
       "id": "NPC_Well_1",
-      "asset": "legacy/innenhof.glb",
+      "asset": "legacy/legacy_npcs.glb",
       "spawn": "POI_Well_1",
       "defaultClip": "Chat_Well_1",
       "voiceSet": "well",
@@ -84,7 +84,7 @@
     },
     {
       "id": "NPC_Well_2",
-      "asset": "legacy/innenhof.glb",
+      "asset": "legacy/legacy_npcs.glb",
       "spawn": "POI_Well_2",
       "defaultClip": "Chat_Well_2",
       "voiceSet": "well",
@@ -92,7 +92,7 @@
     },
     {
       "id": "NPC_Well_3",
-      "asset": "legacy/innenhof.glb",
+      "asset": "legacy/legacy_npcs.glb",
       "spawn": "POI_Well_3",
       "defaultClip": "Chat_Well_3",
       "voiceSet": "well",
@@ -100,7 +100,7 @@
     },
     {
       "id": "NPC_Carpenter",
-      "asset": "legacy/innenhof.glb",
+      "asset": "legacy/legacy_npcs.glb",
       "spawn": "POI_Carpenter",
       "defaultClip": "Work_Carpenter",
       "voiceSet": "carpenter",
@@ -108,7 +108,7 @@
     },
     {
       "id": "NPC_Grain",
-      "asset": "legacy/innenhof.glb",
+      "asset": "legacy/legacy_npcs.glb",
       "spawn": "POI_Grain",
       "defaultClip": "Sort_Grain",
       "voiceSet": "grain",
@@ -116,21 +116,21 @@
     },
     {
       "id": "NPC_Helper",
-      "asset": "legacy/innenhof.glb",
+      "asset": "legacy/legacy_npcs.glb",
       "spawn": "POI_GrainCorner",
       "defaultClip": "Idle_Helper",
       "role": "npc"
     },
     {
       "id": "NPC_Passerby_1",
-      "asset": "legacy/innenhof.glb",
+      "asset": "legacy/legacy_npcs.glb",
       "spawn": "POI_Passerby_1",
       "defaultClip": "Walk_Passerby_1",
       "role": "passerby"
     },
     {
       "id": "NPC_Passerby_2",
-      "asset": "legacy/innenhof.glb",
+      "asset": "legacy/legacy_npcs.glb",
       "spawn": "POI_Passerby_2",
       "defaultClip": "Walk_Passerby_2",
       "role": "passerby"
@@ -141,7 +141,7 @@
       "tierAssets": {
         "low": "env_low.glb",
         "medium": "env_med.glb",
-        "high": "env_high.glb"
+        "high": "env_med.glb"
       },
       "spawn": "POI_Goat",
       "defaultClip": "Goat_Idle",
@@ -153,7 +153,7 @@
       "tierAssets": {
         "low": "env_low.glb",
         "medium": "env_med.glb",
-        "high": "env_high.glb"
+        "high": "env_med.glb"
       },
       "spawn": "POI_Chickens",
       "defaultClip": "Chicken_Peck",
@@ -165,7 +165,7 @@
       "tierAssets": {
         "low": "env_low.glb",
         "medium": "env_med.glb",
-        "high": "env_high.glb"
+        "high": "env_med.glb"
       },
       "spawn": "POI_Chickens",
       "defaultClip": "Chicken_Peck_2",
@@ -177,7 +177,7 @@
       "tierAssets": {
         "low": "env_low.glb",
         "medium": "env_med.glb",
-        "high": "env_high.glb"
+        "high": "env_med.glb"
       },
       "spawn": "POI_Chickens",
       "defaultClip": "Chicken_Peck_3",

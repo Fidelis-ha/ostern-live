@@ -1,5 +1,4 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, expect, it } from 'vitest';
 import {
   BRAND_FILM_DURATION_SEC,
   BRAND_SCENES,
@@ -9,63 +8,63 @@ import {
   formatVttTimestamp,
   generateBrandFilmWebVtt,
   getBrandSceneAtTime,
-} from './brandFilm.ts';
+} from './brandFilm';
 
-test('brand film scenes form a contiguous 0..54s timeline within the 45-60s target', () => {
-  assert.ok(BRAND_FILM_DURATION_SEC >= 45 && BRAND_FILM_DURATION_SEC <= 60);
-  assert.equal(BRAND_SCENES.length, 7);
-  assert.equal(BRAND_SCENES[0].startSec, 0);
-  for (let i = 1; i < BRAND_SCENES.length; i++) {
-    assert.equal(
-      BRAND_SCENES[i].startSec,
-      BRAND_SCENES[i - 1].endSec,
-      `Discontinuity at scene ${BRAND_SCENES[i].id}`,
-    );
-  }
-  assert.equal(BRAND_SCENES[BRAND_SCENES.length - 1].endSec, BRAND_FILM_DURATION_SEC);
-});
+describe('brandFilm storyboard & WebVTT', () => {
+  it('forms a contiguous 0..54s timeline within the 45-60s target', () => {
+    expect(BRAND_FILM_DURATION_SEC).toBeGreaterThanOrEqual(45);
+    expect(BRAND_FILM_DURATION_SEC).toBeLessThanOrEqual(60);
+    expect(BRAND_SCENES).toHaveLength(7);
+    expect(BRAND_SCENES[0].startSec).toBe(0);
+    for (let i = 1; i < BRAND_SCENES.length; i++) {
+      expect(BRAND_SCENES[i].startSec).toBe(BRAND_SCENES[i - 1].endSec);
+    }
+    expect(BRAND_SCENES[BRAND_SCENES.length - 1].endSec).toBe(BRAND_FILM_DURATION_SEC);
+  });
 
-test('narrative focuses heavily on Goal & Key Feature (>= 75%) and keeps Path ultra-concise (<= 15%)', () => {
-  const split = computeBrandFilmFocusSplit();
-  assert.equal(split.goalSec, 42);
-  assert.equal(split.pathSec, 5);
-  assert.equal(split.joinSec, 7);
-  assert.ok(split.goalShare >= 0.75, `Expected goal share >= 75%, got ${split.goalShare}`);
-  assert.ok(split.pathShare <= 0.15, `Expected path share <= 15%, got ${split.pathShare}`);
-});
+  it('focuses heavily on Goal & Key Feature (>= 75%) and keeps Path ultra-concise (<= 15%)', () => {
+    const split = computeBrandFilmFocusSplit();
+    expect(split.goalSec).toBe(42);
+    expect(split.pathSec).toBe(5);
+    expect(split.joinSec).toBe(7);
+    expect(split.goalShare).toBeGreaterThanOrEqual(0.75);
+    expect(split.pathShare).toBeLessThanOrEqual(0.15);
+  });
 
-test('covers Maundy Thursday, Good Friday (with music silence window), and Easter Morning', () => {
-  const thursday = BRAND_SCENES.find((s) => s.id === 'thursday');
-  const friday = BRAND_SCENES.find((s) => s.id === 'friday');
-  const easter = BRAND_SCENES.find((s) => s.id === 'easter');
+  it('covers Maundy Thursday, Good Friday (with music silence window), and Easter Morning', () => {
+    const thursday = BRAND_SCENES.find((s) => s.id === 'thursday');
+    const friday = BRAND_SCENES.find((s) => s.id === 'friday');
+    const easter = BRAND_SCENES.find((s) => s.id === 'easter');
 
-  assert.ok(thursday && friday && easter);
-  assert.ok(friday.musicSilenceWindow, 'Good Friday scene should drop music to pure ambience');
-  assert.ok(
-    friday.musicSilenceWindow.endSec - friday.musicSilenceWindow.startSec >= 2,
-    'Music silence beat should last at least 2 seconds',
-  );
-  assert.equal(STUDIO_CLIP_SLOTS.length, 5);
-  for (const slot of STUDIO_CLIP_SLOTS) {
-    assert.ok(slot.flowPrompt.includes('No background music') || slot.flowPrompt.includes('no background music'));
-  }
-});
+    expect(thursday).toBeDefined();
+    expect(friday).toBeDefined();
+    expect(easter).toBeDefined();
+    expect(friday?.musicSilenceWindow).toBeDefined();
+    expect(
+      (friday!.musicSilenceWindow!.endSec - friday!.musicSilenceWindow!.startSec),
+    ).toBeGreaterThanOrEqual(2);
+    expect(STUDIO_CLIP_SLOTS).toHaveLength(5);
+    for (const slot of STUDIO_CLIP_SLOTS) {
+      expect(slot.flowPrompt.toLowerCase()).toContain('no background music');
+    }
+  });
 
-test('WebVTT subtitle export produces valid cues for all 7 scenes', () => {
-  const vtt = generateBrandFilmWebVtt();
-  assert.ok(vtt.startsWith('WEBVTT\n'));
-  assert.ok(vtt.includes('00:00:00.900 --> 00:00:06.400'));
-  assert.ok(vtt.includes('ostern-live.de'));
-  assert.equal(formatVttTimestamp(52.8), '00:00:52.800');
-});
+  it('produces valid WebVTT cues for all 7 scenes', () => {
+    const vtt = generateBrandFilmWebVtt();
+    expect(vtt.startsWith('WEBVTT\n')).toBe(true);
+    expect(vtt).toContain('00:00:00.900 --> 00:00:06.400');
+    expect(vtt).toContain('ostern-live.de');
+    expect(formatVttTimestamp(52.8)).toBe('00:00:52.800');
+  });
 
-test('scene lookup and timecode formatting handle bounds cleanly', () => {
-  assert.equal(getBrandSceneAtTime(-1).scene.id, 'hook');
-  assert.equal(getBrandSceneAtTime(10).scene.id, 'thursday');
-  assert.equal(getBrandSceneAtTime(20).scene.id, 'friday');
-  assert.equal(getBrandSceneAtTime(30).scene.id, 'easter');
-  assert.equal(getBrandSceneAtTime(44).scene.id, 'path');
-  assert.equal(getBrandSceneAtTime(54).scene.id, 'join');
-  assert.equal(formatBrandTimecode(0), '00:00');
-  assert.equal(formatBrandTimecode(54), '00:54');
+  it('handles scene lookup and timecode formatting bounds cleanly', () => {
+    expect(getBrandSceneAtTime(-1).scene.id).toBe('hook');
+    expect(getBrandSceneAtTime(10).scene.id).toBe('thursday');
+    expect(getBrandSceneAtTime(20).scene.id).toBe('friday');
+    expect(getBrandSceneAtTime(30).scene.id).toBe('easter');
+    expect(getBrandSceneAtTime(44).scene.id).toBe('path');
+    expect(getBrandSceneAtTime(54).scene.id).toBe('join');
+    expect(formatBrandTimecode(0)).toBe('00:00');
+    expect(formatBrandTimecode(54)).toBe('00:54');
+  });
 });

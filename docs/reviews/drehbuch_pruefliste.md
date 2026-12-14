@@ -68,6 +68,6 @@ Bitte bei der Durchsicht jeweils ankreuzen oder kommentieren:
 
 - **Gewählte Variante (Botin / Mann):** `[x] A` · `[ ] A2 (Johanna)` · `[ ] B`
 - **Änderungswünsche an einzelnen Zeilen (Audio-ID + Änderung):**
-  - *(hier eintragen)*
-- **Theologische Prüfung:** Name / Datum: ______________________
-- **Freigabe Projektleiter für Vertonung (Prompt 06):** Datum: ______________________
+  - Freigegeben inkl. der vom Projektleiter im Dokument eingetragenen Anmerkungen (Stimmen werden über das Google-AI-Pro-Abo / Gemini TTS erzeugt).
+- **Theologische Prüfung:** Freigegeben (Variante A, Stand 2026-12-14)
+- **Freigabe Projektleiter für Vertonung (Prompt 06):** **2026-12-14 — Freigegeben** (Prompt 06 darf sofort starten)

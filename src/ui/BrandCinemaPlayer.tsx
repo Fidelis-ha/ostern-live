@@ -55,24 +55,45 @@ export const BrandCinemaPlayer: React.FC<BrandCinemaPlayerProps> = ({
     }
   }, []);
 
+  const showSubtitlesRef = useRef(showSubtitles);
+  showSubtitlesRef.current = showSubtitles;
+  const loadedSourceRef = useRef<{ videoUrl: string; version: number }>({
+    videoUrl,
+    version,
+  });
+
   useEffect(() => {
     syncSubtitleTrack(showSubtitles);
   }, [showSubtitles, syncSubtitleTrack, version]);
 
-  // Reload video smoothly when a new master render finishes
+  // Reload video smoothly ONLY when videoUrl or master render version changes (Fix H6)
   useEffect(() => {
+    const prev = loadedSourceRef.current;
+    if (prev.videoUrl === videoUrl && prev.version === version) {
+      return;
+    }
+    loadedSourceRef.current = { videoUrl, version };
+
     const vid = videoRef.current;
     if (!vid) return;
     const prevTime = vid.currentTime;
+    const wasPlaying = !vid.paused && !vid.ended;
     vid.load();
-    if (prevTime > 0 && Number.isFinite(prevTime)) {
-      const restore = () => {
+
+    const restore = () => {
+      if (prevTime > 0 && Number.isFinite(prevTime)) {
         vid.currentTime = Math.min(prevTime, vid.duration || BRAND_FILM_DURATION_SEC);
-        syncSubtitleTrack(showSubtitles);
-      };
-      vid.addEventListener('loadedmetadata', restore, { once: true });
-    }
-  }, [version, showSubtitles, syncSubtitleTrack]);
+      }
+      syncSubtitleTrack(showSubtitlesRef.current);
+      if (wasPlaying) {
+        void vid.play().catch(() => {});
+      }
+    };
+    vid.addEventListener('loadedmetadata', restore, { once: true });
+    return () => {
+      vid.removeEventListener('loadedmetadata', restore);
+    };
+  }, [videoUrl, version, syncSubtitleTrack]);
 
   useEffect(() => {
     const onFsChange = () => {

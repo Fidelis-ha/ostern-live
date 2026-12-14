@@ -15,9 +15,10 @@ Grundlage: [PROJEKT_BIBEL.md](./PROJEKT_BIBEL.md) · Plan: [ostern-live_Konzept.
 | 03 | Drehbuch & Ink-Dialoge | Neon · AI Studio | M1 | Bibel gepusht | 01, 02 |
 | 04 | Art-Bible & Referenzbilder | Neon + Nano Banana Pro · AI Studio | M1 | Bibel gepusht | 01–03 |
 | 05 | Veo-Mocap-Referenzvideos | Veo · Gemini-App/Flow (du) | M1 | 04 | 02b, 06, 07, 11 |
-| 06 | Stimmen & Lippensync-Pipeline | Hydrogen · Antigravity | M1 | 03 freigegeben | 02b, 05, 07, 11 |
+| 06 | Stimmen & Lippensync-Pipeline (Gemini TTS · Google AI Pro) | Hydrogen · Antigravity | M1 | 03 freigegeben ✅ | 02b, 05, 07, 11 |
 | 07 | Umgebung komplett | Carbon · Antigravity + Blender-MCP | M2 | Gate 02b (M0.5) | 06, 08, 11–13 |
-| 08 | Hauptfiguren (100 % Open-Source Master-Pipeline `DEC-014`) | Carbon · Antigravity + Blender-MCP | M3 | 04, Gate 02b (M0.5), DEC-014 | 11–13 |
+| 07b | High-Tier `env_high.glb` synchronisieren / nachreichen | Hydrogen / Carbon · Antigravity | M2-Sync | 07 | 06, 08–10 |
+| 08 | Hauptfiguren (100 % Open-Source Master-Pipeline `DEC-014`) | Carbon · Antigravity + Blender-MCP | M3 | 04, Gate 02b (M0.5), DEC-014 | 06, 07b, 11–13 |
 | 09 | Alle weiteren 8 realistischen Personen & Tiere | Carbon · Antigravity + Blender-MCP | M3 | 08 | 11–13 |
 | 10 | Mocap-Retargeting & Animationen | Carbon · Antigravity + Blender-MCP | M3 | 05, 08, 09 | 11–13 |
 | 11 | Engine-Refactor, Rendering, Steuerung | Neon · AI Studio | M4 | 01 | 02b, 05–10 |
@@ -183,24 +184,30 @@ Static locked-off tripod camera, no camera movement, no cuts. Full body of a sin
 > [!TIP]
 > Pro Clip 2–3 Varianten erzeugen und den mit den saubersten Füßen/Händen behalten. Clips mit Schnitt oder Kamerafahrt verwerfen. Falls zwei Aktionen in einem langen Veo-Take landen, immer vorab frame-genau am Ruhepunkt in Einzeldateien (`1 Clip = 1 Datei`) aufteilen (`DEC-015`).
 
-## 06 · Stimmen & Lippensync-Pipeline — Hydrogen · Antigravity
+## 06 · Stimmen & Lippensync-Pipeline (Gemini TTS · Google AI Pro) — Hydrogen · Antigravity
+
+> [!NOTE]
+> **Status:** Drehbuch (`content/scenes/hof-am-brunnen/drehbuch.md`, `dialog.ink`, `regie_tts.json` + Anmerkungen in `docs/reviews/drehbuch_pruefliste.md`) ist **freigegeben (Variante A, 2026-12-14)**. Stimmen werden **ausschließlich über Google Gemini TTS (Google-AI-Pro-Abo / Google AI Studio, 0 € Zusatzkosten – kein ElevenLabs)** erstellt.
 
 ```text
-Projekt ostern-live.de (g:\0_Claude\261127_Oster-App-Vorstellung). Lies docs/PROJEKT_BIBEL.md (§5, §9) und pipeline/TOOLS.md. git pull --rebase.
-Eingaben: content/scenes/hof-am-brunnen/regie_tts.json (freigegeben) und dialog.ink.
-Der Gemini-API-Key liegt in .env als GEMINI_API_KEY (NIE committen, NIE ausgeben).
+Projekt ostern-live.de (g:\0_Claude\261127_Oster-App-Vorstellung). Lies docs/PROJEKT_BIBEL.md (§5, §9), docs/reviews/drehbuch_pruefliste.md (inkl. aller Anmerkungen) und pipeline/TOOLS.md. git pull --rebase.
+Eingaben: content/scenes/hof-am-brunnen/drehbuch.md, regie_tts.json (freigegeben, Variante A) und dialog.ink.
+Der Gemini-API-Key aus dem Google-AI-Pro-/AI-Studio-Konto liegt in .env als GEMINI_API_KEY (NIE committen, NIE ausgeben). Kein ElevenLabs, keine Fremd-Abos.
 
-1. Schreibe pipeline/generate_voices.py (ersetzt das alte scripts/generate_voices.py):
-   - Nutzt die Gemini-API (google-genai SDK) mit dem aktuell besten TTS-Modell (prüfe die offizielle Doku/Modellliste, z. B. gemini-2.5-pro-preview-tts oder neuer; fallback auf Flash-TTS bei Quota-Grenze, mit Rate-Limit-Retry).
-   - Pro Zeile: Stimme des Sprechers + Regieanweisung + Inline-Tags aus regie_tts.json. Deutsch.
+1. Prüfe zuerst, ob in drehbuch.md oder docs/reviews/drehbuch_pruefliste.md noch letzte Zeilen-Anmerkungen stehen, und synchronisiere diese ggf. vor dem Generieren sauber in dialog.ink und regie_tts.json.
+2. Schreibe pipeline/generate_voices.py (ersetzt das alte scripts/generate_voices.py):
+   - Nutzt die Gemini-API (`google-genai` SDK, `apiVersion="v1beta"`) mit **Gemini TTS** (`gemini-3.8-flash-tts` als Primärmodell für ausdrucksstarke Rollen/Regie via `speechMetadata` + `speechConfig`, Fallback `gemini-3.8-flash-lite-tts` bzw. `gemini-2.5-pro-preview-tts` / `gemini-2.5-flash-preview-tts` bei Quota-/Rate-Limit mit exponentiellem Backoff-Retry).
+   - Hinweis zum Rückgabeformat: Unary `generateContent` liefert bei Gemini 3.8 TTS eine fertige 24-kHz-Mono-WAV-Datei (`audio/wav`); bei älteren 2.5-TTS-Modellen ggf. rohes PCM (`audio/L16`) automatisch anhand des `mime_type` erkennen und korrekt speichern.
+   - Pro Zeile: Stimme des Sprechers + Regieanweisung + Inline-Tags aus regie_tts.json. Natürliches, dokumentarisches Deutsch ohne Theaterpathos.
    - Modus --casting: erzeugt für jeden Sprecher mit seiner ersten Zeile alle 3 Kandidatenstimmen nach pipeline/out/casting/ und STOPPT. (Der Projektleiter wählt dann die Stimmen; Ergebnis in content/scenes/hof-am-brunnen/casting.json.)
-   - Modus normal: alle Zeilen mit den gewählten Stimmen; 2 Takes pro Zeile in pipeline/out/takes/, automatische Wahl des Takes, dessen Dauer näher an zielDauerSek liegt; Override per casting.json möglich.
-2. Nachbearbeitung per ffmpeg: Stille trimmen (max. 120 ms Rand), Loudness-Normalisierung auf -18 LUFS (Dialog), Mono, 48 kHz, KEIN künstlicher Hall (Raumklang entsteht in der Engine), Export MP3 96 kbit/s nach public/scenes/hof-am-brunnen/audio/voices/<id>.mp3.
-3. Lippensync: pipeline/lipsync.mjs ruft Rhubarb (-r phonetic, mit Dialogtext als --dialogFile) pro Zeile auf und schreibt <id>.lipsync.json (Mundformen A-H, X mit Zeitstempeln).
-4. Erzeuge voices_manifest.json laut Bibel §9 (id, speaker, text, file, duration, emotion, source:"gemini-tts").
-5. pipeline/compile_ink.mjs ausführen → public/scenes/hof-am-brunnen/dialog.json; prüfe, dass jede audio-ID im Ink eine Datei hat und umgekehrt (Fehlerliste).
-6. Ambient: Lege public/scenes/hof-am-brunnen/audio/ambient/ an und schreibe pipeline/AMBIENT_SOURCING.md mit einer konkreten Liste benötigter Sounds (Hofgemurmel ohne verständliche moderne Sprache, Wasserstrahl in Steintrog, Brunnenseil/Eimer, Hühner, Ziege, Hobeln, Klopfen, Schritte auf Erde, Stoff im Wind) und je 2 konkreten Quellen-Links (Freesound CC0 oder Sonniss GDC-Bundle). Downloads, die einen Login erfordern, NICHT umgehen – liste sie für den Projektleiter auf. Bereits heruntergeladene Rohdateien aus pipeline/in/ambient/ zu nahtlosen Loops (Crossfade) schneiden, -24 LUFS, OGG+MP3, ambient_manifest.json erzeugen.
-7. Alles in docs/CREDITS.md eintragen. Commit "audio:" und push.
+   - Modus normal: alle 42 Zeilen mit den gewählten Stimmen; 2 Takes pro Zeile in pipeline/out/takes/, automatische Wahl des Takes, dessen Dauer näher an zielDauerSek liegt; Override per casting.json möglich.
+3. Nachbearbeitung per ffmpeg: Stille trimmen (max. 120 ms Rand), Loudness-Normalisierung auf -18 LUFS (Dialog), Mono, 48 kHz, KEIN künstlicher Hall (Raumklang entsteht in der Engine), Export MP3 96 kbit/s nach public/scenes/hof-am-brunnen/audio/voices/<id>.mp3.
+4. Lippensync: pipeline/lipsync.mjs ruft Rhubarb (-r phonetic, mit Dialogtext als --dialogFile) pro Zeile auf und schreibt <id>.lipsync.json (Mundformen A-H, X mit Zeitstempeln).
+5. Erzeuge voices_manifest.json laut Bibel §9 (id, speaker, text, file, duration, emotion, source:"gemini-tts").
+6. pipeline/compile_ink.mjs ausführen → public/scenes/hof-am-brunnen/dialog.json; prüfe, dass jede audio-ID im Ink eine Datei hat und umgekehrt (Fehlerliste).
+7. Ambient: Lege public/scenes/hof-am-brunnen/audio/ambient/ an und schreibe pipeline/AMBIENT_SOURCING.md mit einer konkreten Liste benötigter Sounds (Hofgemurmel ohne verständliche moderne Sprache, Wasserstrahl in Steintrog, Brunnenseil/Eimer, Hühner, Ziege, Hobeln, Klopfen, Schritte auf Erde, Stoff im Wind) und je 2 konkreten Quellen-Links (Freesound CC0 oder Sonniss GDC-Bundle). Downloads, die einen Login erfordern, NICHT umgehen – liste sie für den Projektleiter auf. Bereits heruntergeladene Rohdateien aus pipeline/in/ambient/ zu nahtlosen Loops (Crossfade) schneiden, -24 LUFS, OGG+MP3, ambient_manifest.json erzeugen.
+8. Sobald dialog.json, voices_manifest.json und (optional) ambient_manifest.json fertig sind, in public/scenes/hof-am-brunnen/scene.json verdrahten (`dialog`, `audio.voices`, `audio.ambient`) und `npm run scene:validate` grün prüfen.
+9. Alles in docs/CREDITS.md eintragen. Commit "audio:" und push.
 Bericht: Tabelle aller Zeilen (id, Sprecher, Dauer), Casting-Dateien zum Anhören, offene Ambient-Downloads.
 ```
 
@@ -221,6 +228,25 @@ Arbeite in blender/hof-am-brunnen_master.blend weiter (der M0.5-Korrektur-Spike 
 9. Gate M2: 5 feste Blickpunkte (CAM_Gate_1..5, darunter exakt der Blick des Konzeptbilds sowie der exakte 9:16-Startblick von `SPAWN_Player`) als look-Screenshots UND als echte Hardware-WebGPU-Browser-Screenshots über tools/spike-viewer (390x844) neben dem Konzeptbild in docs/gates/M2/. Budget-Protokoll dazu.
 10. Nur GLBs (< 25 MB je Datei), Lightmaps, Probes, scene.json, Gate-Dateien (relative Pfade!) committen (keine .blend). Präfix "assets:".
 Bericht mit Vergleichsbildern, Budgets, Liste aller Fremd-Assets.
+```
+
+## 07b · High-Tier `env_high.glb` synchronisieren / nachreichen — Hydrogen oder Carbon · Antigravity
+
+> [!NOTE]
+> Laut `docs/gates/M2/README.md` wurde `env_high.glb` (24,28 MB) in Prompt 07 bereits erzeugt, fehlte aber beim Sync (aktuell zeigt `scene.json` für `high` vorübergehend auf `env_med.glb`). Dieser Kurz-Prompt prüft/pusht die lokale Datei oder exportiert sie bei Bedarf neu.
+
+```text
+Projekt ostern-live.de (g:\0_Claude\261127_Oster-App-Vorstellung). Lies docs/gates/M2/README.md und public/scenes/hof-am-brunnen/scene.json. git pull --rebase.
+
+Ziel: Das echte High-Tier-Umgebungs-GLB (`public/scenes/hof-am-brunnen/env_high.glb`, 2K Albedo, < 25 MB) sauber ins Repo bringen und wieder in `scene.json` aktivieren.
+1. Prüfe lokal (inkl. git status / git log / Backup-Ordner), ob `public/scenes/hof-am-brunnen/env_high.glb` (24,28 MB aus Gate M2) bereits existiert.
+2. Falls die Datei lokal fehlt: Exportiere sie per Blender-MCP aus `blender/hof-am-brunnen_master.blend` über `pipeline/optimize_assets.mjs` (Tier `high`, 2K Albedo, Meshopt + KTX2, zwingend < 25 MB gemäß Bibel §3 & §6).
+3. Aktualisiere `public/scenes/hof-am-brunnen/scene.json`:
+   - `environment.tiers.high` → `"env_high.glb"`
+   - alle 4 `ANIMAL_*`-Einträge (`tierAssets.high`) → `"env_high.glb"`
+   - Aktualisiere ggf. `tests/sceneManifestParsing.test.ts` (Erwartung für `tiers.high` zurück auf `env_high.glb`).
+4. Verifikation: Dateigröße `env_high.glb` < 25 MB prüfen, `npm run scene:validate`, `npm run test`, `npm run lint`, `npm run build` müssen alle grün sein.
+5. Commit "assets: restore M2 env_high.glb tier" und push.
 ```
 
 ## 08 · Hauptfiguren (100 % Open-Source Master-Pipeline `DEC-014`) — Carbon · Antigravity + Blender-MCP
@@ -254,7 +280,7 @@ WICHTIG: Alle 8 weiteren Personen müssen DENSELBEN realistischen Stil und diese
 3. Kleidung per historischem 1.-Jh.-Baukasten (mehrlagige Tuniken, Mäntel, Kopftücher mit Innenhaube, Gürtel, Lederschürze des Handwerkers) mit grober Leinen-/Woll-Webstruktur-PBR und geteilten Kleidungs-Texturatlanten aus der Art-Bible-Palette; Cloth-Sim in Ruhepose + Falten-AO + Staub am Saum.
 4. Visemes (viseme_A..H, viseme_X) für alle sprechenden NPCs (mind. Well_1..3, Carpenter, Grain, Passerby_1..3 soweit Dialogzeilen vorhanden) und Blinzeln (eyeBlink_L/R) für alle 8 Figuren.
 5. Budgets nach Bibel §6 (DEC-012): LOD0 <= 20k Tris (Nahbereich < 4 m), LOD1 <= 10k (Mitteldistanz 4-12 m), LOD2 <= 3k (> 15 m); Kopf-Textur 1K (LOD0) / 512 (LOD1/LOD2), geteilte Kleidungs-Atlanten zur DrawCall- und VRAM-Ersparnis (Gesamtszene Medium <= 300k Tris, <= 180 MB VRAM).
-6. Export je Figur (LOD0/LOD1/LOD2) nach public/scenes/hof-am-brunnen/chars/ (bzw. public/shared/characters/, wenn szenenübergreifend nutzbar – Passanten!). **Hof-Ausrichtungs- & Kollisionsregel:** Alle stationären Nebenfiguren (`NPC_Grain`, `NPC_Carpenter`, `NPC_Well_1..3`) an ihren POIs so ausrichten, dass sie sich im 3/4-Winkel zum begehbaren Innenhof öffnen (niemals mit dem Gesicht direkt vor eine kahle Hauswand setzen), und Extremposen (Arme/Knien/Bücken) gegen Körper-/Kleidungs-Clipping prüfen. Budget-Report, scene.json-Einträge ergänzen, validate_scene grün, docs/CREDITS.md aktualisieren.
+6. Export je Figur (LOD0/LOD1/LOD2) nach public/scenes/hof-am-brunnen/chars/ (bzw. public/shared/characters/, wenn szenenübergreifend nutzbar – Passanten!). Ersetze damit die Übergangs-Einträge `legacy/legacy_npcs.glb` in `scene.json`. **Hof-Ausrichtungs- & Kollisionsregel:** Alle stationären Nebenfiguren (`NPC_Grain`, `NPC_Carpenter`, `NPC_Well_1..3`) an ihren POIs so ausrichten, dass sie sich im 3/4-Winkel zum begehbaren Innenhof öffnen (niemals mit dem Gesicht direkt vor eine kahle Hauswand setzen), und Extremposen (Arme/Knien/Bücken) gegen Körper-/Kleidungs-Clipping prüfen. Budget-Report, scene.json-Einträge ergänzen, validate_scene grün, docs/CREDITS.md aktualisieren.
 7. Gate M3: Nahaufnahmen (1,5 m) aller 8 Figuren neben ihren Referenzblättern + Gruppenbild aller 10 Figuren nebeneinander (Konsistenz-Check: kein Stilbruch!) + komplette Hof-Szene aus Konzeptbild-Blick mit allen 10 Figuren an ihren POIs nach docs/gates/M3/.
 Commit "assets:" + push.
 ```
@@ -329,7 +355,7 @@ Commits "media:"/"ui:" auf main.
 Projekt ostern-live.de (g:\0_Claude\261127_Oster-App-Vorstellung). Lies docs/PROJEKT_BIBEL.md, docs/ARCHITECTURE.md, content/scenes/hof-am-brunnen/demo_timeline.md. git pull --rebase. Meilenstein M5.
 1. Integration: Alle finalen Assets (env_*, chars/*, Animationen, Voices, Lipsync, Ambient, dialog.json) in scene.json verdrahten, validate_scene grün, alle Tiers laden. Fehlende/abweichende Node- oder Clip-Namen als Liste an den zuständigen Bereich melden (docs/reviews/integration_M5.md) statt Assets eigenmächtig umzubauen.
 2. Demo-Choreografie: public/scenes/hof-am-brunnen/demo_timeline.json (Kamera-Keyframes über CAM_*/POI_*, Ereignisse: Dialogzeilen, Sticker, Endtafel). Der In-App-Demo-Clip läuft live in der Engine (Startoverlay + Beispiel-Story im Archiv). Endbildschirm: "Nochmal ansehen", "Als WhatsApp-Status herunterladen", "Jetzt selbst spielen". Handheld-Bewegung natürlich, kein Kinoschwenk.
-3. MP4-Export über den HQ-Pfad: pipeline/render_demo.mjs startet die App per Playwright (channel "chrome", headed, WebGPU aktiv; Fallback WebGL2), löst den HQ-Export der Demo-Timeline aus und speichert exports/ostern-live-demo-9x16.mp4 (1080x1920, 30 fps, H.264 High yuv420p, AAC 48 kHz, -14 LUFS integriert, faststart). Kopie (720x1280, kleinere Bitrate) nach public/scenes/hof-am-brunnen/demo/ für die Beispiel-Story.
+3. MP4-Export über den HQ-Pfad: pipeline/render_demo.mjs startet die App per Playwright (channel "chrome", headed, WebGPU aktiv; Fallback WebGL2), löst den HQ-Export der Demo-Timeline aus und speichert exports/ostern-live-demo-9x16.mp4 (1080x1920, 30 fps, H.264 High yuv420p, AAC 48 kHz, -14 LUFS integriert, faststart). Kopie (720x1280, kleinere Bitrate, < 25 MB) nach public/scenes/hof-am-brunnen/demo/ostern-live-demo-9x16.mp4 für die Beispiel-Story legen und `demo.video` in `scene.json` vom Übergangs-Vorschauclip (`legacy/demo/ostern-live-demo-9x16.mp4`) auf `demo/ostern-live-demo-9x16.mp4` umstellen.
 4. Prüfen: ffprobe (Codec, Auflösung, Dauer 22 s ±0,3, fps), Audio-Video-Sync an 3 Stellen (Lippen vs. Ton), 6 Kontaktbilder nach docs/gates/M5/. Zusätzlich **Low-FPS / CPU-Throttle-Sync-Prüfung** des Live-In-App-Demo-Clips (4× CPU-Throttling oder Software-WebGL): Der Live-Demo-Clip muss in realen `22 s ± 0,5 s` durchlaufen (kein Zeitlupen-Drift durch Frame-Clamping) und synchron zu den Stimmen bleiben.
 5. Playwright-Verifikation 390x844 und 1280x720: Startoverlay, Gehen per Tippen, Dialog mit Botin + Mann + Brunnenfrau + Handwerker (alle Charisma-Antworten), Aufnahme → Editor → Archiv → HQ-Export. Screenshots + Performance-Trace (FPS, Draw Calls) je Tier nach docs/gates/M5/.
 Commit "pipeline:"/"content:" + push. Bericht mit Kontaktbildern, Messwerten, offenen Mängeln (priorisiert).

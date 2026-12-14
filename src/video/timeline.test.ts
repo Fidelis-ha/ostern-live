@@ -1,5 +1,4 @@
-import test from 'node:test';
-import assert from 'node:assert/strict';
+import { describe, expect, it } from 'vitest';
 import {
   PITCH_CHAPTERS,
   VIDEO_DURATION_SEC,
@@ -13,72 +12,69 @@ import {
   getChapterAtTime,
 } from './timeline';
 
-test('chapters form a contiguous 0..64s timeline without gaps or overlaps', () => {
-  assert.equal(PITCH_CHAPTERS.length, 6);
-  assert.equal(PITCH_CHAPTERS[0].startSec, 0);
-  for (let i = 1; i < PITCH_CHAPTERS.length; i++) {
-    assert.equal(
-      PITCH_CHAPTERS[i].startSec,
-      PITCH_CHAPTERS[i - 1].endSec,
-      `Gap or overlap at chapter ${PITCH_CHAPTERS[i].id}`,
-    );
-  }
-  assert.equal(PITCH_CHAPTERS[PITCH_CHAPTERS.length - 1].endSec, VIDEO_DURATION_SEC);
-});
+describe('pitch video timeline', () => {
+  it('forms a contiguous 0..64s timeline without gaps or overlaps', () => {
+    expect(PITCH_CHAPTERS).toHaveLength(6);
+    expect(PITCH_CHAPTERS[0].startSec).toBe(0);
+    for (let i = 1; i < PITCH_CHAPTERS.length; i++) {
+      expect(PITCH_CHAPTERS[i].startSec).toBe(PITCH_CHAPTERS[i - 1].endSec);
+    }
+    expect(PITCH_CHAPTERS[PITCH_CHAPTERS.length - 1].endSec).toBe(VIDEO_DURATION_SEC);
+  });
 
-test('narrative weighting strongly prioritizes the Goal (~75%) and keeps Path concise (<= 20%)', () => {
-  const ratio = computeGoalVsPathRatio();
-  assert.equal(ratio.goalSec, 48);
-  assert.equal(ratio.pathSec, 9);
-  assert.equal(ratio.joinSec, 7);
-  assert.ok(ratio.goalShare >= 0.7, `Expected goal share >= 70%, got ${ratio.goalShare}`);
-  assert.ok(ratio.pathShare <= 0.2, `Expected concise path share <= 20%, got ${ratio.pathShare}`);
-});
+  it('strongly prioritizes the Goal (~75%) and keeps Path concise (<= 20%)', () => {
+    const ratio = computeGoalVsPathRatio();
+    expect(ratio.goalSec).toBe(48);
+    expect(ratio.pathSec).toBe(9);
+    expect(ratio.joinSec).toBe(7);
+    expect(ratio.goalShare).toBeGreaterThanOrEqual(0.7);
+    expect(ratio.pathShare).toBeLessThanOrEqual(0.2);
+  });
 
-test('getChapterAtTime handles boundaries, clamping, and end timestamp cleanly', () => {
-  assert.equal(getChapterAtTime(-5).chapter.id, 'opening');
-  assert.equal(getChapterAtTime(0).chapter.id, 'opening');
-  assert.equal(getChapterAtTime(10).chapter.id, 'contrast');
-  assert.equal(getChapterAtTime(24).chapter.id, 'experience');
-  assert.equal(getChapterAtTime(37).chapter.id, 'vision');
-  assert.equal(getChapterAtTime(48).chapter.id, 'path');
-  assert.equal(getChapterAtTime(57).chapter.id, 'join');
-  assert.equal(getChapterAtTime(64).chapter.id, 'join');
-  assert.equal(getChapterAtTime(999).chapter.id, 'join');
-});
+  it('handles boundaries, clamping, and end timestamp cleanly', () => {
+    expect(getChapterAtTime(-5).chapter.id).toBe('opening');
+    expect(getChapterAtTime(0).chapter.id).toBe('opening');
+    expect(getChapterAtTime(10).chapter.id).toBe('contrast');
+    expect(getChapterAtTime(24).chapter.id).toBe('experience');
+    expect(getChapterAtTime(37).chapter.id).toBe('vision');
+    expect(getChapterAtTime(48).chapter.id).toBe('path');
+    expect(getChapterAtTime(57).chapter.id).toBe('join');
+    expect(getChapterAtTime(64).chapter.id).toBe('join');
+    expect(getChapterAtTime(999).chapter.id).toBe('join');
+  });
 
-test('formatTimecode renders MM:SS consistently across the full duration', () => {
-  assert.equal(formatTimecode(0), '00:00');
-  assert.equal(formatTimecode(9.9), '00:09');
-  assert.equal(formatTimecode(48), '00:48');
-  assert.equal(formatTimecode(64), '01:04');
-  assert.equal(formatTimecode(120), '01:04');
-});
+  it('renders MM:SS consistently across the full duration', () => {
+    expect(formatTimecode(0)).toBe('00:00');
+    expect(formatTimecode(9.9)).toBe('00:09');
+    expect(formatTimecode(48)).toBe('00:48');
+    expect(formatTimecode(64)).toBe('01:04');
+    expect(formatTimecode(120)).toBe('01:04');
+  });
 
-test('voice cues resolve active subtitles and duck courtyard ambience during Maria & Jona dialogue', () => {
-  assert.equal(VOICE_CUES.length, 3);
-  assert.equal(getActiveSubtitle(1.0), null);
-  assert.equal(getActiveSubtitle(5.0)?.cueId, 'well-chatter');
-  assert.equal(getActiveSubtitle(14.0)?.speaker, 'Maria');
-  assert.equal(getActiveSubtitle(21.0)?.speaker, 'Jona');
-  assert.equal(getActiveSubtitle(30.0), null);
+  it('resolves active subtitles and ducks courtyard ambience during Maria & Jona dialogue', () => {
+    expect(VOICE_CUES).toHaveLength(3);
+    expect(getActiveSubtitle(1.0)).toBeNull();
+    expect(getActiveSubtitle(5.0)?.cueId).toBe('well-chatter');
+    expect(getActiveSubtitle(14.0)?.speaker).toBe('Maria');
+    expect(getActiveSubtitle(21.0)?.speaker).toBe('Jona');
+    expect(getActiveSubtitle(30.0)).toBeNull();
 
-  const normalAmb = computeAmbientDuckMultiplier(6.0);
-  const duckedAmb = computeAmbientDuckMultiplier(15.0);
-  assert.ok(normalAmb > 0.95, `Expected full ambience at 6s, got ${normalAmb}`);
-  assert.ok(duckedAmb <= 0.5, `Expected ducked ambience at 15s, got ${duckedAmb}`);
-});
+    expect(computeAmbientDuckMultiplier(6.0)).toBeGreaterThan(0.95);
+    expect(computeAmbientDuckMultiplier(15.0)).toBeLessThanOrEqual(0.5);
+  });
 
-test('speech energy is zero when silent and bounded in (0, 1] during active speech', () => {
-  assert.equal(computeDeterministicSpeechEnergy(0.5), 0);
-  const speaking = computeDeterministicSpeechEnergy(15.0);
-  assert.ok(speaking > 0 && speaking <= 1, `Unexpected speech energy ${speaking}`);
-});
+  it('keeps speech energy zero when silent and bounded in (0, 1] during active speech', () => {
+    expect(computeDeterministicSpeechEnergy(0.5)).toBe(0);
+    const speaking = computeDeterministicSpeechEnergy(15.0);
+    expect(speaking).toBeGreaterThan(0);
+    expect(speaking).toBeLessThanOrEqual(1);
+  });
 
-test('contributor role filter returns all 6 roles or exact category subsets', () => {
-  assert.equal(filterContributorRoles('all').length, 6);
-  assert.equal(filterContributorRoles('audio-text').length, 2);
-  assert.equal(filterContributorRoles('3d-art').length, 1);
-  assert.equal(filterContributorRoles('tech').length, 2);
-  assert.equal(filterContributorRoles('community').length, 1);
+  it('filters contributor roles by category cleanly', () => {
+    expect(filterContributorRoles('all')).toHaveLength(6);
+    expect(filterContributorRoles('audio-text')).toHaveLength(2);
+    expect(filterContributorRoles('3d-art')).toHaveLength(1);
+    expect(filterContributorRoles('tech')).toHaveLength(2);
+    expect(filterContributorRoles('community')).toHaveLength(1);
+  });
 });

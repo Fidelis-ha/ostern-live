@@ -67,6 +67,20 @@ const FALLBACK_ZONE_POSITIONS: Record<string, [number, number, number]> = {
   GrainCorner: [-3.65, 0.95, 1.25],
 };
 
+/**
+ * Resolves the ambient audio subdirectory prefix for a scene manifest (Fix H5).
+ * Uses `legacy/audio/ambient/` when `legacy` is true OR while M2 environment has
+ * migrated off `legacy: true` but voices still reside under `legacy/` and no
+ * new `audio.ambient` manifest has been delivered yet (Prompt 06).
+ */
+export function resolveAmbientAssetPrefix(manifest: SceneManifest | null): string {
+  if (manifest?.legacy) return 'legacy/audio/ambient/';
+  if (!manifest?.audio?.ambient && manifest?.audio?.voices?.startsWith('legacy/')) {
+    return 'legacy/audio/ambient/';
+  }
+  return 'audio/ambient/';
+}
+
 export class CourtyardSoundscape {
   public readonly listener: THREE.AudioListener;
   public readonly recordDestination: MediaStreamAudioDestinationNode;
@@ -285,7 +299,7 @@ export class CourtyardSoundscape {
     if (filename.includes('/')) {
       return resolveSceneAssetUrl(id, filename);
     }
-    const prefix = this.sceneManifest?.legacy ? 'legacy/audio/ambient/' : 'audio/ambient/';
+    const prefix = resolveAmbientAssetPrefix(this.sceneManifest);
     return resolveSceneAssetUrl(id, `${prefix}${filename}`);
   }
 

@@ -58,6 +58,44 @@ const DEFAULT_NPC_OBSTACLES: ObstacleCircle[] = [
 
 export const MIN_NPC_COLLISION_RADIUS_M = 0.85;
 
+/**
+ * Unpacks quantized (`KHR_mesh_quantization` with `normalized: true` Int16/Uint16)
+ * or interleaved `position` attributes into a plain world-space Float32Array mesh
+ * so `@recast-navigation/three` never feeds raw `[-32767..32767]` integers into Recast.
+ */
+export function dequantizeNavMeshForRecast(mesh: THREE.Mesh): {
+  mesh: THREE.Mesh;
+  dispose: () => void;
+} {
+  mesh.updateWorldMatrix(true, false);
+  const srcPos = mesh.geometry.getAttribute('position');
+  const count = srcPos ? srcPos.count : 0;
+  const floatPositions = new Float32Array(count * 3);
+  const v = new THREE.Vector3();
+
+  for (let i = 0; i < count; i++) {
+    v.fromBufferAttribute(srcPos, i);
+    v.applyMatrix4(mesh.matrixWorld);
+    floatPositions[i * 3] = v.x;
+    floatPositions[i * 3 + 1] = v.y;
+    floatPositions[i * 3 + 2] = v.z;
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(floatPositions, 3));
+  const srcIdx = mesh.geometry.getIndex();
+  if (srcIdx) {
+    geo.setIndex(srcIdx.clone());
+  }
+
+  const tmpMesh = new THREE.Mesh(geo);
+  tmpMesh.updateMatrixWorld(true);
+  return {
+    mesh: tmpMesh,
+    dispose: () => geo.dispose(),
+  };
+}
+
 let recastInitialized = false;
 
 export class NavigationSystem {
@@ -199,22 +237,38 @@ export class NavigationSystem {
         recastInitialized = true;
       }
 
-      const result = threeToSoloNavMesh(navSourceMeshes, {
-        cs: 0.15,
-        ch: 0.1,
-        walkableSlopeAngle: 35,
-        walkableHeight: 16,
-        walkableClimb: 3,
-        walkableRadius: 3,
-        maxEdgeLen: 12,
-        maxSimplificationError: 1.3,
-        minRegionArea: 4,
-        mergeRegionArea: 10,
-      });
+      // Unpack quantized (KHR_mesh_quantization normalized Int16) / interleaved position attributes
+      // into world-space Float32Array geometries because @recast-navigation/three copies raw
+      // positionAttribute.array without respecting `normalized: true`.
+      const unpacked = navSourceMeshes
+        .filter((m) => Boolean(m.geometry?.getAttribute('position')))
+        .map((m) => dequantizeNavMeshForRecast(m));
 
-      if (result.success && result.navMesh) {
-        this.navMesh = result.navMesh;
-        this.navQuery = new NavMeshQuery(result.navMesh);
+      try {
+        const result = threeToSoloNavMesh(
+          unpacked.map((u) => u.mesh),
+          {
+            cs: 0.15,
+            ch: 0.1,
+            walkableSlopeAngle: 35,
+            walkableHeight: 16,
+            walkableClimb: 3,
+            walkableRadius: 3,
+            maxEdgeLen: 12,
+            maxSimplificationError: 1.3,
+            minRegionArea: 4,
+            mergeRegionArea: 10,
+          },
+        );
+
+        if (result.success && result.navMesh) {
+          this.navMesh = result.navMesh;
+          this.navQuery = new NavMeshQuery(result.navMesh);
+        }
+      } finally {
+        for (const u of unpacked) {
+          u.dispose();
+        }
       }
     } catch (err) {
       // Graceful fallback: BVH + obstacle avoidance still works cleanly

@@ -7,6 +7,7 @@
  */
 
 import * as THREE from 'three';
+import * as SkeletonUtils from 'three/examples/jsm/utils/SkeletonUtils.js';
 import type { EngineClock, SeededRng } from './clock';
 import type { EngineRenderer } from './renderer';
 import { AssetLoader, type ProgressCallback } from './assetLoader';
@@ -517,17 +518,32 @@ export class SceneRuntime {
   ): Promise<void> {
     const envUrl = resolveEnvironmentAssetUrl(manifest, loadedEnvTier);
     const wp = new THREE.Vector3();
+    const aniso = Math.min(
+      QUALITY_PRESETS[loadedEnvTier].anisotropy,
+      this.engineRenderer.getMaxAnisotropy(),
+    );
 
     for (const ch of manifest.characters) {
       const charUrl = resolveCharacterAssetUrl(manifest, ch, loadedEnvTier);
       let node = this.nodes.characters.get(ch.id) ?? this.environmentRoot?.getObjectByName(ch.id) ?? null;
 
-      // Load standalone character GLB if it is not embedded inside the environment GLB
+      // Load standalone character GLB (or extract a named character from a shared GLB)
       if (!node && charUrl !== envUrl) {
         try {
           const gltf = await this.assetLoader.loadGltf(charUrl, undefined, manifest.id);
-          node = gltf.scene;
-          node.name = ch.id;
+          node = extractCharacterSubtree(gltf.scene, ch.id);
+
+          node.traverse((child) => {
+            if (!(child as THREE.Mesh).isMesh) return;
+            const m = child as THREE.Mesh;
+            m.castShadow = true;
+            m.receiveShadow = true;
+            const mats = Array.isArray(m.material) ? m.material : [m.material];
+            for (const mat of mats) {
+              calibrateMaterialSurface(mat, aniso);
+            }
+          });
+
           const spawnPoi =
             this.nodes.pois.get(ch.spawn) ??
             this.environmentRoot?.getObjectByName(ch.spawn);
@@ -540,14 +556,15 @@ export class SceneRuntime {
           this.nodes.characters.set(ch.id, node);
           this.standaloneCharacters.push({ id: ch.id, root: node });
 
-          if (gltf.animations.length > 0) {
+          const matchedClips = selectCharacterClips(node, gltf.animations, ch.defaultClip);
+          if (matchedClips.length > 0) {
             const mixer = new THREE.AnimationMixer(node);
             const clipMap = new Map<string, THREE.AnimationClip>();
-            for (const c of gltf.animations) {
+            for (const c of matchedClips) {
               clipMap.set(c.name, c);
             }
             const defaultClip =
-              clipMap.get(ch.defaultClip) ?? gltf.animations[0];
+              clipMap.get(ch.defaultClip) ?? matchedClips[0];
             const activeAction = mixer.clipAction(defaultClip);
             activeAction.play();
             this.mixers.push(mixer);
@@ -903,3 +920,50 @@ export class SceneRuntime {
     };
   }
 }
+
+/**
+ * Extracts and safely clones a single character subtree from a loaded GLTF scene (Fix H1).
+ * - If `gltfScene` is a shared/legacy bundle containing a named node `characterId` (e.g.
+ *   `legacy/innenhof.glb`), ONLY that character subtree is cloned via `SkeletonUtils.clone`,
+ *   preventing the legacy courtyard geometry from being mounted over the M2 environment and
+ *   preventing in-place mutation of the cached `gltf.scene`.
+ * - If `gltfScene` is a standalone character GLB (M3+), clones `gltfScene` cleanly and assigns `characterId`.
+ */
+export function extractCharacterSubtree(
+  gltfScene: THREE.Object3D,
+  characterId: string,
+): THREE.Object3D {
+  const named = gltfScene.getObjectByName(characterId);
+  const source = named && named !== gltfScene ? named : gltfScene;
+  const cloned = SkeletonUtils.clone(source);
+  cloned.name = characterId;
+  return cloned;
+}
+
+/**
+ * Selects only the animation clips relevant to an extracted character subtree (Fix H1).
+ * Keeps `defaultClipName` (when present) and any clip whose tracks target a node inside `node`.
+ */
+export function selectCharacterClips(
+  node: THREE.Object3D,
+  animations: THREE.AnimationClip[],
+  defaultClipName?: string,
+): THREE.AnimationClip[] {
+  if (animations.length === 0) return [];
+
+  const nodeNames = new Set<string>();
+  node.traverse((obj) => {
+    if (obj.name) nodeNames.add(obj.name);
+  });
+
+  const matched = animations.filter((clip) => {
+    if (defaultClipName && clip.name === defaultClipName) return true;
+    return clip.tracks.some((track) => {
+      const targetName = track.name.split('.')[0];
+      return Boolean(targetName && nodeNames.has(targetName));
+    });
+  });
+
+  return matched.length > 0 ? matched : animations;
+}
+

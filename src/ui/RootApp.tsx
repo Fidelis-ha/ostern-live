@@ -1,12 +1,14 @@
 /**
- * Top-level view switch preserving the existing 3D Story-Cam app intact while
- * presenting the contributor showcase video by default at `/`.
+ * Top-level view switch: mounts the interactive 3D Story-Cam directly at `/`
+ * while keeping the contributor pitch showcase & studio reachable on demand.
  *
- * URL routing preserved:
- *  - `?renderPitch=1` -> Deterministic 1920x1080 headless render harness
- *  - `?view=story-cam`, `?autostart=1`, `?captureDemo=1`, `?debug=1`, `?scene=...`
- *    -> Directly mounts the existing 3D Story-Cam App without regressions
- *  - Default `/` -> Contributor Video Showcase with 1-click "3D-Demo starten"
+ * URL routing:
+ *  - Default `/` (plus `?view=story-cam`, `?autostart=1`, `?captureDemo=1`, `?debug=1`, `?scene=...`)
+ *    -> Directly mounts the 3D Story-Cam App
+ *  - `?view=film` or `?view=showcase`
+ *    -> Opens the contributor Projektfilm showcase & AI-Pro studio
+ *  - `?renderPitch=1`
+ *    -> Deterministic 1920x1080 headless render harness
  */
 
 import React, { Suspense, useEffect, useState } from 'react';
@@ -19,21 +21,18 @@ const HeadlessPitchRenderer = React.lazy(() =>
   import('./HeadlessPitchRenderer').then((m) => ({ default: m.HeadlessPitchRenderer })),
 );
 
-type ActiveView = 'showcase' | 'story-cam' | 'render-pitch';
+export type ActiveView = 'showcase' | 'story-cam' | 'render-pitch';
 
-function resolveInitialView(): ActiveView {
-  const params = new URLSearchParams(window.location.search);
+export function resolveInitialView(
+  search: string = typeof window !== 'undefined' ? window.location.search : '',
+): ActiveView {
+  const params = new URLSearchParams(search);
   if (params.get('renderPitch') === '1') return 'render-pitch';
-  if (
-    params.get('view') === 'story-cam' ||
-    params.get('autostart') === '1' ||
-    params.get('captureDemo') === '1' ||
-    params.get('debug') === '1' ||
-    params.has('scene')
-  ) {
-    return 'story-cam';
+  const requestedView = params.get('view');
+  if (requestedView === 'film' || requestedView === 'showcase') {
+    return 'showcase';
   }
-  return 'showcase';
+  return 'story-cam';
 }
 
 const LazyFallback: React.FC = () => (
@@ -43,7 +42,7 @@ const LazyFallback: React.FC = () => (
 );
 
 export const RootApp: React.FC = () => {
-  const [view, setView] = useState<ActiveView>(resolveInitialView);
+  const [view, setView] = useState<ActiveView>(() => resolveInitialView());
 
   useEffect(() => {
     const isScrollableShowcase = view === 'showcase';
