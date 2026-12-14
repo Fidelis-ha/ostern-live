@@ -1,0 +1,18 @@
+{
+  "sceneId": "hof-am-brunnen",
+  "approvedBy": "Projektleiter",
+  "approvedAt": "2026-12-14",
+  "voices": {
+    "NPC_Messenger": "Kore",
+    "NPC_Listener": "Charon",
+    "NPC_Well_1": "Laomedeia",
+    "NPC_Well_2": "Callirrhoe",
+    "NPC_Well_3": "Erinome",
+    "NPC_Carpenter": "Algenib",
+    "NPC_Grain": "Vindemiatrix",
+    "NPC_Passerby_1": "Puck",
+    "NPC_Passerby_2": "Leda",
+    "NPC_Passerby_3": "Iapetus"
+  },
+  "takeOverrides": {}
+}

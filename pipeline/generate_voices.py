@@ -52,6 +52,7 @@ DEFAULT_SCENE_ID = "hof-am-brunnen"
 DEFAULT_MODEL_CHAIN = [
     "gemini-3.8-flash-tts",
     "gemini-3.8-flash-lite-tts",
+    "gemini-3.1-flash-tts-preview",
     "gemini-2.5-pro-preview-tts",
     "gemini-2.5-flash-preview-tts",
 ]
@@ -454,6 +455,8 @@ class GeminiTTSClient:
         self.ffmpeg_bin = ffmpeg_bin
         self.max_retries_per_model = max_retries_per_model
         self.base_backoff_sec = base_backoff_sec
+        self.model_cooldown_until: dict[str, float] = {}
+        self.daily_exhausted: dict[str, str] = {}
         self.client = genai.Client(
             api_key=api_key,
             http_options=types.HttpOptions(api_version="v1beta"),
@@ -531,62 +534,93 @@ class GeminiTTSClient:
     ) -> SynthesisResult:
         last_error: Exception | None = None
 
-        for model in self.model_chain:
-            is_38 = model.startswith("gemini-3.8")
-            style_instruction, tts_text = build_style_and_text(
-                line, speaker_profile, for_gemini_38=is_38, regie_override=regie_override
-            )
-            use_direct_voice_field = False
+        for round_idx in range(4):
+            remaining_models = [m for m in self.model_chain if m not in self.daily_exhausted]
+            if not remaining_models:
+                hints = "; ".join(f"{m}: {info}" for m, info in self.daily_exhausted.items())
+                raise RuntimeError(
+                    f"Tageskontingent (Free-Tier RPD) aller TTS-Modelle erschöpft ({hints}). "
+                    f"Vorhandene Takes in pipeline/out/takes/ bleiben erhalten – Skript setzt beim nächsten Lauf nahtlos fort."
+                )
 
-            for attempt in range(self.max_retries_per_model):
-                try:
-                    audio_bytes, mime_type = self._call_model_once(
-                        model=model,
-                        voice_name=voice_name,
-                        style_instruction=style_instruction,
-                        tts_text=tts_text,
-                        use_direct_voice_field=use_direct_voice_field,
-                    )
-                    fmt = save_tts_audio_as_wav(audio_bytes, mime_type, dest_wav, self.ffmpeg_bin)
-                    return SynthesisResult(
-                        wav_path=dest_wav,
-                        model_used=model,
-                        voice_name=voice_name,
-                        detected_format=fmt,
-                    )
-                except Exception as exc:
-                    last_error = exc
-                    msg_lower = str(exc).lower()
+            now = time.monotonic()
+            active_models = [
+                m for m in remaining_models if self.model_cooldown_until.get(m, 0.0) <= now
+            ]
+            if not active_models:
+                soonest = min(self.model_cooldown_until.get(m, now) for m in remaining_models)
+                wait_s = max(2.0, min(65.0, soonest - now + 1.0))
+                print(f"    [COOLDOWN] Modelle im Minuten-Rate-Limit – warte {wait_s:.1f}s (Runde {round_idx + 1}/4)...")
+                time.sleep(wait_s)
+                active_models = list(remaining_models)
 
-                    # If 3.8 rejects prebuiltVoiceConfig in favor of VoiceConfig.voice, switch once
-                    if (
-                        is_38
-                        and not use_direct_voice_field
-                        and "prebuilt" in msg_lower
-                        and ("invalid" in msg_lower or "unknown" in msg_lower)
-                    ):
-                        use_direct_voice_field = True
-                        continue
+            for model in active_models:
+                is_38 = model.startswith("gemini-3.8")
+                style_instruction, tts_text = build_style_and_text(
+                    line, speaker_profile, for_gemini_38=is_38, regie_override=regie_override
+                )
+                use_direct_voice_field = False
 
-                    # 404 / unsupported model -> immediately try fallback model
-                    if "404" in msg_lower or "not found" in msg_lower or "not_found" in msg_lower:
-                        print(f"    [WARN] {model} nicht verfügbar -> Fallback auf nächstes Modell.")
-                        break
-
-                    if _is_retryable_error(exc) and attempt + 1 < self.max_retries_per_model:
-                        wait_sec = self.base_backoff_sec * (2 ** attempt) + random.uniform(0.25, 1.1)
-                        print(
-                            f"    [RETRY] {model} (Versuch {attempt + 1}/{self.max_retries_per_model}) "
-                            f"warte {wait_sec:.1f}s wegen Rate-Limit/Fehler..."
+                for attempt in range(self.max_retries_per_model):
+                    try:
+                        audio_bytes, mime_type = self._call_model_once(
+                            model=model,
+                            voice_name=voice_name,
+                            style_instruction=style_instruction,
+                            tts_text=tts_text,
+                            use_direct_voice_field=use_direct_voice_field,
                         )
-                        time.sleep(wait_sec)
-                        continue
+                        fmt = save_tts_audio_as_wav(audio_bytes, mime_type, dest_wav, self.ffmpeg_bin)
+                        return SynthesisResult(
+                            wav_path=dest_wav,
+                            model_used=model,
+                            voice_name=voice_name,
+                            detected_format=fmt,
+                        )
+                    except Exception as exc:
+                        last_error = exc
+                        msg_lower = str(exc).lower()
+                        short_err = str(exc).replace("\n", " ")[:140]
 
-                    if _is_model_unavailable_or_quota_error(exc):
-                        print(f"    [FALLBACK] {model} erschöpft/Fehler -> wechsle auf nächstes Modell.")
-                        break
+                        # If 3.8 rejects prebuiltVoiceConfig in favor of VoiceConfig.voice, switch once
+                        if (
+                            is_38
+                            and not use_direct_voice_field
+                            and "prebuilt" in msg_lower
+                            and ("invalid" in msg_lower or "unknown" in msg_lower)
+                        ):
+                            use_direct_voice_field = True
+                            continue
 
-                    raise
+                        # 404 / unsupported model -> disable for session and try fallback immediately
+                        if "404" in msg_lower or "not found" in msg_lower or "not_found" in msg_lower:
+                            self.daily_exhausted[model] = "nicht verfügbar (404)"
+                            print(f"    [WARN] {model} nicht verfügbar -> Fallback auf nächstes Modell.")
+                            break
+
+                        # Daily quota exhausted -> mark daily_exhausted without wasting retries
+                        if any(k in msg_lower for k in ("per day", "per_day", "daily", "limit: 0", "requestsperday")):
+                            retry_match = re.search(r"retry in ([0-9hms.]+)", str(exc), flags=re.IGNORECASE)
+                            reset_hint = f"Reset in {retry_match.group(1)}" if retry_match else "Tageslimit erreicht"
+                            self.daily_exhausted[model] = reset_hint
+                            print(f"    [QUOTA] {model} ({reset_hint}) -> wechsle auf Fallback.")
+                            break
+
+                        if _is_retryable_error(exc) and attempt + 1 < self.max_retries_per_model:
+                            wait_sec = self.base_backoff_sec * (2 ** attempt) + random.uniform(0.25, 1.1)
+                            print(
+                                f"    [RETRY] {model} (Versuch {attempt + 1}/{self.max_retries_per_model}) "
+                                f"warte {wait_sec:.1f}s ({short_err})"
+                            )
+                            time.sleep(wait_sec)
+                            continue
+
+                        if _is_model_unavailable_or_quota_error(exc):
+                            self.model_cooldown_until[model] = time.monotonic() + 55.0
+                            print(f"    [FALLBACK] {model} im Rate-Limit (55s Pause) -> wechsle auf nächstes Modell.")
+                            break
+
+                        raise
 
         raise RuntimeError(
             f"Alle TTS-Modelle ({', '.join(self.model_chain)}) fehlgeschlagen für '{line['id']}': {last_error}"
@@ -954,6 +988,7 @@ def run_normal_mode(
     delay_sec: float,
     force: bool,
     only_ids: set[str] | None,
+    takes_per_line: int,
     postprocess_only: bool,
     dry_run: bool,
 ) -> int:
@@ -1020,8 +1055,8 @@ def run_normal_mode(
         take_override = casting["takeOverrides"].get(line_id)
 
         take_paths = [
-            takes_dir / f"{line_id}_take1.wav",
-            takes_dir / f"{line_id}_take2.wav",
+            takes_dir / f"{line_id}_take{n}.wav"
+            for n in range(1, max(1, min(2, takes_per_line)) + 1)
         ]
 
         if dry_run:
@@ -1056,7 +1091,10 @@ def run_normal_mode(
             t_start, t_end, _ = detect_speech_bounds(take_wav, ffmpeg_bin, ffprobe_bin)
             take_durations[take_num] = round(max(0.1, t_end - t_start), 2)
 
-        if take_override in (1, 2):
+        if len(take_paths) == 1:
+            chosen_take = 1
+            reason = f"einzelner Take ({take_durations[1]:.2f}s, Ziel {target_sec:.1f}s)"
+        elif take_override in (1, 2):
             chosen_take = take_override
             reason = "casting.json override"
         else:
@@ -1170,6 +1208,13 @@ def parse_args(argv: list[str]) -> argparse.Namespace:
         help="Kommagetrennte Liste bestimmter Audio-IDs, die (neu) erzeugt werden sollen.",
     )
     parser.add_argument(
+        "--takes",
+        type=int,
+        choices=(1, 2),
+        default=2,
+        help="Anzahl Takes pro Zeile im Normalmodus (Standard: 2 für automatische Ziel-Dauer-Wahl).",
+    )
+    parser.add_argument(
         "--postprocess-only",
         action="store_true",
         help="Keine API-Aufrufe: bestehende Takes aus pipeline/out/takes/ neu bewerten, mastern und Manifest schreiben.",
@@ -1271,6 +1316,7 @@ def main(argv: list[str] | None = None) -> int:
         delay_sec=args.delay,
         force=args.force,
         only_ids=only_ids,
+        takes_per_line=args.takes,
         postprocess_only=args.postprocess_only,
         dry_run=args.dry_run,
     )
