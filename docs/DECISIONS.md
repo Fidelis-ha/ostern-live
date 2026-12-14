@@ -96,3 +96,13 @@
   4. **Mini-Gate vor Skalierung:** Prompt `08` verifiziert diesen `TRELLIS.2 → Shrinkwrap/Bake → CC0-Master`-Durchlauf zuerst an **`NPC_Messenger`** (Nahaufnahme `< 1,2 m` neben `npc_messenger_face_front.jpg`), bevor die übrigen 9 Figuren erzeugt werden.
   5. **Erweiterte Verbotsliste (Rechtssicherheit in der EU):** Zusätzlich zu `3DScanStore Free`, `FLAME/SMPL-X (NC)`, `Meshy/Tripo Free` und `MetaHuman/CC4` sind auch **Tencent Hunyuan3D 2.x/3.x** (EU-Ausschluss in Lizenz) sowie **Alibaba LAM / LHM++** (hängen an FLAME/SMPL-X NC) für den kommerziellen/öffentlichen Einsatz ausgeschlossen.
 - **Begründung:** Verbindet fotorealistische 2026-KI-Qualität für Gesichter & Faltenwürfe mit sauberer Animations-Topologie, 16 identischen Shapekeys, 100 % EU-konformer Open-Source-Lizenz (MIT / Apache-2.0 / CC0) und voller GitHub-Öffentlichkeit ohne laufende Abo-Kosten.
+
+## DEC-015: Veo-Mocap-Workflow – Einzelclips (`1 Clip = 1 Datei`) in `mocap_src/` & kurze figurbetonte Kleidung
+- **Datum:** 05.12.2026 *(Stand aktualisiert: 13.12.2026 — 12/12 Clips vollständig im Repo)*
+- **Status:** Freigegeben (Bibel §3, §5, §8)
+- **Entscheidung:**
+  1. **Aufteilen statt Kombi-Clips (`1 Clip = 1 Datei`):** Mehrteilige Veo-Takes werden vor dem Video-Mocap frame-genau am Ruhepunkt in einzelne Clip-Dateien (`mocap_src/<clipname>.mp4`) aufgeteilt (umgesetzt für `messenger_talk_urgent_01.mp4` 00:00–00:09,5 s und `messenger_talk_urgent_02.mp4` 00:09,5–00:20,0 s). Das verhindert Drift-/VRAM-Probleme in Rokoko Vision Free und lokalem GVHMR (GTX 1070 8 GB) und erhält das exakte 1:1-Dateinamen-Mapping für Prompt 10.
+  2. **Ablage direkt im Repo (`mocap_src/`):** Da 720p-Veo-Clips (8–10 s) nur ~1,7–2,9 MB groß sind (weit unter dem 25-MB-Git-Limit) und außerhalb von `public/` liegen (kein Einfluss auf das Web-Bundle), werden abgenommene Referenzclips direkt unter `mocap_src/` im Repo versioniert. Alle **12/12 Clips** (`01`–`12`) liegen vollständig im Repo vor und sind bereit für Prompt 10.
+  3. **Kurze, sehr figurbetonte Kleidung in allen Prompts:** Der gemeinsame Veo-Prompt-Rahmen in `docs/AGENTEN_PROMPTS.md` §05 nutzt eng anliegende, kurze dunkelgraue Sportkleidung (eng anliegendes Kurzarm-Kompressionsshirt + enge Shorts bis Mitte Oberschenkel, barfuß), sodass Schultern, Ellbogen, Hüften, Knie und Knöchel für das Video-Mocap maximal lesbar bleiben. Die bereits abgenommenen stehenden Clips 01–03 (`messenger_*`) behalten volle Gültigkeit.
+- **Begründung:** Sauberes Skelett-Tracking ohne Stoffverdeckung an Knien/Hüften (besonders kritisch für Geh- und Knie-Clips), geringere Fehleranfälligkeit im Mocap-Retargeting (Prompt 10) und sofortige Verfügbarkeit der Referenzvideos für alle beteiligten Agenten per `git pull`.
+

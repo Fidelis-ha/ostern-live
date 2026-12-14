@@ -94,7 +94,7 @@
 
 | Asset-Gruppe | Pfad | Quelle / Modell | Nutzung & Hinweis | Status |
 |---|---|---|---|---|
-| **Veo-Mocap-Referenzvideos (Clips 01–03 im Repo: `messenger_talk_urgent_01.mp4`, `messenger_talk_urgent_02.mp4`, `messenger_turn_to_camera.mp4`)** | `mocap_src/*.mp4` (Prompt-Dokumentation in `docs/AGENTEN_PROMPTS.md` §05, Regelung in `DEC-014`) | **Google Veo 3.1** (inkl. **SynthID**-Wasserzeichen) | **Nur interne Bewegungsvorlage für Video-Mocap (Rokoko Vision / GVHMR)!** Liegt außerhalb von `public/`, wird **nicht** im öffentlichen Web-Bundle ausgeliefert; nur die abgeleiteten Skelett-Animationen landen nach Retargeting & Cleanup in den 3D-Figuren-GLBs. | Geprüft (Clips 01–03 vorhanden; 04–12 offen) |
+| **Veo-Mocap-Referenzvideos (12/12 Clips vollständig im Repo unter `mocap_src/*.mp4`)** | `mocap_src/*.mp4` (Prompt-Dokumentation in `docs/AGENTEN_PROMPTS.md` §05, Regelung in `DEC-015`) | **Google Veo 3.1** (inkl. **SynthID**-Wasserzeichen) | **Nur interne Bewegungsvorlage für Video-Mocap (Rokoko Vision / GVHMR)!** Liegt außerhalb von `public/`, wird **nicht** im öffentlichen Web-Bundle ausgeliefert; nur die abgeleiteten Skelett-Animationen landen nach Retargeting & Cleanup in den 3D-Figuren-GLBs. | Geprüft (12/12 vollständig) |
 
 ---
 
