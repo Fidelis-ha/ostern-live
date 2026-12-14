@@ -1,6 +1,6 @@
 # ostern-live.de – Asset- & Lizenz-Inventur (CREDITS)
 
-> Stand: 14.12.2026 (Meilenstein M2 – Vollständige Hof-Umgebung `hof-am-brunnen`, Props, Cloth-Sim, Reflection-Probes, Lightmaps & Tiere, inkl. 12-Winkel-Audit & Polish).
+> Stand: 14.12.2026 (Meilenstein M3 – Hero-Charaktere `NPC_Messenger` & `NPC_Listener` per `DEC-014` 100 %-Open-Source-Pipeline, inkl. Mini-Gate, 16-Shapekey-/Extremposen-Audit, Eevee-Sprechtest & Hardware-WebGPU-Gate M3).
 > Gemäß `docs/PROJEKT_BIBEL.md` §12 muss jedes neue Fremd-Asset vor Abschluss eines Meilensteins mit Quelle und Lizenz hier eingetragen werden.
 
 ---
@@ -52,6 +52,19 @@
 | **Cloth-Sim-Wäscheleinen & Sonnensegel** | `PROP_Clothesline_Cloth_1..6`, `PROP_RoofCanopy_Cloth_1`, `PROP_Clothesline_Rope_1` (physikalisch simuliert & gebacken; 6 Naturtöne via `linen_weave_neutral_512.png` + glTF-`baseColorFactor`) | Eigenwerk in Blender 5.3 Cloth-Sim (`hof-am-brunnen_master.blend`), Gewebe-Basis Poly Haven CC0 (`hessian_380`, `rough_linen`) + prozedurale neutrale Leinen-Map (`linen_weave_neutral_512.png`) | Projektlizenz (MIT) / Texturen **CC0 1.0** | Geprüft (M2) |
 | **Gebackene 4-Atlas-HDR-Lightmaps, L2-SH-Sonde & Lokale Wasser-Reflection-Probes** | `lightmaps/{512,1k,2k}/lm_{ground_hero,west,east,north_south}.ktx2`, `probes/{trough,well}_reflection_probe.{ktx2,hdr}`, `lighting.json` | Eigenwerk in Blender 5.3 + Cycles (`qwantani_morning_puresky` CC0 als Himmelslicht), KTX2 via Khronos `toktx` (Apache-2.0) | Projektlizenz (MIT) / HDRI **CC0 1.0** | Geprüft (M2) |
 | **Geriggte & animierte Hoftiere (`ANIMAL_Goat`, `ANIMAL_Chicken_1..3`)** | Anatomisch aufgebaute Ziege (12-Bone-Rig, `Goat_Idle`-Loop) und 3 Hühner (je 7-Bone-Rig, phasenversetzte `Chicken_Peck`-Loops) inkl. prozeduraler Fell-/Gefieder-PBR-Maps (`goat_coat_*_1k.png`, `animal_chicken_*_feather_*_512.png`) | Eigenwerk in Blender 5.3 (`hof-am-brunnen_master.blend`) | Projektlizenz (MIT) | Geprüft (M2) |
+
+## 2d. M3 Hero-Charaktere (`NPC_Messenger` & `NPC_Listener`, `public/scenes/hof-am-brunnen/chars/`, `DEC-014`)
+
+> Strikt 100 % Open-Source, EU- & GitHub-kompatibel gemäß `DEC-012` / `DEC-014`: Kein Hunyuan3D (EU-gesperrt), kein FLAME/SMPL-X/LAM/LHM++ (NC), kein 3DScanStore (NC), kein Meshy/Tripo Free (NC), kein CC4/MetaHuman.
+
+| Asset / Tool | Pfad / Verwendung | Quelle / Urheber | Lizenz | Status |
+|---|---|---|---|---|
+| **Microsoft TRELLIS (Image-to-3D)** | Lokale Roh-Formvorlagen (`blender/trellis2_raw/`, nicht in Git) für Kopf- & Gewand-Proportionen beider Hero-Figuren (`trellis-community/TRELLIS`) | Microsoft Research (`https://github.com/microsoft/TRELLIS`) | **MIT** | Geprüft (M3) |
+| **Marigold V2 (IID Albedo & Normals)** | Lokales Delighting & Oberflächen-Normalen-Extraktion (`blender/trellis2_raw/`, nicht in Git) über `toshas/Marigold-V2` | ETH Zürich / PRS-ETH (`https://github.com/prs-eth/Marigold`) | **Apache-2.0** | Geprüft (M3) |
+| **Blender Studio Human Base Meshes Bundle v1.0.0** | Topologie-identisches CC0-Master-Kopf-Mesh (`GEO-head_animation_realistic`, 3.242 Verts, 1:1-2K-Kopf-UV, 16 Rhubarb/ARKit-Shapekeys), `GEO-body_female_realistic`, `GEO-body_male_realistic`, `Jaw - Realistic` in `blender/characters_master.blend` | Blender Studio (`https://download.blender.org/demo/bundles/bundles-3.6/human-base-meshes-bundle-v1.0.0.zip`) | **CC0 1.0 Public Domain** | Geprüft (M3) |
+| **Poly Haven CC0 Stoff- & Leder-PBR** (`rough_linen`, `hessian_380`, `brown_leather`) | Grobe Leinen-/Woll-PBR für Kopftuch, Innenhaube, Tuniken (inkl. nasse Krug-Ärmelflecken & Saumstaub), Woll-Überwurf, Schärpe, Hanfseil-Gürtel & Sandalen mit glTF-`baseColorFactor`-Multiply-Tinting & Cycles-Falten-AO | Rico Cilliers / Rob Tuytel (`https://polyhaven.com/`) | **CC0 1.0** | Geprüft (M3) |
+| **M3 Hero-GLBs (`LOD0` & `LOD1`) & Eigen-Geometrie** | `public/scenes/hof-am-brunnen/chars/{messenger,messenger_lod1,listener,listener_lod1}.glb` (56-Bone-Master-Rig, 16/16 Bibel-§5-Shapekeys, 2K-Kopf-/1K-Kleidungs-PBR, KTX2 UASTC/ETC1S + Meshopt) | Eigenwerk in Blender 5.3 + Cycles (`blender/characters_master.blend`), optimiert mit `pipeline/optimize_assets.mjs` | Projektlizenz (MIT) / Texturen **CC0 1.0** | Geprüft (M3) |
+| **M3 Sprechtest-Video (`07_sprechtest_eevee_messenger_listener.mp4`)** | `docs/gates/M3/07_sprechtest_eevee_messenger_listener.mp4` (Eevee-Render, 8,4 s, 720×1280 9:16) mit Rhubarb-Lip-Sync (`1.14.0` MIT) & lizenzsauberen Gemini-TTS-Casting-Hörproben (`1_Sulafat`, `2_Charon` — kein Edge-TTS!) | Eigenoutput + Rhubarb Lip Sync (MIT) + Google Gemini TTS (AI Studio ToS) | Projektlizenz (MIT) / MIT / Gemini ToS | Geprüft (M3) |
 
 ## 3. Legacy-3D-Umgebung, Props & Texturen (`public/scenes/hof-am-brunnen/legacy/`, `blender/innenhof_master.blend`)
 

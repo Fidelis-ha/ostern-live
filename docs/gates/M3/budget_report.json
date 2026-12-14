@@ -1,0 +1,112 @@
+﻿{
+  "budgets": {
+    "maxTrianglesTotal": 300000,
+    "maxTrianglesEnv": 150000,
+    "maxDrawCalls": 150,
+    "maxTextureMemoryMB": 180,
+    "maxPlayableBaseMB": 15,
+    "maxMediumTotalMB": 45
+  },
+  "files": [
+    {
+      "file": "public/scenes/hof-am-brunnen/chars/messenger.glb",
+      "fileSizeMB": 5.96,
+      "triangles": 30952,
+      "drawCalls": 17,
+      "meshes": 17,
+      "nodes": 74,
+      "images": 29,
+      "ktx2Images": 29,
+      "gpuInstancedNodes": 0,
+      "textureMemoryMB": 27.74,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_materials_specular",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": true,
+        "drawCallsMedium": true,
+        "textureMemoryMedium": true,
+        "playableBaseSize": true
+      }
+    },
+    {
+      "file": "public/scenes/hof-am-brunnen/chars/messenger_lod1.glb",
+      "fileSizeMB": 3.08,
+      "triangles": 11826,
+      "drawCalls": 17,
+      "meshes": 17,
+      "nodes": 74,
+      "images": 29,
+      "ktx2Images": 29,
+      "gpuInstancedNodes": 0,
+      "textureMemoryMB": 16.75,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_materials_specular",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": true,
+        "drawCallsMedium": true,
+        "textureMemoryMedium": true,
+        "playableBaseSize": true
+      }
+    },
+    {
+      "file": "public/scenes/hof-am-brunnen/chars/listener.glb",
+      "fileSizeMB": 4.72,
+      "triangles": 29172,
+      "drawCalls": 17,
+      "meshes": 15,
+      "nodes": 72,
+      "images": 22,
+      "ktx2Images": 22,
+      "gpuInstancedNodes": 0,
+      "textureMemoryMB": 19.16,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_materials_specular",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": true,
+        "drawCallsMedium": true,
+        "textureMemoryMedium": true,
+        "playableBaseSize": true
+      }
+    },
+    {
+      "file": "public/scenes/hof-am-brunnen/chars/listener_lod1.glb",
+      "fileSizeMB": 2.62,
+      "triangles": 11792,
+      "drawCalls": 17,
+      "meshes": 15,
+      "nodes": 72,
+      "images": 22,
+      "ktx2Images": 22,
+      "gpuInstancedNodes": 0,
+      "textureMemoryMB": 11.16,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_materials_specular",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": true,
+        "drawCallsMedium": true,
+        "textureMemoryMedium": true,
+        "playableBaseSize": true
+      }
+    }
+  ]
+}

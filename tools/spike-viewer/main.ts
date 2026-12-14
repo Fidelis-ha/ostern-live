@@ -98,6 +98,7 @@ declare global {
 
 const params = new URLSearchParams(window.location.search);
 const sceneMode = params.get('scene') === 'm2' ? 'm2' : 'spike';
+const charsMode = params.get('chars') === 'm3' ? 'm3' : '';
 const camParam = params.get('cam') ?? '';
 const initialView = (params.get('view') === 'closeup' ? 'closeup' : 'courtyard') as 'courtyard' | 'closeup';
 const initialTier = (
@@ -109,7 +110,10 @@ const initialTier = (
 ) as 'low' | 'medium' | 'high';
 const forceWebGL = params.get('backend') === 'webgl2';
 const hideHud = params.get('hud') === '0';
-const hideNpcInCourtyard = params.get('hideNpc') === '1' || (sceneMode === 'm2' && params.get('showNpc') !== '1');
+const hideNpcInCourtyard =
+  charsMode === 'm3'
+    ? false
+    : params.get('hideNpc') === '1' || (sceneMode === 'm2' && params.get('showNpc') !== '1');
 
 const TIER_PATHS: Record<'low' | 'medium' | 'high', { suffix: string; lmDir: string }> = {
   low: { suffix: 'low', lmDir: '512' },
@@ -190,10 +194,13 @@ async function main(): Promise<void> {
   skyMesh.name = 'ENV_SkyDome';
   scene.add(skyMesh);
 
-  // 4. Dedicated Local 1024x1024 Real-Time Sun Shadow Frustum (3.6m x 3.6m centered on NPC_Messenger!)
+  // 4. Dedicated Local 1024x1024 Real-Time Sun Shadow Frustum (centered on hero characters beside water trough!)
   // Enables crisp real-time facial self-shadowing (headscarf rim, nose, brow, eye sockets, upper lip) & ground shadow!
   const npcSpawnVec = new THREE.Vector3(...(lighting.messengerSpawn ?? [-0.18, -0.012, 0.92]));
-  const shadowFocus = new THREE.Vector3(npcSpawnVec.x + 0.15, npcSpawnVec.y + 1.05, npcSpawnVec.z + 0.05);
+  const shadowFocus =
+    charsMode === 'm3'
+      ? new THREE.Vector3(-0.22, 1.05, 1.38)
+      : new THREE.Vector3(npcSpawnVec.x + 0.15, npcSpawnVec.y + 1.05, npcSpawnVec.z + 0.05);
 
   const sunLight = new THREE.DirectionalLight(new THREE.Color(lighting.sun.color), lighting.sun.intensity * 0.72);
   sunLight.position.copy(shadowFocus).addScaledVector(sunDirVec, 12.0);
@@ -202,8 +209,8 @@ async function main(): Promise<void> {
   sunLight.shadow.mapSize.set(1024, 1024);
   sunLight.shadow.camera.near = 2.0;
   sunLight.shadow.camera.far = 22.0;
-  sunLight.shadow.camera.left = -1.85;
-  sunLight.shadow.camera.right = 1.85;
+  sunLight.shadow.camera.left = charsMode === 'm3' ? -1.95 : -1.85;
+  sunLight.shadow.camera.right = charsMode === 'm3' ? 1.95 : 1.85;
   sunLight.shadow.camera.top = 1.95;
   sunLight.shadow.camera.bottom = -1.65;
   sunLight.shadow.bias = -0.0005;
@@ -240,7 +247,7 @@ async function main(): Promise<void> {
   const wellProbeUrl = lighting.wellReflectionProbe ?? null;
 
   const atlasNames = Object.keys(lighting.atlases ?? {});
-  const [atlasList, reflectionProbeTex, wellProbeTex, envGltf, npcGltf] = await Promise.all([
+  const [atlasList, reflectionProbeTex, wellProbeTex, envGltf, npcGltf, listenerGltf] = await Promise.all([
     Promise.all(
       atlasNames.map(async (atlasName) => {
         const tex = await ktx2Loader.loadAsync(`${lmBase}/${atlasName}.ktx2`);
@@ -255,7 +262,16 @@ async function main(): Promise<void> {
     gltfLoader.loadAsync(`${sceneBase}/env_${tierCfg.suffix}.glb`),
     hideNpcInCourtyard
       ? Promise.resolve(null)
-      : gltfLoader.loadAsync(`/scenes/hof-am-brunnen/spike/${npcAssetBase}_${tierCfg.suffix}.glb`),
+      : charsMode === 'm3'
+        ? gltfLoader.loadAsync(
+            `/scenes/hof-am-brunnen/chars/${initialTier === 'low' ? 'messenger_lod1.glb' : 'messenger.glb'}`,
+          )
+        : gltfLoader.loadAsync(`/scenes/hof-am-brunnen/spike/${npcAssetBase}_${tierCfg.suffix}.glb`),
+    charsMode === 'm3'
+      ? gltfLoader.loadAsync(
+          `/scenes/hof-am-brunnen/chars/${initialTier === 'low' ? 'listener_lod1.glb' : 'listener.glb'}`,
+        )
+      : Promise.resolve(null),
   ]);
 
   reflectionProbeTex.colorSpace = THREE.SRGBColorSpace;
@@ -578,230 +594,283 @@ async function main(): Promise<void> {
     envMixer.update(0.0);
   }
 
-  // 6. Optional Master Character NPC_Messenger
-  let npcMixer: THREE.AnimationMixer | null = null;
-  if (npcGltf) {
-  npcGltf.scene.position.copy(npcSpawnVec);
-  npcGltf.scene.rotation.y = THREE.MathUtils.degToRad(lighting.messengerRotYDeg ?? -24.0);
+  // 6. Master Character(s) — NPC_Messenger (+ NPC_Listener when ?chars=m3)
+  const npcMixers: THREE.AnimationMixer[] = [];
+  const mountedNpcScenes: THREE.Object3D[] = [];
 
-  if (npcGltf.animations && npcGltf.animations.length > 0) {
-    npcMixer = new THREE.AnimationMixer(npcGltf.scene);
-    const idleAction = npcMixer.clipAction(npcGltf.animations[0]);
-    idleAction.play();
-    npcMixer.update(0.0);
-  }
+  function mountCharacter(
+    gltf: { scene: THREE.Group; animations?: THREE.AnimationClip[] },
+    spawnPos: THREE.Vector3,
+    rotYDeg: number,
+    morphDefaults: Record<string, number>,
+  ): void {
+    gltf.scene.position.copy(spawnPos);
+    gltf.scene.rotation.y = THREE.MathUtils.degToRad(rotYDeg);
 
-  npcGltf.scene.traverse((child) => {
-    if (!(child instanceof THREE.Mesh)) return;
-    const geom = child.geometry as THREE.BufferGeometry;
-    const triCount = geom.index ? geom.index.count / 3 : (geom.attributes.position?.count ?? 0) / 3;
-    npcTriangles += triCount;
-
-    // Count & initialize natural alert conversational facial expression on Rhubarb/ARKit shapekeys!
-    if (child.morphTargetDictionary && child.morphTargetInfluences) {
-      const dictKeys = Object.keys(child.morphTargetDictionary);
-      if (child.name.includes('Head') && dictKeys.length > morphTargetsCount) {
-        morphTargetsCount = dictKeys.length;
-      }
-      const setMorph = (k: string, val: number) => {
-        const idx = child.morphTargetDictionary?.[k];
-        if (idx !== undefined && child.morphTargetInfluences) {
-          child.morphTargetInfluences[idx] = val;
-        }
-      };
-      setMorph('browInnerUp', 0.14);
-      setMorph('mouthSmile', 0.12);
-      setMorph('jawOpen', 0.08);
+    if (gltf.animations && gltf.animations.length > 0) {
+      const mixer = new THREE.AnimationMixer(gltf.scene);
+      mixer.clipAction(gltf.animations[0]).play();
+      mixer.update(0.0);
+      npcMixers.push(mixer);
     }
 
-    // Real-time local 1024x1024 sun shadow casting & self-shadowing (headscarf rim, nose, brow, eye sockets, upper lip!)
-    const isTransparentCard =
-      child.name.includes('Cornea') ||
-      child.name.includes('EyeOcclusion') ||
-      child.name.includes('HairCards') ||
-      child.name.includes('Eyebrows') ||
-      child.name.includes('Eyelashes') ||
-      child.name.includes('Belt');
-    child.castShadow = !isTransparentCard;
-    child.receiveShadow = !child.name.includes('Cornea') && !child.name.includes('EyeOcclusion');
+    gltf.scene.traverse((child) => {
+      if (!(child instanceof THREE.Mesh)) return;
+      const geom = child.geometry as THREE.BufferGeometry;
+      const triCount = geom.index ? geom.index.count / 3 : (geom.attributes.position?.count ?? 0) / 3;
+      npcTriangles += triCount;
 
-    const convertCharMat = (sMat: THREE.MeshStandardMaterial): THREE.Material => {
-      const mName = sMat?.name ?? '';
-      const uv0 = uv(0);
-      const hasVCol = Boolean(geom.attributes.color);
-
-      // 6a. Upper Eyelid Occlusion Card (eliminates "glowing doll eyes" by softly shadowing upper eyeball!)
-      if (mName.includes('EyeOcclusion') || child.name.includes('EyeOcclusion')) {
-        const occMat = new MeshBasicNodeMaterial({
-          transparent: true,
-          depthWrite: false,
-          side: THREE.DoubleSide,
-        });
-        if (sMat.map) {
-          const smp = texture(sMat.map, uv0);
-          occMat.colorNode = smp.rgb;
-          occMat.opacityNode = smp.a.mul(0.88);
-        } else {
-          occMat.colorNode = color(0x160e0a);
-          occMat.opacityNode = float(0.55);
+      // Count & initialize natural alert conversational facial expression on Rhubarb/ARKit shapekeys!
+      if (child.morphTargetDictionary && child.morphTargetInfluences) {
+        const dictKeys = Object.keys(child.morphTargetDictionary);
+        if (child.name.includes('Head') && dictKeys.length > morphTargetsCount) {
+          morphTargetsCount = dictKeys.length;
         }
-        return occMat;
-      }
-
-      // 6b. Crystal-Clear Wet Glossy Cornea Shell (IOR 1.376 Fresnel sky catchlight over crisp dark-brown iris!)
-      if (mName.includes('Cornea') || child.name.includes('Cornea')) {
-        const corneaMat = new MeshPhysicalNodeMaterial({
-          transparent: true,
-          depthWrite: false,
-          roughness: 0.01,
-          metalness: 0.0,
-          ior: 1.376,
-          clearcoat: 1.0,
-          clearcoatRoughness: 0.008,
-        });
-        const viewI = positionWorld.sub(cameraPosition).normalize();
-        const reflDir = reflect(viewI, normalWorld);
-        const catchlight = sampleLocalProbe(reflDir);
-        const ndv = clamp(max(dot(viewI.negate(), normalWorld), 0.0), 0.0, 1.0);
-        const corFres = clamp(pow(float(1.0).sub(ndv), 3.4).mul(0.55), 0.02, 0.48);
-        corneaMat.colorNode = color(0x000000);
-        corneaMat.emissiveNode = catchlight.mul(corFres.mul(0.45));
-        corneaMat.opacityNode = float(0.05).add(corFres.mul(0.30));
-        return corneaMat;
-      }
-
-      // 6c. Dark-Brown Levantine Iris + Sclera & Wet Lacrimal Caruncle
-      if (mName.includes('EyeIris') || child.name.includes('Eyes')) {
-        const irisMat = new MeshStandardNodeMaterial({
-          roughness: 0.06,
-          metalness: 0.0,
-        });
-        irisMat.colorNode = sMat.map ? texture(sMat.map, uv0).rgb : color(0x4a2f1d);
-        return irisMat;
-      }
-      if (mName.includes('Caruncle') || child.name.includes('Caruncle')) {
-        const carMat = new MeshStandardNodeMaterial({ roughness: 0.14, metalness: 0.0 });
-        carMat.colorNode = color(0x7a342c);
-        return carMat;
-      }
-
-      // 6d. Feathered Alpha Hair Cards (swept dark-brown parted hairline, fuller Levantine eyebrows, eyelashes)
-      if (mName.includes('Lashes') || mName.includes('Brows') || mName.includes('Hair')) {
-        const isHair = mName.includes('Hair');
-        const hairMat = new MeshStandardNodeMaterial({
-          transparent: true,
-          depthWrite: isHair,
-          alphaTest: isHair ? 0.14 : 0.08,
-          side: THREE.DoubleSide,
-          roughness: isHair ? 0.78 : 0.62,
-          metalness: 0.0,
-        });
-        if (sMat.map) {
-          const sample = texture(sMat.map, uv0);
-          hairMat.colorNode = isHair ? sample.rgb.mul(0.72) : sample.rgb;
-          hairMat.opacityNode = sample.a;
-        } else {
-          hairMat.colorNode = color(0x1a130f);
+        for (const [k, val] of Object.entries(morphDefaults)) {
+          const idx = child.morphTargetDictionary?.[k];
+          if (idx !== undefined && child.morphTargetInfluences) {
+            child.morphTargetInfluences[idx] = val;
+          }
         }
-        return hairMat;
       }
 
-      // 6e. Warm Darkened Oral Cavity & Natural Warm-Ivory Teeth (NO blue-grey!)
-      if (mName.includes('OralCavity') || child.name.includes('OralCavity')) {
-        const cavMat = new MeshStandardNodeMaterial({ roughness: 0.55, metalness: 0.0, side: THREE.DoubleSide });
-        cavMat.colorNode = color(0x170908);
-        return cavMat;
-      }
-      if (mName.includes('Teeth') || child.name.includes('Teeth')) {
-        const teethMat = new MeshStandardNodeMaterial({ roughness: 0.22, metalness: 0.0 });
-        let tCol = sMat.map ? texture(sMat.map, uv0).rgb : color(0xd8cbb8);
-        if (hasVCol) {
-          const vc = attribute('color', 'vec3');
-          tCol = mix(tCol, color(0x6e2f29), clamp(vc.x, 0.0, 1.0));
-          tCol = tCol.mul(clamp(vc.z.mul(0.62), 0.12, 0.65));
-        } else {
-          tCol = tCol.mul(0.45);
+      // Real-time local 1024x1024 sun shadow casting ONLY on outer silhouette meshes (keeps drawCalls <= 150 with 2 heroes!)
+      const isOuterSilhouette =
+        (child.name.includes('Head') && !child.name.includes('Headscarf') ? true : false) ||
+        child.name.includes('Headscarf') ||
+        child.name.includes('Limbs') ||
+        child.name.includes('Tunic') ||
+        child.name.includes('Coat');
+      child.castShadow = isOuterSilhouette;
+      child.receiveShadow = !child.name.includes('Cornea') && !child.name.includes('EyeOcclusion');
+
+      const convertCharMat = (sMat: THREE.MeshStandardMaterial): THREE.Material => {
+        const mName = sMat?.name ?? '';
+        const uv0 = uv(0);
+        const hasVCol = Boolean(geom.attributes.color);
+        const hasColorTint = Boolean(
+          sMat.color && (sMat.color.r < 0.99 || sMat.color.g < 0.99 || sMat.color.b < 0.99),
+        );
+
+        // 6a. Upper Eyelid Occlusion Card (eliminates "glowing doll eyes" by softly shadowing upper eyeball!)
+        if (mName.includes('EyeOcclusion') || child.name.includes('EyeOcclusion')) {
+          const occMat = new MeshBasicNodeMaterial({
+            transparent: true,
+            depthWrite: false,
+            side: THREE.DoubleSide,
+          });
+          if (sMat.map) {
+            const smp = texture(sMat.map, uv0);
+            occMat.colorNode = smp.rgb;
+            occMat.opacityNode = smp.a.mul(0.88);
+          } else {
+            occMat.colorNode = color(0x160e0a);
+            occMat.opacityNode = float(0.55);
+          }
+          return occMat;
         }
-        teethMat.colorNode = tCol;
-        return teethMat;
-      }
 
-      // 6f. Dedicated 2K 1:1 Master Head Skin & Exposed Hands/Feet (CC0 Pores, 3-Zone Skin, Baked Head AO + Subtle SSS Wrap!)
-      if (mName.includes('Skin')) {
-        const isHead = mName.includes('Head');
-        const skinMat = new MeshPhysicalNodeMaterial({
-          roughness: 0.50,
+        // 6b. Crystal-Clear Wet Glossy Cornea Shell (IOR 1.376 Fresnel sky catchlight over crisp dark-brown iris!)
+        if (mName.includes('Cornea') || child.name.includes('Cornea')) {
+          const corneaMat = new MeshPhysicalNodeMaterial({
+            transparent: true,
+            depthWrite: false,
+            roughness: 0.01,
+            metalness: 0.0,
+            ior: 1.376,
+            clearcoat: 1.0,
+            clearcoatRoughness: 0.008,
+          });
+          const viewI = positionWorld.sub(cameraPosition).normalize();
+          const reflDir = reflect(viewI, normalWorld);
+          const catchlight = sampleLocalProbe(reflDir);
+          const ndv = clamp(max(dot(viewI.negate(), normalWorld), 0.0), 0.0, 1.0);
+          const corFres = clamp(pow(float(1.0).sub(ndv), 3.4).mul(0.55), 0.02, 0.48);
+          corneaMat.colorNode = color(0x000000);
+          corneaMat.emissiveNode = catchlight.mul(corFres.mul(0.45));
+          corneaMat.opacityNode = float(0.05).add(corFres.mul(0.30));
+          return corneaMat;
+        }
+
+        // 6c. Dark-Brown Levantine Iris + Sclera & Wet Lacrimal Caruncle
+        if (mName.includes('EyeIris') || child.name.includes('Eyes')) {
+          const irisMat = new MeshStandardNodeMaterial({
+            roughness: 0.06,
+            metalness: 0.0,
+          });
+          irisMat.colorNode = sMat.map ? texture(sMat.map, uv0).rgb : color(0x4a2f1d);
+          return irisMat;
+        }
+        if (mName.includes('Caruncle') || child.name.includes('Caruncle')) {
+          const carMat = new MeshStandardNodeMaterial({ roughness: 0.14, metalness: 0.0 });
+          carMat.colorNode = color(0x7a342c);
+          return carMat;
+        }
+
+        // 6d-0. Opaque Hair Cap (NPC_Listener scalp & beard volume base)
+        if (mName.includes('HairCap')) {
+          const capMat = new MeshStandardNodeMaterial({
+            roughness: sMat.roughness ?? 0.66,
+            metalness: 0.0,
+          });
+          let capCol = sMat.map ? texture(sMat.map, uv0).rgb : color(sMat.color ?? 0x1a130f);
+          if (sMat.map && hasColorTint) {
+            capCol = capCol.mul(color(sMat.color));
+          }
+          capMat.colorNode = capCol;
+          if (sMat.normalMap) {
+            capMat.normalNode = normalMap(texture(sMat.normalMap, uv0), vec2(0.75, 0.75));
+          }
+          return capMat;
+        }
+
+        // 6d. Feathered Alpha Hair / Beard / Eyebrow / Eyelash Cards
+        if (mName.includes('Lashes') || mName.includes('Brows') || mName.includes('Hair') || mName.includes('Beard')) {
+          const isHair = mName.includes('Hair') || mName.includes('Beard');
+          const hairMat = new MeshStandardNodeMaterial({
+            transparent: true,
+            depthWrite: isHair,
+            alphaTest: isHair ? 0.14 : 0.08,
+            side: THREE.DoubleSide,
+            roughness: isHair ? 0.68 : 0.62,
+            metalness: 0.0,
+          });
+          if (sMat.map) {
+            const sample = texture(sMat.map, uv0);
+            let hCol = sample.rgb;
+            if (hasColorTint) {
+              hCol = hCol.mul(color(sMat.color));
+            } else if (isHair) {
+              hCol = hCol.mul(0.72);
+            }
+            hairMat.colorNode = hCol;
+            hairMat.opacityNode = sample.a;
+          } else {
+            hairMat.colorNode = color(sMat.color ?? 0x1a130f);
+          }
+          return hairMat;
+        }
+
+        // 6e. Warm Darkened Oral Cavity & Natural Warm-Ivory Teeth (NO blue-grey!)
+        if (mName.includes('OralCavity') || child.name.includes('OralCavity')) {
+          const cavMat = new MeshStandardNodeMaterial({ roughness: 0.55, metalness: 0.0, side: THREE.DoubleSide });
+          cavMat.colorNode = color(0x170908);
+          return cavMat;
+        }
+        if (mName.includes('Teeth') || child.name.includes('Teeth')) {
+          const teethMat = new MeshStandardNodeMaterial({ roughness: 0.22, metalness: 0.0 });
+          let tCol = sMat.map ? texture(sMat.map, uv0).rgb : color(0xd8cbb8);
+          if (hasVCol) {
+            const vc = attribute('color', 'vec3');
+            tCol = mix(tCol, color(0x6e2f29), clamp(vc.x, 0.0, 1.0));
+            tCol = tCol.mul(clamp(vc.z.mul(0.62), 0.12, 0.65));
+          } else {
+            tCol = tCol.mul(0.45);
+          }
+          teethMat.colorNode = tCol;
+          return teethMat;
+        }
+
+        // 6f. Dedicated 2K 1:1 Master Head Skin & Exposed Hands/Feet (CC0 Pores, 3-Zone Skin, Baked Head AO + Subtle SSS Wrap!)
+        if (mName.includes('Skin')) {
+          const isHead = mName.includes('Head');
+          const skinMat = new MeshPhysicalNodeMaterial({
+            roughness: 0.50,
+            metalness: 0.0,
+            ior: 1.4,
+            sheen: 0.10,
+            sheenRoughness: 0.72,
+          });
+          let skinAlb = sMat.map ? texture(sMat.map, uv0).rgb : color(0xb28060);
+          if (sMat.map && hasColorTint) {
+            skinAlb = skinAlb.mul(color(sMat.color));
+          }
+          if (sMat.aoMap) {
+            const aoVal = texture(sMat.aoMap, uv0).r;
+            skinMat.aoNode = aoVal;
+            // Rich crevice occlusion around nostrils, eye sockets, ear & under headscarf rim without dirtying mid-cheeks!
+            skinAlb = skinAlb.mul(mix(float(0.62), float(1.0), aoVal));
+            aoMaterialsWired++;
+          }
+          // Subtle warm dermal subsurface scattering along the direct sunlight terminator (Bibel §8)
+          const ndl = dot(transformedNormalWorld, sunDirNode);
+          const terminatorBand = exp(ndl.sub(0.06).mul(ndl.sub(0.06)).negate().mul(14.0));
+          const sssWarmth = color(0xd46040).mul(terminatorBand.mul(isHead ? 0.070 : 0.045));
+          skinMat.colorNode = skinAlb.add(sssWarmth);
+          if (sMat.roughnessMap) {
+            skinMat.roughnessNode = texture(sMat.roughnessMap, uv0).g;
+          }
+          if (sMat.normalMap) {
+            skinMat.normalNode = normalMap(texture(sMat.normalMap, uv0), vec2(0.45, 0.45));
+          }
+          return skinMat;
+        }
+
+        // 6g. Coarse Woven Linen Headscarf, Inner Cap, Tunic, Dusty Wool Coat, Belt & Leather Sandals (+ glTF Multiply Tint + Baked Fold AO!)
+        const isFabric =
+          mName.includes('Headscarf') ||
+          mName.includes('InnerCap') ||
+          mName.includes('Tunic') ||
+          mName.includes('Coat') ||
+          mName.includes('Belt');
+        const isCoat = mName.includes('Coat');
+        const isBelt = mName.includes('Belt');
+        const clothMat = new MeshPhysicalNodeMaterial({
+          roughness: sMat.roughness ?? 0.88,
           metalness: 0.0,
-          ior: 1.4,
-          sheen: 0.10,
-          sheenRoughness: 0.72,
+          sheen: isFabric ? 0.28 : 0.0,
+          sheenRoughness: 0.80,
+          side: mName.includes('Headscarf') || isCoat ? THREE.DoubleSide : THREE.FrontSide,
         });
-        let skinAlb = sMat.map ? texture(sMat.map, uv0).rgb : color(0xb28060);
+        let cCol = sMat.map ? texture(sMat.map, uv0).rgb : color(sMat.color ?? 0xa8a093);
+        if (sMat.map && hasColorTint) {
+          cCol = cCol.mul(color(sMat.color));
+        }
         if (sMat.aoMap) {
           const aoVal = texture(sMat.aoMap, uv0).r;
-          skinMat.aoNode = aoVal;
-          // Rich crevice occlusion around nostrils, eye sockets, ear & under headscarf rim without dirtying mid-cheeks!
-          skinAlb = skinAlb.mul(mix(float(0.62), float(1.0), aoVal));
+          // Coat solidify shares UV0 between outer/inner faces -> lift AO floor smoothly so dusty wool stays warm-taupe matching Cycles!
+          const liftedAo = isCoat ? mix(float(0.62), float(1.0), aoVal) : mix(float(0.45), float(1.0), aoVal);
+          clothMat.aoNode = liftedAo;
+          if (!isCoat) {
+            cCol = cCol.mul(mix(float(0.68), float(1.0), aoVal));
+          }
           aoMaterialsWired++;
         }
-        // Subtle warm dermal subsurface scattering along the direct sunlight terminator (Bibel §8)
-        const ndl = dot(transformedNormalWorld, sunDirNode);
-        const terminatorBand = exp(ndl.sub(0.06).mul(ndl.sub(0.06)).negate().mul(14.0));
-        const sssWarmth = color(0xd46040).mul(terminatorBand.mul(isHead ? 0.070 : 0.045));
-        skinMat.colorNode = skinAlb.add(sssWarmth);
-        if (sMat.roughnessMap) {
-          skinMat.roughnessNode = texture(sMat.roughnessMap, uv0).g;
-        }
+        clothMat.colorNode = cCol;
+        if (sMat.roughnessMap) clothMat.roughnessNode = texture(sMat.roughnessMap, uv0).g;
         if (sMat.normalMap) {
-          skinMat.normalNode = normalMap(texture(sMat.normalMap, uv0), vec2(0.45, 0.45));
+          const nStr = isBelt ? 0.22 : isCoat ? 0.65 : 0.90;
+          clothMat.normalNode = normalMap(texture(sMat.normalMap, uv0), vec2(nStr, nStr));
         }
-        return skinMat;
-      }
+        return clothMat;
+      };
 
-      // 6g. Coarse Woven Linen Headscarf, Inner Cap, Tunic, Dusty Wool Coat, Belt & Leather Sandals (+ Baked Fold AO!)
-      const isFabric =
-        mName.includes('Headscarf') ||
-        mName.includes('InnerCap') ||
-        mName.includes('Tunic') ||
-        mName.includes('Coat') ||
-        mName.includes('Belt');
-      const isCoat = mName.includes('Coat');
-      const isBelt = mName.includes('Belt');
-      const clothMat = new MeshPhysicalNodeMaterial({
-        roughness: sMat.roughness ?? 0.88,
-        metalness: 0.0,
-        sheen: isFabric ? 0.28 : 0.0,
-        sheenRoughness: 0.80,
-        side: mName.includes('Headscarf') || isCoat ? THREE.DoubleSide : THREE.FrontSide,
-      });
-      let cCol = sMat.map ? texture(sMat.map, uv0).rgb : color(sMat.color ?? 0xa8a093);
-      if (sMat.aoMap) {
-        const aoVal = texture(sMat.aoMap, uv0).r;
-        // Coat solidify shares UV0 between outer/inner faces -> lift AO floor smoothly so dusty wool stays warm-taupe matching Cycles!
-        const liftedAo = isCoat ? mix(float(0.62), float(1.0), aoVal) : mix(float(0.45), float(1.0), aoVal);
-        clothMat.aoNode = liftedAo;
-        if (!isCoat) {
-          cCol = cCol.mul(mix(float(0.68), float(1.0), aoVal));
-        }
-        aoMaterialsWired++;
+      if (Array.isArray(child.material)) {
+        child.material = child.material.map((m) => convertCharMat(m as THREE.MeshStandardMaterial));
+      } else {
+        child.material = convertCharMat(child.material as THREE.MeshStandardMaterial);
       }
-      clothMat.colorNode = cCol;
-      if (sMat.roughnessMap) clothMat.roughnessNode = texture(sMat.roughnessMap, uv0).g;
-      if (sMat.normalMap) {
-        const nStr = isBelt ? 0.22 : isCoat ? 0.65 : 0.90;
-        clothMat.normalNode = normalMap(texture(sMat.normalMap, uv0), vec2(nStr, nStr));
-      }
-      return clothMat;
-    };
+    });
 
-    if (Array.isArray(child.material)) {
-      child.material = child.material.map((m) => convertCharMat(m as THREE.MeshStandardMaterial));
-    } else {
-      child.material = convertCharMat(child.material as THREE.MeshStandardMaterial);
-    }
-  });
+    scene.add(gltf.scene);
+    mountedNpcScenes.push(gltf.scene);
+  }
 
-  scene.add(npcGltf.scene);
+  if (npcGltf) {
+    mountCharacter(
+      npcGltf,
+      charsMode === 'm3' ? new THREE.Vector3(0.18, 0.0, 1.18) : npcSpawnVec,
+      charsMode === 'm3' ? -22.0 : (lighting.messengerRotYDeg ?? -24.0),
+      { browInnerUp: 0.14, mouthSmile: 0.08, jawOpen: 0.06 },
+    );
+  }
+  if (listenerGltf) {
+    mountCharacter(
+      listenerGltf,
+      new THREE.Vector3(-0.66, 0.0, 1.58),
+      26.0,
+      { browDown: 0.14, jawOpen: 0.02 },
+    );
   }
 
   // Verify 100% NodeMaterial compliance on all visible meshes (zero GLSL ShaderMaterial anywhere in scene!)
@@ -823,17 +892,42 @@ async function main(): Promise<void> {
   let pitchOffset = 0;
   const baseQuat = new THREE.Quaternion();
 
+  const m3Cameras: Record<string, CameraPreset> = {
+    m3_trough_duo: {
+      position: [-0.05, 1.62, 4.35],
+      target: [0.08, 1.05, 1.25],
+      fovVerticalDeg: 62,
+      eyeHeight: 1.62,
+    },
+    m3_closeup_messenger: {
+      position: [-0.18, 1.56, 2.18],
+      target: [0.16, 1.48, 1.18],
+      fovVerticalDeg: 43,
+      eyeHeight: 1.62,
+    },
+    m3_closeup_listener: {
+      position: [-0.24, 1.62, 2.58],
+      target: [-0.64, 1.58, 1.58],
+      fovVerticalDeg: 43,
+      eyeHeight: 1.62,
+    },
+  };
+
   function applyViewPreset(viewMode: 'courtyard' | 'closeup'): void {
     currentView = viewMode;
     yawOffset = 0;
     pitchOffset = 0;
 
     const preset =
-      camParam && lighting.cameras && lighting.cameras[camParam]
-        ? lighting.cameras[camParam]
-        : viewMode === 'closeup' && lighting.headCloseupCamera
-          ? lighting.headCloseupCamera
-          : lighting.camera;
+      charsMode === 'm3' && camParam && m3Cameras[camParam]
+        ? m3Cameras[camParam]
+        : charsMode === 'm3' && !camParam
+          ? m3Cameras.m3_trough_duo
+          : camParam && lighting.cameras && lighting.cameras[camParam]
+            ? lighting.cameras[camParam]
+            : viewMode === 'closeup' && lighting.headCloseupCamera
+              ? lighting.headCloseupCamera
+              : lighting.camera;
     camera.fov = preset.fovVerticalDeg;
     camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
     camera.position.set(...preset.position);
@@ -841,8 +935,8 @@ async function main(): Promise<void> {
     camera.updateProjectionMatrix();
     baseQuat.copy(camera.quaternion);
 
-    if (npcGltf) {
-      npcGltf.scene.visible = viewMode === 'closeup' || !hideNpcInCourtyard;
+    for (const s of mountedNpcScenes) {
+      s.visible = viewMode === 'closeup' || !hideNpcInCourtyard;
     }
 
     document.querySelectorAll<HTMLButtonElement>('[data-view]').forEach((btn) => {
@@ -1025,9 +1119,9 @@ async function main(): Promise<void> {
     if (envMixer) {
       envMixer.update(dt);
     }
-    if (npcMixer) {
+    for (const mixer of npcMixers) {
       // Gentle living breathing idle loop
-      npcMixer.update(dt * 0.65);
+      mixer.update(dt * 0.65);
     }
 
     renderer.render(scene, camera);
