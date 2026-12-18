@@ -213,8 +213,8 @@ async function main(): Promise<void> {
   sunLight.shadow.camera.right = charsMode === 'm3' ? 1.95 : 1.85;
   sunLight.shadow.camera.top = 1.95;
   sunLight.shadow.camera.bottom = -1.65;
-  sunLight.shadow.bias = -0.0005;
-  sunLight.shadow.normalBias = 0.016;
+  sunLight.shadow.bias = -0.0014;
+  sunLight.shadow.normalBias = 0.032;
   scene.add(sunLight);
   scene.add(sunLight.target);
 
@@ -227,7 +227,7 @@ async function main(): Promise<void> {
     const [r, g, b] = lighting.lightProbeSH[i];
     lightProbe.sh.coefficients[i].set(r, g, b);
   }
-  lightProbe.intensity = 0.84;
+  lightProbe.intensity = 0.96;
   scene.add(lightProbe);
 
   // 5. Setup KTX2 + Meshopt + GLTF Loaders
@@ -707,32 +707,32 @@ async function main(): Promise<void> {
           return carMat;
         }
 
-        // 6d-0. Opaque Hair Cap (NPC_Listener scalp & beard volume base)
+        // 6d-0. Opaque Hair Cap (NPC_Listener scalp & sculpted tousled wave locks — matte espresso!)
         if (mName.includes('HairCap')) {
           const capMat = new MeshStandardNodeMaterial({
-            roughness: sMat.roughness ?? 0.66,
+            roughness: 0.84,
             metalness: 0.0,
           });
-          let capCol = sMat.map ? texture(sMat.map, uv0).rgb : color(sMat.color ?? 0x1a130f);
+          let capCol = sMat.map ? texture(sMat.map, uv0).rgb : color(sMat.color ?? 0x16100d);
           if (sMat.map && hasColorTint) {
             capCol = capCol.mul(color(sMat.color));
           }
           capMat.colorNode = capCol;
           if (sMat.normalMap) {
-            capMat.normalNode = normalMap(texture(sMat.normalMap, uv0), vec2(0.75, 0.75));
+            capMat.normalNode = normalMap(texture(sMat.normalMap, uv0), vec2(0.55, 0.55));
           }
           return capMat;
         }
 
-        // 6d. Feathered Alpha Hair / Beard / Eyebrow / Eyelash Cards
+        // 6d. Feathered Alpha Hair / Beard / Eyebrow / Eyelash Cards (matte espresso, zero grey glare!)
         if (mName.includes('Lashes') || mName.includes('Brows') || mName.includes('Hair') || mName.includes('Beard')) {
           const isHair = mName.includes('Hair') || mName.includes('Beard');
           const hairMat = new MeshStandardNodeMaterial({
             transparent: true,
-            depthWrite: isHair,
-            alphaTest: isHair ? 0.14 : 0.08,
+            depthWrite: isHair && !mName.includes('Beard'),
+            alphaTest: mName.includes('Beard') ? 0.06 : isHair ? 0.12 : 0.08,
             side: THREE.DoubleSide,
-            roughness: isHair ? 0.68 : 0.62,
+            roughness: isHair ? 0.84 : 0.72,
             metalness: 0.0,
           });
           if (sMat.map) {
@@ -740,6 +740,9 @@ async function main(): Promise<void> {
             let hCol = sample.rgb;
             if (hasColorTint) {
               hCol = hCol.mul(color(sMat.color));
+              if (mName.includes('MessengerHair')) {
+                hCol = hCol.mul(0.58);
+              }
             } else if (isHair) {
               hCol = hCol.mul(0.72);
             }
@@ -787,9 +790,9 @@ async function main(): Promise<void> {
           }
           if (sMat.aoMap) {
             const aoVal = texture(sMat.aoMap, uv0).r;
-            skinMat.aoNode = aoVal;
-            // Rich crevice occlusion around nostrils, eye sockets, ear & under headscarf rim without dirtying mid-cheeks!
-            skinAlb = skinAlb.mul(mix(float(0.62), float(1.0), aoVal));
+            skinMat.aoNode = mix(float(0.38), float(1.0), aoVal);
+            // Rich crevice occlusion around nostrils, eye sockets, ear & under headscarf rim without crushing chin/jaw black!
+            skinAlb = skinAlb.mul(mix(float(0.72), float(1.0), aoVal));
             aoMaterialsWired++;
           }
           // Subtle warm dermal subsurface scattering along the direct sunlight terminator (Bibel §8)
@@ -797,11 +800,17 @@ async function main(): Promise<void> {
           const terminatorBand = exp(ndl.sub(0.06).mul(ndl.sub(0.06)).negate().mul(14.0));
           const sssWarmth = color(0xd46040).mul(terminatorBand.mul(isHead ? 0.070 : 0.045));
           skinMat.colorNode = skinAlb.add(sssWarmth);
+          // Warm limestone bounce fill inside deep shadows (prevents crushed pure-black shadow pockets on jaw/nostrils)
+          skinMat.emissiveNode = skinAlb.mul(0.065);
           if (sMat.roughnessMap) {
-            skinMat.roughnessNode = texture(sMat.roughnessMap, uv0).g;
+            skinMat.roughnessNode = clamp(texture(sMat.roughnessMap, uv0).g, 0.36, 0.84);
           }
           if (sMat.normalMap) {
-            skinMat.normalNode = normalMap(texture(sMat.normalMap, uv0), vec2(0.45, 0.45));
+            // Blend sampled tangent normal safely toward neutral (0.5, 0.5, 1.0) so steep nose-bridge/UV-seam
+            // gradients never flip behind the geometric surface at grazing angles (zero black nose speckles!).
+            const rawN = texture(sMat.normalMap, uv0).rgb;
+            const safeN = mix(vec3(0.5, 0.5, 1.0), clamp(rawN, vec3(0.15, 0.15, 0.65), vec3(0.85, 0.85, 1.0)), float(0.55));
+            skinMat.normalNode = normalMap(safeN, vec2(0.52, 0.52));
           }
           return skinMat;
         }
@@ -860,15 +869,15 @@ async function main(): Promise<void> {
     mountCharacter(
       npcGltf,
       charsMode === 'm3' ? new THREE.Vector3(0.18, 0.0, 1.18) : npcSpawnVec,
-      charsMode === 'm3' ? -22.0 : (lighting.messengerRotYDeg ?? -24.0),
-      { browInnerUp: 0.14, mouthSmile: 0.08, jawOpen: 0.06 },
+      charsMode === 'm3' ? -26.0 : (lighting.messengerRotYDeg ?? -24.0),
+      { browInnerUp: 0.14, mouthSmile: 0.06, jawOpen: 0.05 },
     );
   }
   if (listenerGltf) {
     mountCharacter(
       listenerGltf,
-      new THREE.Vector3(-0.66, 0.0, 1.58),
-      26.0,
+      new THREE.Vector3(-0.56, 0.0, 1.50),
+      30.0,
       { browDown: 0.14, jawOpen: 0.02 },
     );
   }
@@ -894,9 +903,9 @@ async function main(): Promise<void> {
 
   const m3Cameras: Record<string, CameraPreset> = {
     m3_trough_duo: {
-      position: [-0.05, 1.62, 4.35],
-      target: [0.08, 1.05, 1.25],
-      fovVerticalDeg: 62,
+      position: [-0.26, 1.58, 4.45],
+      target: [-0.14, 1.04, 1.25],
+      fovVerticalDeg: 60,
       eyeHeight: 1.62,
     },
     m3_closeup_messenger: {
@@ -906,8 +915,8 @@ async function main(): Promise<void> {
       eyeHeight: 1.62,
     },
     m3_closeup_listener: {
-      position: [-0.24, 1.62, 2.58],
-      target: [-0.64, 1.58, 1.58],
+      position: [-0.16, 1.62, 2.50],
+      target: [-0.55, 1.58, 1.50],
       fovVerticalDeg: 43,
       eyeHeight: 1.62,
     },
