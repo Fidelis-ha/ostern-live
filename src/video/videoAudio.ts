@@ -4,10 +4,15 @@
  * and real German character voice cues synchronized to the video playhead.
  */
 
+import { parseSceneManifest } from '../engine/sceneManifest';
 import {
   AMBIENT_TRACKS,
+  PITCH_SCENE_ID,
   VOICE_CUES,
   computeAmbientDuckMultiplier,
+  resolvePitchAudioFromManifest,
+  type AmbientTrackSpec,
+  type VoiceCue,
 } from './timeline';
 
 export class PitchVideoAudio {
@@ -16,6 +21,8 @@ export class PitchVideoAudio {
   private ambientGroupGain: GainNode | null = null;
   private mediaDest: MediaStreamAudioDestinationNode | null = null;
 
+  private ambientTracks: readonly AmbientTrackSpec[] = AMBIENT_TRACKS;
+  private voiceCues: readonly VoiceCue[] = VOICE_CUES;
   private ambientBuffers = new Map<string, AudioBuffer>();
   private voiceBuffers = new Map<string, AudioBuffer>();
   private activeSources: AudioBufferSourceNode[] = [];
@@ -52,12 +59,24 @@ export class PitchVideoAudio {
         }
       };
 
+      try {
+        const res = await fetch(`/scenes/${PITCH_SCENE_ID}/scene.json`);
+        if (res.ok) {
+          const manifest = parseSceneManifest(await res.json());
+          const resolved = resolvePitchAudioFromManifest(manifest);
+          this.ambientTracks = resolved.ambientTracks;
+          this.voiceCues = resolved.voiceCues;
+        }
+      } catch {
+        // Fallback to default manifest paths
+      }
+
       await Promise.all([
-        ...AMBIENT_TRACKS.map(async (track) => {
+        ...this.ambientTracks.map(async (track) => {
           const buf = await decodeUrl(track.audioUrl);
           if (buf) this.ambientBuffers.set(track.id, buf);
         }),
-        ...VOICE_CUES.map(async (cue) => {
+        ...this.voiceCues.map(async (cue) => {
           const buf = await decodeUrl(cue.audioUrl);
           if (buf) this.voiceBuffers.set(cue.id, buf);
         }),
@@ -109,7 +128,7 @@ export class PitchVideoAudio {
     const clampedOffset = Math.max(0, offsetSec);
 
     // Start ambient loops
-    for (const track of AMBIENT_TRACKS) {
+    for (const track of this.ambientTracks) {
       const buf = this.ambientBuffers.get(track.id);
       if (!buf) continue;
       const src = this.ctx.createBufferSource();
@@ -124,7 +143,7 @@ export class PitchVideoAudio {
     }
 
     // Schedule voice cues relative to playhead offset
-    for (const cue of VOICE_CUES) {
+    for (const cue of this.voiceCues) {
       const buf = this.voiceBuffers.get(cue.id);
       if (!buf) continue;
       if (clampedOffset >= cue.endSec) continue;

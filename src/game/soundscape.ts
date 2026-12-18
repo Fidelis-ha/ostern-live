@@ -128,6 +128,8 @@ export class CourtyardSoundscape {
   private inkOverhearLines = new Map<string, DialogLine[]>();
 
   private activeVoice: ActiveVoicePlayback | null = null;
+  private voicePlaySeq = 0;
+  private disposed = false;
   private currentSubtitle: {
     speaker: string;
     text: string;
@@ -701,6 +703,7 @@ export class CourtyardSoundscape {
   }
 
   public stopAllZoneVoices(): void {
+    this.voicePlaySeq += 1;
     for (const zn of this.zoneNodes.values()) {
       if (zn.voiceSpeaker.isPlaying) {
         zn.voiceSpeaker.stop();
@@ -715,6 +718,7 @@ export class CourtyardSoundscape {
   /**
    * Plays a voice line by ID (with optional text/speaker override from Ink DialogRuntime).
    * Always emits live subtitles even if audio has not finished unlocking or an MP3 is absent.
+   * Uses a monotonic sequence token so superseded/stopped lines never resume after async loads (Review M4).
    */
   public async playVoiceLine(
     voiceId: string | null,
@@ -729,6 +733,7 @@ export class CourtyardSoundscape {
       isOverhear?: boolean;
     },
   ): Promise<{ entry: VoiceLineEntry | null; durationSec: number }> {
+    const seq = ++this.voicePlaySeq;
     const entry = voiceId && this.manifest ? this.manifest.lines[voiceId] ?? null : null;
     const speakerId = options?.fallbackSpeakerId ?? entry?.speaker ?? null;
     const speakerLabel = options?.fallbackSpeakerLabel || entry?.speakerLabel || '';
@@ -757,6 +762,9 @@ export class CourtyardSoundscape {
         console.warn(`[Soundscape] Lipsync load skipped for ${voiceId}:`, err);
       }
     }
+    if (this.disposed || seq !== this.voicePlaySeq) {
+      return { entry, durationSec };
+    }
 
     if (entry && resolvedVoiceUrl && this.initialized) {
       try {
@@ -764,7 +772,13 @@ export class CourtyardSoundscape {
         if (ctx.state === 'suspended') {
           await ctx.resume();
         }
+        if (this.disposed || seq !== this.voicePlaySeq) {
+          return { entry, durationSec };
+        }
         const buf = await this.loadBuffer(resolvedVoiceUrl);
+        if (this.disposed || seq !== this.voicePlaySeq) {
+          return { entry, durationSec };
+        }
         durationSec = buf.duration;
 
         const zNode = this.zoneNodes.get(zone) ?? this.zoneNodes.get('WaterTrough');
@@ -779,6 +793,10 @@ export class CourtyardSoundscape {
       } catch (err) {
         console.warn(`[Soundscape] Voice playback skipped for ${voiceId}:`, err);
       }
+    }
+
+    if (this.disposed || seq !== this.voicePlaySeq) {
+      return { entry, durationSec };
     }
 
     if (speakerId) {
@@ -957,22 +975,57 @@ export class CourtyardSoundscape {
   }
 
   public dispose(): void {
+    this.disposed = true;
     for (const cleanup of this.iosUnlockCleanup) {
       cleanup();
     }
     this.iosUnlockCleanup = [];
     this.stopAllZoneVoices();
 
+    const safeDisconnect = (node?: { disconnect?: () => void } | null): void => {
+      try {
+        node?.disconnect?.();
+      } catch {
+        // Node may already be disconnected
+      }
+    };
+
+    if (this.footstepAudio) {
+      if (this.footstepAudio.isPlaying) {
+        this.footstepAudio.stop();
+      }
+      safeDisconnect(this.footstepAudio.gain);
+      this.footstepAudio = undefined;
+    }
+    this.footstepBuffer = undefined;
+
     for (const em of this.spatialEmitters) {
       if (em.audio.isPlaying) em.audio.stop();
+      safeDisconnect(em.audio.gain);
+      safeDisconnect(em.gainNode);
       em.anchor?.parent?.remove(em.anchor);
     }
     this.spatialEmitters = [];
 
     for (const zn of this.zoneNodes.values()) {
+      safeDisconnect(zn.voiceSpeaker.gain);
       zn.anchor.parent?.remove(zn.anchor);
     }
     this.zoneNodes.clear();
+
+    safeDisconnect(this.buses.ambient);
+    safeDisconnect(this.buses.zones);
+    safeDisconnect(this.buses.dialog);
+    safeDisconnect(this.buses.ui);
+    safeDisconnect(this.masterBus);
+    safeDisconnect(this.listener.gain);
+    safeDisconnect(this.recordDestination);
+
+    this.camera.remove(this.listener);
+    this.bufferCache.clear();
+    this.overhearCooldowns.clear();
+    this.overhearCursor.clear();
+    this.inkOverhearLines.clear();
     this.lipsyncCache.clear();
   }
 }

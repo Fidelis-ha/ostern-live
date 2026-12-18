@@ -147,11 +147,27 @@ export const BrandCinemaPlayer: React.FC<BrandCinemaPlayerProps> = ({
 
   const toggleFullscreen = useCallback(() => {
     const el = containerRef.current;
-    if (!el) return;
+    const vid = videoRef.current as
+      | (HTMLVideoElement & {
+          webkitEnterFullscreen?: () => void;
+          webkitExitFullscreen?: () => void;
+          webkitDisplayingFullscreen?: boolean;
+        })
+      | null;
     if (document.fullscreenElement) {
-      void document.exitFullscreen().catch(() => {});
-    } else if (el.requestFullscreen) {
-      void el.requestFullscreen().catch(() => {});
+      void document.exitFullscreen?.().catch(() => {});
+      return;
+    }
+    if (el?.requestFullscreen) {
+      void el.requestFullscreen().catch(() => {
+        vid?.webkitEnterFullscreen?.();
+      });
+      return;
+    }
+    if (vid?.webkitDisplayingFullscreen && vid.webkitExitFullscreen) {
+      vid.webkitExitFullscreen();
+    } else if (vid?.webkitEnterFullscreen) {
+      vid.webkitEnterFullscreen();
     }
   }, []);
 

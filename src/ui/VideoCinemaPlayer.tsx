@@ -36,6 +36,7 @@ export const VideoCinemaPlayer: React.FC = () => {
   const lastUiSyncPerfRef = useRef<number>(0);
   const currentTimeRef = useRef<number>(0);
   const isPlayingRef = useRef<boolean>(false);
+  const exportTimerRef = useRef<number | null>(null);
 
   const [assetsReady, setAssetsReady] = useState(false);
   const [hasStarted, setHasStarted] = useState(false);
@@ -83,6 +84,10 @@ export const VideoCinemaPlayer: React.FC = () => {
     return () => {
       alive = false;
       if (rafRef.current !== null) cancelAnimationFrame(rafRef.current);
+      if (exportTimerRef.current !== null) {
+        clearTimeout(exportTimerRef.current);
+        exportTimerRef.current = null;
+      }
       audioRef.current?.dispose();
       audioRef.current = null;
     };
@@ -196,14 +201,18 @@ export const VideoCinemaPlayer: React.FC = () => {
     const el = containerRef.current;
     if (!el) return;
     if (document.fullscreenElement) {
-      document.exitFullscreen().catch(() => {});
-    } else {
-      el.requestFullscreen().catch(() => {});
+      void document.exitFullscreen?.().catch(() => {});
+    } else if (el.requestFullscreen) {
+      void el.requestFullscreen().catch(() => {});
     }
   }, []);
 
   const handleDownload = useCallback(async () => {
     if (exportStatus) return;
+    if (exportTimerRef.current !== null) {
+      clearTimeout(exportTimerRef.current);
+      exportTimerRef.current = null;
+    }
     setExportStatus('Bereite MP4 vor …');
     try {
       await downloadOrExportPitchVideo({
@@ -211,10 +220,16 @@ export const VideoCinemaPlayer: React.FC = () => {
         showSubtitles: showSubtitlesRef.current,
         onProgress: (_p, label) => setExportStatus(label),
       });
-      window.setTimeout(() => setExportStatus(null), 2600);
+      exportTimerRef.current = window.setTimeout(() => {
+        exportTimerRef.current = null;
+        setExportStatus(null);
+      }, 2600);
     } catch {
       setExportStatus('Export fehlgeschlagen');
-      window.setTimeout(() => setExportStatus(null), 3000);
+      exportTimerRef.current = window.setTimeout(() => {
+        exportTimerRef.current = null;
+        setExportStatus(null);
+      }, 3000);
     }
   }, [exportStatus]);
 

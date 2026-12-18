@@ -14,8 +14,7 @@ import {
   computeBoundsTree,
   disposeBoundsTree,
 } from 'three-mesh-bvh';
-import { init as initRecast, NavMeshQuery, type NavMesh } from 'recast-navigation';
-import { threeToSoloNavMesh } from '@recast-navigation/three';
+import type { NavMesh, NavMeshQuery } from 'recast-navigation';
 
 // Patch Three.js BufferGeometry & Mesh prototypes once for BVH-accelerated raycasts
 (THREE.BufferGeometry.prototype as unknown as { computeBoundsTree: typeof computeBoundsTree }).computeBoundsTree =
@@ -232,8 +231,13 @@ export class NavigationSystem {
     }
 
     try {
+      const [recastMod, recastThreeMod] = await Promise.all([
+        import('recast-navigation'),
+        import('@recast-navigation/three'),
+      ]);
+
       if (!recastInitialized) {
-        await initRecast();
+        await recastMod.init();
         recastInitialized = true;
       }
 
@@ -245,7 +249,7 @@ export class NavigationSystem {
         .map((m) => dequantizeNavMeshForRecast(m));
 
       try {
-        const result = threeToSoloNavMesh(
+        const result = recastThreeMod.threeToSoloNavMesh(
           unpacked.map((u) => u.mesh),
           {
             cs: 0.15,
@@ -263,7 +267,7 @@ export class NavigationSystem {
 
         if (result.success && result.navMesh) {
           this.navMesh = result.navMesh;
-          this.navQuery = new NavMeshQuery(result.navMesh);
+          this.navQuery = new recastMod.NavMeshQuery(result.navMesh);
         }
       } finally {
         for (const u of unpacked) {

@@ -197,8 +197,13 @@ export const App: React.FC = () => {
     const controller = controllerRef.current;
     useAppStore.getState().setShowGyroModal(false);
     if (!controller) return;
-    await controller.requestGyroPermission();
-    enterFreePlayNow();
+    try {
+      await controller.requestGyroPermission();
+    } catch (err) {
+      console.warn('[App] Gyro permission request failed:', err);
+    } finally {
+      enterFreePlayNow();
+    }
   }, [enterFreePlayNow]);
 
   const handleDeclineGyro = useCallback(() => {
@@ -263,7 +268,9 @@ export const App: React.FC = () => {
       useAppStore.getState().setShowGyroModal(true);
       return;
     }
-    void controller.setGyroEnabled(enabled);
+    void controller.setGyroEnabled(enabled).catch((err) => {
+      console.warn('[App] Gyro toggle failed:', err);
+    });
   }, []);
 
   const handleRecenterGyro = useCallback(() => {
@@ -318,8 +325,17 @@ export const App: React.FC = () => {
     window.location.reload();
   }, []);
 
-  const handleExportDemoWhatsApp = useCallback(() => {
-    void exportStoryForWhatsApp(PREINSTALLED_DEMO_STORY);
+  const handleExportDemoWhatsApp = useCallback(async () => {
+    try {
+      await exportStoryForWhatsApp(PREINSTALLED_DEMO_STORY);
+    } catch (err) {
+      const message =
+        err instanceof Error && err.message
+          ? err.message
+          : 'Die Beispiel-Story konnte nicht exportiert werden.';
+      useAppStore.getState().setRecordingError(message);
+      console.warn('[App] Demo WhatsApp export failed:', err);
+    }
   }, []);
 
   return (

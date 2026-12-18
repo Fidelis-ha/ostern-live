@@ -1,0 +1,246 @@
+>
+> **Projekt-Skills (`.agents/skills/`, automatisch von Antigravity erkannt):** Alle Agenten nutzen die projektspezifischen Skills aus den Learnings von M0, M0.5, M2 und den Code-Reviews:
+> - [`ostern-live-pipeline-guard`](../.agents/skills/ostern-live-pipeline-guard/SKILL.md) — **alle Prompts** (25-MB-Dezimal-Limit, Laufwerk `G:`, Windows-PS-5.1/CLI-Regeln, parallele Git-Hygiene, 100 % OSS-/EU-Lizenz-Firewall)
+> - [`blender-gltf-webgpu-pipeline`](../.agents/skills/blender-gltf-webgpu-pipeline/SKILL.md) — **Carbon (`07`, `08`, `09`, `10`)** (Blender-5.3-MCP/Headless, glTF-`Multiply`-Tint, Tiled-UV0-AO-Falle, PNG-V-Flip, Holz-Längs-UVs, 32-Bit-EXR-Lightmaps, `optimize_assets.mjs`-Reihenfolge)
+> - [`visual-3d-gate-audit`](../.agents/skills/visual-3d-gate-audit/SKILL.md) — **3D- & Video-Gates (`07`, `08`, `09`, `10`, `14`, `14b`)** (12-Winkel-Audit, 1-Figur-Mini-Gate, echtes Hardware-WebGPU `isFallbackAdapter: false`, Board-Sichtprüfung)
+> - [`ostern-live-engine-and-review`](../.agents/skills/ostern-live-engine-and-review/SKILL.md) — **Neon & DeepSeek (`11`–`15`, `17`)** (Shared-GLB-Mounting, Look-At, Wall-Slide, GPU-/Audio-Disposal, Voice-Race-Guard, iOS-Safari-Fallstricke, Vitest-only)
+
+| # | Prompt | Modell · Ort | Meilenstein | Voraussetzung | parallel möglich mit |
+|---|---|---|---|---|---|
+| 01 | Fundament & Repo-Umbau | Neon · Antigravity | M0 ✅ | – | 03, 04 |
+| 02 | Look-Spike | Carbon · Antigravity + Blender-MCP | M0 ✅ | 01 | 03, 04 |
+| 02b | M0.5 Korrektur-Spike (Look, Master-Figur & WebGPU) | Carbon · Antigravity + Blender-MCP | M0.5 ✅ | 02, 04, DEC-012/013 | 05, 06, 11 |
+| 03 | Drehbuch & Ink-Dialoge | Neon · AI Studio | M1 ✅ | Bibel gepusht | 01, 02 |
+| 04 | Art-Bible & Referenzbilder | Neon + Nano Banana Pro · AI Studio | M1 ✅ | Bibel gepusht | 01–03 |
+| 05 | Veo-Mocap-Referenzvideos | Veo · Gemini-App/Flow (du) | M1 ✅ | 04 | 02b, 06, 07, 11 |
+| 06 | Stimmen & Lippensync-Pipeline (Gemini TTS · Google AI Pro) | Hydrogen · Antigravity | M1 | 03 freigegeben ✅ | 02b, 05, 07, 11 |
+| 07 | Umgebung komplett (inkl. 12-Winkel-Audit & Polish) | Carbon · Antigravity + Blender-MCP | M2 ✅ | Gate 02b (M0.5) | 06, 08, 11–13 |
+| 07b | High-Tier `env_high.glb` in `scene.json` aktivieren *(GLB 22,62 MB liegt vor ✅)* | Hydrogen · Antigravity | M2-Sync | 07 ✅ | 06, 08–10 |
+| 08 | Hauptfiguren (100 % Open-Source Master-Pipeline `DEC-014`) | Carbon · Antigravity + Blender-MCP | M3 | 04, Gate 02b (M0.5), DEC-014 | 06, 07b, 11–13 |
+| 09 | Alle weiteren 8 realistischen Personen & Tiere | Carbon · Antigravity + Blender-MCP | M3 | 08 | 11–13 |
+| 10 | Mocap-Retargeting & Animationen | Carbon · Antigravity + Blender-MCP | M3 | 05, 08, 09 | 11–13 |
+| 11 | Engine-Refactor, Rendering, Steuerung | Neon · AI Studio | M4 | 01 | 02b, 05–10 |
+| 12 | Dialoge, Audio-Mix, NPC-Verhalten | Neon · AI Studio | M4 | 11, 03 | 07–10 |
+| 13 | Aufnahme, HQ-Export, Editor, Archiv | Neon · AI Studio | M4 | 11 | 07–10, 12 |
+| 14 | Integration, Demo-Clip & MP4 | Neon · Antigravity | M5 | 06–13 | – |
+| 14b | Gameplay-Video-Audit & Regie-Polish | Neon · AI Studio / Antigravity | M5.5 | 14 | – |
+| 15 | Review & Tests (nach jedem Push) | DeepSeek v4.1 Flash · OpenCode | laufend | – | alles |
+| 16 | Deploy, PWA-Präsentationsmodus, Recht | Hydrogen · Antigravity | M6 | 14 | 14b, 17 |
+| 17 | Abschluss-QA auf Geräten | Neon · Antigravity | M6 | 14, 14b, 16 | – |
+
+---
+
+## 01 · Fundament & Repo-Umbau — Neon · Antigravity
+
+```text
+Du arbeitest am Projekt ostern-live.de (Repo: g:\0_Claude\261127_Oster-App-Vorstellung).
+Lies zuerst docs/PROJEKT_BIBEL.md vollständig. Sie ist verbindlich. Arbeite in Meilenstein M0 "Fundament".
+
+Ziel: Das Repo so umbauen, dass mehrere Agenten parallel arbeiten können und später weitere Szenen ergänzt werden – OHNE dass die bestehende App kaputtgeht.
+
+Aufgaben:
+1. git pull --rebase. Lege die Ordnerstruktur aus Bibel §3 an (docs/, content/scenes/hof-am-brunnen/, src/engine, src/game, src/media, src/ui, public/scenes/hof-am-brunnen/, public/shared/, pipeline/). Verschiebe bestehende Assets (innenhof.glb, Audio, HDRI, Demo-MP4) nach public/scenes/hof-am-brunnen/legacy/ bzw. public/shared/ und passe die Pfade im Code an. Bestehende src-Dateien NICHT inhaltlich umbauen (das macht Prompt 11), nur Pfade.
+2. Erstelle src/engine/sceneManifest.ts (TypeScript-Typen exakt nach Bibel §4) + public/scenes/scene.schema.json (JSON-Schema) + eine erste public/scenes/hof-am-brunnen/scene.json, die auf die Legacy-Assets zeigt. Schreibe einen Validator (pipeline/validate_scene.mjs), der scene.json gegen das Schema und gegen die Node-Namen im GLB (Bibel §5) prüft.
+3. Pipeline-Gerüst in pipeline/: optimize_assets.mjs (gltf-transform: dedup, prune, instancing, meshopt, KTX2 UASTC für Normal-/Lightmaps, ETC1S für Albedo, Ausgabe je Qualitätsstufe low/medium/high mit Texturgrößen 512/1K/2K), compile_ink.mjs (inklecate oder inkjs-Compiler → dialog.json), report_budget.mjs (zählt Dreiecke, Draw Calls, Texturspeicher je GLB und vergleicht mit Bibel §6). npm-Skripte dafür anlegen.
+4. Werkzeuge prüfen/installieren (alles auf Laufwerk G:, da C: nur ~9 GB frei hat!): @gltf-transform/cli, KTX-Software (toktx), Rhubarb Lip Sync (Windows-Release nach G:\tools\), inklecate. Außerdem in Blender 5.3 die echte MPFB2-Extension installieren (aktuell fehlt die Extension in Blender 5.3 – es liegen nur rohe .obj/.target-Dateien im Repo!) und deren Asset-/User-Data-Pfad zwingend auf G:\tools\mpfb2_data konfigurieren (inkl. CC0-Skin/Eyes/Hair/Clothes-Packs auf G:\). Setze Blenders Temp-Verzeichnis auf G:\tmp\blender. Dokumentiere alle Versionen und Pfade in pipeline/TOOLS.md.
+5. Lege docs/DECISIONS.md (Entscheidungslog, erste Einträge = Interview-Entscheidungen aus der Bibel), docs/CREDITS.md (Inventur ALLER bisher genutzten Fremd-Assets mit Quelle und Lizenz – prüfe blender/mh_cc0_packs, Poly Haven, Draco usw.) und docs/gates/README.md (Ablauf der Qualitäts-Gates) an.
+6. Backup: Schreibe docs/BACKUP.md mit Anleitung, den Ordner blender/ per Google Drive für Desktop zu sichern (der Projektleiter hat 2 TB im AI-Pro-Abo), und prüfe, ob Google Drive für Desktop installiert ist.
+7. Füge devDependencies hinzu, die später gebraucht werden: vitest, @gltf-transform/core/extensions/functions, und richte "npm run test" ein (ein Dummy-Test reicht).
+8. Verifikation: npm run lint, npm run build, App starten und per Playwright einen Screenshot 390x844 und 1280x720 erstellen – die App muss genauso funktionieren wie vorher. Screenshots nach docs/gates/M0/.
+9. Committe thematisch getrennt (Präfixe laut Bibel) und pushe auf main.
+
+Abschlussbericht: neue Struktur (Baum), installierte Tools mit Versionen, offene Lizenzfragen aus der Inventur, nächste Schritte.
+```
+
+## 02 · Look-Spike — Carbon · Antigravity + Blender-MCP
+
+```text
+Du bist 3D-Artist für ostern-live.de. Lies zuerst docs/PROJEKT_BIBEL.md (verbindlich) und sieh dir Konzeptbild.jpg genau an.
+Nutze aktiv das Blender-MCP (get_addon_status, get_scene_info, execute_blender_code, look, search_assets, import_asset). Prüfe nach jedem größeren Schritt mit look und vergleiche mit dem Konzeptbild. Meilenstein M0 "Look-Spike".
+
+Ziel: EINEN kleinen Ausschnitt des Hofs in finaler Qualität bauen, um zu beweisen, dass der Look des Konzeptbilds im Mobile-Browser erreichbar ist. Breite statt Tiefe ist hier verboten – lieber klein und perfekt.
+
+Umfang des Spikes (in neuer Datei blender/hof-am-brunnen_master.blend, Collections: ENV, PROPS, NPC, HELPERS):
+1. Rechte Vordergrund-Ecke des Konzeptbilds: ca. 6x6 m Boden (gestampfte, staubige Erde mit Steinchen), ein Hausfassaden-Abschnitt aus hellem, grau-beigem Kalkstein-Quadermauerwerk mit Holzsturz, Tür, kleinem vergittertem Fenster und Holzvordach; der steinerne Wassertrog (WaterTrough) mit Wasserfläche und dem umgekippten Tonkrug (PROP_SpilledPitcher) auf dem Rand; zwei Körbe.
+2. Materialien: echte PBR-Texturen (Poly Haven/ambientCG, min_size_m >= 2 für Wände/Boden). Keine sichtbare Kachelung: Variation über Vertex-Colors/Noise-Masken, Schmutz am Mauerfuß, Kantenabnutzung. Farbwerte NEUTRAL (kein Gelb-Orange). Ziel-Albedo Kalkstein ca. sRGB #B8B0A2 bis #CFC8BA.
+3. Licht: neutrales Frühlings-HDRI (Poly Haven, klarer Himmel) + Sonne passend zum Schattenwurf im Konzeptbild. AgX/neutral, kein Grading, kein Nebel, keine God Rays.
+4. Lightmap: zweite UV-Map (UV1, überlappungsfrei, Margin) auf allen ENV-Objekten, Cycles-Bake (Diffuse direkt+indirekt+AO kombiniert) in 2K und 1K. GTX 1070: CUDA/OptiX aktivieren, Denoiser an.
+5. Einen Heldenkopf-Test: NPC_Messenger als MPFB2-Büste (nur Kopf/Schultern mit Kopftuch) mit verbesserter Haut (Albedo/Normal/Roughness), Augen mit Glanz, Wimpern/Brauen als Haarkarten – um zu prüfen, ob MPFB2 in Nahaufnahme trägt.
+6. Export: ENV + Props als GLB (Lightmap-Texturen separat in public/scenes/hof-am-brunnen/spike/lightmaps/), danach durch pipeline/optimize_assets.mjs. Kopf als separates GLB.
+7. Baue einen minimalen Viewer unter tools/spike-viewer/ (eigene index.html + main.ts, Three.js WebGPURenderer mit WebGL2-Fallback, ausschließlich NodeMaterial/TSL statt GLSL-ShaderMaterial, Lightmaps auf uv1, Sonne+Light-Probe für den Kopf, Kamera auf 1,62 m mit Blick wie im Konzeptbild). Teste darin zusätzlich das Kopieren des gerenderten Bildes auf einen 720x1280-2D-Compositing-Canvas + captureStream(), damit die Kompatibilität für die spätere Live-Aufnahme bewiesen ist. NICHT in src/ arbeiten.
+8. Screenshots: (a) Blender look in Kamera-Ansicht, (b) Viewer per Playwright 390x844, (c) Viewer 1280x720, (d) Kopf-Nahaufnahme im Viewer. Lege sie zusammen mit einem Ausschnitt des Konzeptbilds als Vergleichsbild nach docs/gates/M0-lookspike/. Miss Dreiecke, Draw Calls, Dateigrößen (pipeline/report_budget.mjs).
+9. Committe Viewer, GLBs und Gate-Dateien (nicht die .blend) und pushe.
+
+Abschlussbericht: Vergleichsbilder, was bereits Konzeptbild-Niveau hat, was nicht, und eine ehrliche Einschätzung, ob MPFB2 für Nahaufnahmen reicht (inkl. Vorschlag für Plan B).
+```
+
+## 02b · M0.5 Korrektur-Spike (Look-Parität, Master-Figur & echtes WebGPU) — Carbon · Antigravity + Blender-MCP
+
+```text
+Du bist 3D-Artist & Technical Artist für ostern-live.de. Lies zuerst docs/PROJEKT_BIBEL.md (§6, §7, §8), docs/DECISIONS.md (DEC-012, DEC-013), docs/ART_BIBLE.md, docs/gates/M0-lookspike/README.md und sieh dir Konzeptbild.jpg sowie docs/art/refs/characters/npc_messenger_* genau an. git pull --rebase.
+Meilenstein M0.5 "Korrektur-Spike": Alle im M0-Audit festgestellten Lücken zum Konzeptbild-Niveau an dem bestehenden 6x6-m-Ausschnitt und an EINER realistischen Master-Figur (NPC_Messenger) schließen, BEVOR der volle Hof (07) und alle 10 Personen (08/09) gebaut werden.
+
+Teil A – Hof-Ausschnitt auf echtes Konzeptbild-Niveau heben (in blender/hof-am-brunnen_master.blend):
+1. Mauerwerk & Lehmputz: Brich das zu gleichmäßige „Ziegelraster“ auf – unregelmäßigere Steinkanten/Fugenbreiten plus fließend überlappende, verwitterte Lehmputz-Inseln (#AE9E8B) gemäß Art-Bible §2.2, sodass Stein und Putz organisch ineinander übergehen.
+2. Lesbarer Türinnenraum: Kein absolutes #000000-Loch – abgedunkelter, aber durch schwachen Bounce lesbarer Innenraum mit erkennbarer Holzbohlentür/Rahmenstruktur.
+3. Trogwasser & Wasserstrahl: Backe eine kleine lokale Umgebungs-CubeMap/Reflection-Probe direkt über ENV_WaterTrough (für klare Spiegelung von hellem Himmel #E4ECF2 vs. dunkler Kalksteinwand im mineralisch-dunklen Trogwasser #404746). Ersetze PROP_WaterStream durch einen transparent-glänzenden Alpha-/Refraktions-Wasserstrahl mit feinem Spritzwasser-Glanz am Auftreffpunkt sowie einer dunklen, feucht glänzenden Nässe-Laufspur außen am Trogrand und am Boden.
+4. Props, Objekt-AO & Alltags-Unordnung: Backe eine eigene Objekt-AO-Map (occlusionTexture auf UV0) für PROP_SpilledPitcher und PROP_Basket_1..2; überarbeite die Körbe zu warmem, geflochtenem Stroh mit leicht ausgefransten Rändern; ergänze lose Strohhalme, kleine Holzspäne, Staubübergänge am Mauerfuß und dezente Unordnung nach Konzeptbild.jpg.
+5. Lightmaps nach den Geometrie-Updates sauber neu backen (UV1, 2K/1K/512 KTX2 UASTC).
+
+Teil B – Erste realistische Master-Figur (NPC_Messenger nach DEC-012 Option A, 0 € & GitHub-kompatibel):
+WICHTIG (Lizenz-Schutz!): Nutze KEINE Non-Commercial-Assets (kein 3DScanStore Free, kein FLAME-NC/MICA/HRN mit InsightFace-NC, kein Meshy/Tripo Free) und KEINE MetaHuman-/CC4-GLBs im öffentlichen Git. Alle neuen Fremd-Assets mit Quelle & Lizenz in docs/CREDITS.md eintragen.
+1. Topologie & Kopf-UV: Baue eine saubere, wiederverwendbare Master-Kopf- & Oberkörper-Basis auf Basis der offiziellen Blender Studio Human Base Meshes (CC0) ODER eines geprüften Sketchfab-CC0/CC-BY-Kopfes (via search_assets). Dedizierte 1:1-Kopf-UV-Insel (volle 2K-Auflösung nur für Kopf/Hals – ca. 5x schärfer als MPFB2-Standard). Optional: kostenloser 3D-Formtransfer (Shrinkwrap/Morph) aus einer Open-Weights-KI-Vorlage (Hunyuan3D 2.1 / TRELLIS) anhand von docs/art/refs/characters/npc_messenger_face_front.jpg + 3quarter.jpg auf das topologie-identische Master-Mesh.
+2. Gesicht, Augen & Mund: Asymmetrische levantinische Anatomie nach Referenzblatt, CC0-Hautporen-/Fältchen-Normals, natürliche Haut-Farbzonen (keine glatte Plastik-Haut), ausmodellierte Lidkante + Tränenkarunkel, dunkle obere Lid-Occlusion-Karte (eliminiert „glühende Puppenaugen“), dunkelbraune Iris + feuchte Cornea (IOR 1.376), abgedunkelte warme Mundhöhle mit natürlichen Zähnen (kein Blaugrau!).
+3. Haare & Kleidung (Konzeptbild-Treue!): Sichtbarer dunkelbrauner Haaransatz/Scheitel (Haarkarten mit Alpha) + feine Leinen-Innenhaube unter einem mehrlagig drapierten, per Cloth-Sim gefalteten Kopftuch + Überwurf + Tunika mit grober Leinen-/Woll-Webstruktur-PBR (docs/art/refs/fabrics/ als Vorlage), Falten-AO und Staub am Saum – kein glatter Plastik-Helm!
+4. Einheitliches Master-Skelett + alle 16 Rhubarb-/ARKit-Shapekeys (viseme_A..H, viseme_X, eyeBlink_L/R, browInnerUp, browDown, mouthSmile, mouthFrown, jawOpen). Export über pipeline/optimize_assets.mjs (Shapekeys & metallicRoughness-UASTC prüfen!) nach public/scenes/hof-am-brunnen/spike/messenger_master_{low,med,high}.glb (LOD0 <= 32k Tris).
+
+Teil C – Spike-Viewer & echte WebGPU-/Mess-Korrekturen (in tools/spike-viewer/):
+1. TSL-Trogwasser an die gebackene lokale Reflection-Probe anbinden + transparenter Glanz-Wasserstrahl.
+2. Dedizierter lokaler 1024x1024 Echtzeit-Sonnenschatten-Frustum (3-4 m Radius um NPC_Messenger) aktivieren, sodass Kopftuchkante, Nase, Augenhöhlen und Oberlippe in Echtzeit echte Schatten werfen; gebackene occlusionTexture auf Props und Gesicht im TSL-Material auswerten.
+3. Messfehler aus M0 beheben:
+   - Echten Hardware-WebGPU-Prüflauf in capture_gate.mjs ausführen (Playwright channel "chrome" mit GPU/WebGPU-Flags, Backend == "WebGPU" im Protokoll nachweisen) PLUS separaten ?backend=webgl2-Fallback-Check.
+   - Korrekten DrawCall-Zähler ausgeben (nicht fehlerhafte "2").
+   - mediaRecorderBytes > 0 in JEDEM Viewport-Lauf (auch mobile_390x844) sicherstellen.
+4. Git-Hygiene & Gate M0.5: Prüfe, dass ALLE Tiers (env_low.glb, env_med.glb, env_high.glb, messenger_master_*.glb, Lightmaps) unter 25 MB sauber im Repo liegen. Lege Vergleichsbilder (Konzeptbild vs. Cycles vs. WebGPU-Viewer Hof & Nahaufnahme 390x844/1280x720), budget_report.json, runtime_metrics.json und README.md mit ausschließlich relativen Repo-Pfaden nach docs/gates/M0.5-korrekturspike/. Commit "assets:" + push.
+
+Abschlussbericht: Direktvergleiche M0 vs. M0.5 vs. Konzeptbild, Hardware-WebGPU-Nachweis, Budgets und klares Go/No-Go-Urteil für Option A (falls Option A im Close-up < 1,2 m wider Erwarten noch nicht Konzeptbild-Niveau erreicht, explizit den Wechsel auf Fallback Option B / CC4-Abo vor M3 empfehlen).
+```
+
+## 03 · Drehbuch & Ink-Dialoge — Neon · AI Studio
+
+```text
+Du bist Autor und Narrative Designer für ostern-live.de. Lies im verbundenen GitHub-Repo docs/PROJEKT_BIBEL.md (§1, §9) und sieh dir Konzeptbild.jpg an. Lies außerdem src/data/dialogues.ts (bisheriger Prototyp, nur als Ausgangspunkt).
+
+Szene: Ein gewöhnlicher Jerusalemer Wohnhof am Morgen des ersten Tages nach dem Sabbat (Ostermorgen, ca. 08:14 Uhr). Biblische Grundlage: Mk 16,1-8; Mt 28,1-10; Lk 24,1-12; Joh 20,1-18. Der Spieler ist ein Fremder mit einem "seltsamen Gerät" (Smartphone), der eine Story filmt.
+
+Figuren: NPC_Messenger (Frau, atemlos vom Grab zurück), NPC_Listener (Mann in Arbeitskleidung, erstarrt, sein Krug läuft aus), NPC_Well_1..3 (Nachbarinnen am Brunnen, beiläufig, lachen, reden über Preise/Alltag), NPC_Carpenter (Handwerker, brummig-pragmatisch, muss eine Tür fertigstellen), NPC_Grain (Frau sortiert Getreide), NPC_Passerby_1..3 (Gesprächsfetzen im Vorbeigehen).
+
+Aufgaben:
+1. Schlage zuerst ZWEI Varianten für die Identität der Botin vor (z. B. eine der Frauen vom Grab wie Johanna oder Maria, Mutter des Jakobus – oder eine Nachbarin, die es gerade von ihnen gehört hat) und für den Mann (Verwandter, Nachbar, Jünger-Umfeld). Begründe kurz biblisch/dramaturgisch. Markiere deine Empfehlung.
+2. Schreibe content/scenes/hof-am-brunnen/drehbuch.md: Situation, Figurenprofile (Alter, Sprechweise, innere Lage), Raumplan der Gespräche, alle Zeilen.
+   - Ton: dokumentarisch, nicht predigthaft, keine pathetischen Formulierungen, glaubwürdiges heutiges Deutsch mit leichtem historischen Kolorit (keine Anachronismen, keine Bibelzitate in Lutherdeutsch). Der Kontrast entsteht durch Alltag vs. Stillstand.
+   - Lauschen (passiv): je Zone 3-5 kurze Loops/Gesprächsfetzen (Brunnen, Werkbank, Getreide, Passanten, Trog).
+   - Kamera-Reaktion + Charisma: jede ansprechbare Figur reagiert individuell auf das Gerät; der Spieler hat je 2-3 charmante/empathische Antwortoptionen; KEINE Sackgasse, KEINE Abweisung. Am Trog: Botin ("Glaubst du mir wenigstens? Alle anderen laufen einfach vorbei…"), Mann ("Lass ihn laufen. Heute Morgen war mir das noch wichtig. Jetzt nicht mehr."). Diese Kernzeilen dürfen sprachlich verbessert, aber nicht im Sinn verändert werden.
+   - Länge: Gesamtumfang 35-45 Sprachzeilen, einzelne Zeilen max. ~12 Sekunden.
+3. Schreibe content/scenes/hof-am-brunnen/dialog.ink (gültiges Ink, Tags pro Zeile exakt nach Bibel §9: speaker, audio, anim, look, emotion). Audio-IDs nach Schema <speaker>_<kontext>_<nn>.
+4. Schreibe content/scenes/hof-am-brunnen/regie_tts.json: pro Audio-ID {id, speaker, text, regie (deutsche Regieanweisung für Gemini-TTS, z. B. "atemlos, gehetzt, mit kurzen Pausen, Stimme bricht am Ende leicht"), tags (z. B. [sigh], [short pause]), zielDauerSek}. Plus pro Sprecher ein Stimmprofil (Alter, Klangfarbe, Tempo) und je 3 passende Gemini-TTS-Stimmen als Casting-Kandidaten.
+5. Schreibe content/scenes/hof-am-brunnen/demo_timeline.md: der 22-Sekunden-Demo-Clip (0-7 s Brunnen/Handwerker, 7-15 s Botin in die Kamera, 15-22 s Mann + auslaufender Krug + Einblendung "Die Welt dreht sich weiter. Für manche steht sie still. · ostern-live.de") mit sekundengenauer Zuordnung von Zeilen, Kamerazielen (POI_*) und Stickern.
+6. Erstelle docs/reviews/drehbuch_pruefliste.md mit Fragen für die theologische Prüfung (wo wurde interpretiert, wo biblisch belegt).
+Committe alles auf main mit Präfix "content:". Ändere keine Dateien außerhalb von content/ und docs/reviews/.
+```
+
+> [!NOTE]
+> Nach Prompt 03: Drehbuch lesen, ggf. mit Pastor/Theologe prüfen, Varianten wählen, Korrekturen direkt im AI-Studio-Chat geben. **Erst nach Freigabe** Prompt 06 starten.
+
+## 04 · Art-Bible & Referenzbilder — Neon + Nano Banana Pro · AI Studio
+
+```text
+Du bist Art Director für ostern-live.de. Lies im Repo docs/PROJEKT_BIBEL.md (§1, §8) und sieh dir Konzeptbild.jpg an.
+
+Teil A – schreibe docs/ART_BIBLE.md:
+1. Farbpalette mit Hex-Werten (Kalkstein hell/verschattet, Lehmputz, Holz alt/neu, Erde trocken/feucht, Terrakotta, Leinen ungefärbt, Wolle grau/braun, gedecktes Indigo, Rost) – neutral, NICHT gelb-orange.
+2. Materialregeln (Rauheit, Abnutzung, Schmutzverteilung, Staub), Architektur-Regeln (Steinformate, Fugen, Fensteröffnungen ohne Glas, Dachkonstruktion, Vordächer, Außentreppen), historische Kleidungsregeln für Judäa im 1. Jh. (Tunika, Mantel/Himation, Gürtel, Kopftuch, Sandalen; Farben; was verboten ist).
+3. Figurenkarten für alle 10 Figuren (NPC_Messenger, NPC_Listener, NPC_Well_1..3, NPC_Carpenter, NPC_Grain, NPC_Passerby_1..3): Alter, Körperbau, Gesicht, Haut, Haare/Bart, Kleidung mit Farben, Requisiten, Haltung. Orientiere dich an den Figuren im Konzeptbild.
+4. Kamera-Look-Regeln (Brennweite ~26 mm Smartphone-Äquivalent, Augenhöhe 1,62 m, keine Kino-Effekte).
+
+Teil B – Bildprompts für Nano Banana Pro (englisch) in docs/art/image_prompts.md und generiere sie direkt, soweit möglich:
+1. Pro Figur ein Character-Reference-Sheet: front, side, back view, full body, relaxed A-pose, neutral flat studio lighting, plain light-grey background, photorealistic, historically accurate 1st century Judean clothing, consistent face across views. Plus je eine Gesichts-Nahaufnahme frontal und 3/4 (für die Hauptfiguren besonders sorgfältig).
+2. Stoffmuster (tileable, top-down, flat light): grobes ungefärbtes Leinen, grobe graue Wolle, verblasstes Indigo-Leinen, Wollmantel braun – je mit sichtbarer Webstruktur.
+3. Prop-Referenzen: Tonkrug/Amphoren-Typen Judäa 1. Jh., Getreidekörbe, Zimmermannswerkzeug 1. Jh., Brunnen mit Holzgestell.
+Speichere die Bilder komprimiert (JPG, max. 1600 px, < 800 KB) unter docs/art/refs/<kategorie>/ mit sprechenden Dateinamen. Falls die AI-Studio-Codeumgebung keine generierten Binärbilder direkt ins Repo schreiben kann, lege zusätzlich ein kleines Skript pipeline/generate_refs.mjs (@google/genai, liest GEMINI_API_KEY aus .env und erzeugt alle Bilder aus docs/art/image_prompts.md automatisch) an, damit Hydrogen es lokal mit einem Befehl ausführen kann. Notiere in docs/CREDITS.md, dass die Referenzen mit Nano Banana Pro (SynthID) erzeugt wurden und nur als Vorlage dienen.
+Committe mit Präfix "docs:". Ändere nichts in src/ oder public/.
+```
+
+## 05 · Veo-Referenzvideos für Mocap — du selbst · Gemini-App / Flow
+
+Für jede Bewegung einen einzelnen Clip erzeugen (Veo 3.1, 8 s, 16:9, **ohne** Kamerabewegung; **1 Clip = 1 Datei**). Ablage: `mocap_src/<clipname>.mp4` direkt im Repository (720p-Clips à ~8–10 s sind jeweils nur ~1,7–2,5 MB groß, liegen weit unter dem 25-MB-Git-Limit und außerhalb von `public/`, sodass sie nicht im Web-Build landen).
+
+> [!NOTE]
+> **Kleidungsregel (`DEC-015`):** Alle Prompts nutzen **kurze, sehr figurbetonte Sportkleidung** (eng anliegendes dunkelgraues Kurzarm-Shirt + enge kurze Shorts bis Mitte Oberschenkel, barfuß), damit Rokoko Vision / GVHMR Schultern, Ellbogen, Hüften, Knie und Knöchel ohne Stoffverdeckung sauber tracken können (die Kleidung aus dem Video landet nicht im 3D-Modell). Die bereits abgenommenen stehenden Clips 01–03 bleiben unverändert gültig.
+
+Gemeinsamer Prompt-Rahmen (für alle offenen Clips):
+
+```text
+Static locked-off tripod camera, no camera movement, no cuts. Full body of a single person always fully in frame from head to feet, 3/4 front view, plain evenly lit light-grey studio background, flat neutral lighting, realistic natural human motion at real-time speed, wearing a plain tight form-fitting dark-grey short-sleeve compression shirt and tight mid-thigh athletic shorts, barefoot, so shoulders, elbows, wrists, hips, knees, and ankles are clearly readable. 8 seconds. ACTION: <AKTION>
+```
+
+| # | Clipname | Status | `<AKTION>` |
+|---|---|---|---|
+| 01 | `messenger_talk_urgent_01` | ✅ `mocap_src/` *(9,5 s, getrennt aus 20-s-Take bei 00:09,5)* | A breathless woman who has just run home tells someone in front of her something overwhelming; she gestures with both open hands, shifts her weight, touches her chest, looks at the listener urgently. |
+| 02 | `messenger_talk_urgent_02` | ✅ `mocap_src/` *(10,5 s, getrennt aus 20-s-Take ab 00:09,5)* | A woman, calmer but trembling with emotion, explaining with small hand gestures, briefly covering her mouth, then reaching out with one hand. |
+| 03 | `messenger_turn_to_camera` | ✅ `mocap_src/` *(10,0 s, abgenommen)* | A woman talking to someone on her left turns her head and upper body toward the camera, as if noticing an onlooker, then speaks directly to the camera with pleading open hands. |
+| 04 | `listener_frozen_breath` | ✅ `mocap_src/` *(10,0 s, abgenommen)* | A man stands completely still, frozen in shock, arms hanging, only breathing visibly, tiny weight shift, blinking. |
+| 05 | `listener_look_down_up` | ✅ `mocap_src/` *(10,0 s, abgenommen)* | A man standing completely still slowly looks down to his right at the ground, pauses, then slowly raises his head and looks calmly straight into the camera. |
+| 06 | `carpenter_plane_loop` | ✅ `mocap_src/` *(10,0 s, abgenommen)* | A man at waist height pushes a wooden hand plane along a board with both hands in repeated strokes, leaning into each stroke (imagine the board on an invisible workbench, no apron). |
+| 07 | `carpenter_look_up_skeptical` | ✅ `mocap_src/` *(8,0 s, abgenommen)* | A man pauses pushing a wooden hand plane at waist height, looks up skeptically at the camera, says something gruffly, then nods and resumes planing (no apron). |
+| 08 | `well_draw_water` | ✅ `mocap_src/` *(10,0 s, abgenommen)* | A woman pulls a rope hand over hand to lift a bucket from a well in front of her, then tips the bucket into a clay jar. |
+| 09 | `well_chat_laugh` | ✅ `mocap_src/` *(10,0 s, abgenommen)* | Two-sided casual chat: a woman standing with a clay jar on her hip talks animatedly to someone beside her and laughs heartily, head tilting back. |
+| 10 | `grain_sort_loop` | ✅ `mocap_src/` *(10,0 s, abgenommen)* | A woman kneeling on the ground sorts grain from a basket in front of her with both hands, picking out small stones. |
+| 11 | `passerby_walk` | ✅ `mocap_src/` *(10,0 s, abgenommen)* | A man walks at a relaxed everyday pace from left to right across the frame and back, carrying nothing. |
+| 12 | `passerby_walk_basket` | ✅ `mocap_src/` *(10,0 s, abgenommen)* | A woman walks across the frame carrying a basket on her head, steadying it with one hand. |
+
+> [!TIP]
+> Pro Clip 2–3 Varianten erzeugen und den mit den saubersten Füßen/Händen behalten. Clips mit Schnitt oder Kamerafahrt verwerfen. Falls zwei Aktionen in einem langen Veo-Take landen, immer vorab frame-genau am Ruhepunkt in Einzeldateien (`1 Clip = 1 Datei`) aufteilen (`DEC-015`).
+
+## 06 · Stimmen & Lippensync-Pipeline (Gemini TTS · Google AI Pro) — Hydrogen · Antigravity
+
+> [!NOTE]
+> **Status:** Drehbuch (`content/scenes/hof-am-brunnen/drehbuch.md`, `dialog.ink`, `regie_tts.json` + Anmerkungen in `docs/reviews/drehbuch_pruefliste.md`) ist **freigegeben (Variante A, 2026-12-14)**. Stimmen werden **ausschließlich über Google Gemini TTS (Google-AI-Pro-Abo / Google AI Studio, 0 € Zusatzkosten – kein ElevenLabs)** erstellt.
+
+```text
+Projekt ostern-live.de (g:\0_Claude\261127_Oster-App-Vorstellung). Lies docs/PROJEKT_BIBEL.md (§5, §9), docs/reviews/drehbuch_pruefliste.md (inkl. aller Anmerkungen), pipeline/TOOLS.md sowie den Projekt-Skill .agents/skills/ostern-live-pipeline-guard/SKILL.md. git pull --rebase (falls lokale Änderungen in drehbuch_pruefliste.md blockieren, nur diese Datei sauber stashen/poppen, niemals verwerfen).
+Eingaben: content/scenes/hof-am-brunnen/drehbuch.md, regie_tts.json (freigegeben, Variante A) und dialog.ink.
+Der Gemini-API-Key aus dem Google-AI-Pro-/AI-Studio-Konto liegt in .env als GEMINI_API_KEY (NIE committen, NIE ausgeben). Kein ElevenLabs, keine Fremd-Abos.
+
+1. Prüfe zuerst, ob in drehbuch.md oder docs/reviews/drehbuch_pruefliste.md noch letzte Zeilen-Anmerkungen stehen, und synchronisiere diese ggf. vor dem Generieren sauber in dialog.ink und regie_tts.json.
+2. Schreibe pipeline/generate_voices.py (ersetzt das alte scripts/generate_voices.py):
+   - Nutzt die Gemini-API (`google-genai` SDK, `apiVersion="v1beta"`) mit **Gemini TTS** (`gemini-3.8-flash-tts` als Primärmodell für ausdrucksstarke Rollen/Regie via `speechMetadata` + `speechConfig`, Fallback `gemini-3.8-flash-lite-tts` bzw. `gemini-2.5-pro-preview-tts` / `gemini-2.5-flash-preview-tts` bei Quota-/Rate-Limit mit exponentiellem Backoff-Retry).
+   - Hinweis zum Rückgabeformat: Unary `generateContent` liefert bei Gemini 3.8 TTS eine fertige 24-kHz-Mono-WAV-Datei (`audio/wav`); bei älteren 2.5-TTS-Modellen ggf. rohes PCM (`audio/L16`) automatisch anhand des `mime_type` erkennen und korrekt speichern.
+   - Pro Zeile: Stimme des Sprechers + Regieanweisung + Inline-Tags aus regie_tts.json. Natürliches, dokumentarisches Deutsch ohne Theaterpathos.
+   - Modus --casting: erzeugt für jeden Sprecher mit seiner ersten Zeile alle 3 Kandidatenstimmen nach pipeline/out/casting/ und STOPPT. (Der Projektleiter wählt dann die Stimmen; Ergebnis in content/scenes/hof-am-brunnen/casting.json.)
+   - Modus normal: alle 42 Zeilen mit den gewählten Stimmen; 2 Takes pro Zeile in pipeline/out/takes/, automatische Wahl des Takes, dessen Dauer näher an zielDauerSek liegt; Override per casting.json möglich.
+3. Nachbearbeitung per ffmpeg: Stille trimmen (max. 120 ms Rand), Loudness-Normalisierung auf -18 LUFS (Dialog), Mono, 48 kHz, KEIN künstlicher Hall (Raumklang entsteht in der Engine), Export MP3 96 kbit/s nach public/scenes/hof-am-brunnen/audio/voices/<id>.mp3.
+4. Lippensync: pipeline/lipsync.mjs ruft Rhubarb (-r phonetic, mit Dialogtext als --dialogFile) pro Zeile auf und schreibt <id>.lipsync.json (Mundformen A-H, X mit Zeitstempeln).
+5. Erzeuge voices_manifest.json laut Bibel §9 (id, speaker, text, file, duration, emotion, source:"gemini-tts").
+6. pipeline/compile_ink.mjs ausführen → public/scenes/hof-am-brunnen/dialog.json; prüfe, dass jede audio-ID im Ink eine Datei hat und umgekehrt (Fehlerliste).
+7. Ambient: Lege public/scenes/hof-am-brunnen/audio/ambient/ an und schreibe pipeline/AMBIENT_SOURCING.md mit einer konkreten Liste benötigter Sounds (Hofgemurmel ohne verständliche moderne Sprache, Wasserstrahl in Steintrog, Brunnenseil/Eimer, Hühner, Ziege, Hobeln, Klopfen, Schritte auf Erde, Stoff im Wind) und je 2 konkreten Quellen-Links (Freesound CC0 oder Sonniss GDC-Bundle). Downloads, die einen Login erfordern, NICHT umgehen – liste sie für den Projektleiter auf. Bereits heruntergeladene Rohdateien aus pipeline/in/ambient/ zu nahtlosen Loops (Crossfade) schneiden, -24 LUFS, OGG+MP3, ambient_manifest.json erzeugen.
+8. Sobald dialog.json, voices_manifest.json und (optional) ambient_manifest.json fertig sind, in public/scenes/hof-am-brunnen/scene.json verdrahten (`dialog`, `audio.voices`, `audio.ambient`) und `npm run scene:validate` grün prüfen.
+9. Alles in docs/CREDITS.md eintragen. Commit "audio:" und push.
+Bericht: Tabelle aller Zeilen (id, Sprecher, Dauer), Casting-Dateien zum Anhören, offene Ambient-Downloads.
+```
+
+## 07 · Umgebung komplett — Carbon · Antigravity + Blender-MCP
+
+```text
+Du bist 3D-Environment-Artist für ostern-live.de. Lies docs/PROJEKT_BIBEL.md (§6, §7), docs/DECISIONS.md (DEC-013), docs/ART_BIBLE.md, docs/gates/M0.5-korrekturspike/ (freigegebener Look) sowie die Projekt-Skills .agents/skills/ostern-live-pipeline-guard/SKILL.md, .agents/skills/blender-gltf-webgpu-pipeline/SKILL.md und .agents/skills/visual-3d-gate-audit/SKILL.md. Sieh dir Konzeptbild.jpg genau an. git pull --rebase.
+Arbeite in blender/hof-am-brunnen_master.blend weiter (der M0.5-Korrektur-Spike ist der verbindliche Qualitätsmaßstab). Nutze das Blender-MCP aktiv und prüfe nach jedem Schritt mit look gegen das Konzeptbild.
+
+1. Blockout in realen Maßen (Hof ca. 18 x 24 m, Häuser 2-3 Geschosse), Layout exakt wie Konzeptbild: Trog vorne rechts, Brunnen Mitte, Werkbank rechts hinten, Getreide-Ecke links, Amphoren links vorne, Wäscheleinen quer, Durchgänge hinten. **9:16-Startbild-Komposition:** `SPAWN_Player` (1,62 m Augenhöhe, 26 mm) muss so platziert und ausgerichtet sein, dass im allerersten 9:16-Hochkant-Frame der Wassertrog mit Botin, Mann UND dem auslaufenden Tonkrug vollständig und klar lesbar im Bild stehen (kein abgeschnittener Kopf/Trog hinter dem Start-Overlay). Exportiere den Blockout sofort als Greybox (public/scenes/hof-am-brunnen/env_greybox.glb) inkl. NAV_*, COL_*, POI_*, SPAWN_Player, CAM_* und AUDIO_* Empties, damit die App-Entwicklung (Prompt 11) damit testen kann. Commit + push.
+2. Modulares Architektur-Kit (unregelmäßig handbehauene Kalkstein-Wandsegmente mit fließenden Lehmputz-Überzügen #AE9E8B, Ecken, lesbare abgedunkelte Türinnenräume, Fenster ohne Glas mit Holzgittern, Stürze, Treppen, Dachbalken, Vordächer), daraus den Hof bauen. Variation: kein Haus gleicht dem anderen, kein gleichförmiges Ziegelraster.
+3. Materialien laut Art-Bible, keine sichtbare Kachelung, Schmutz/Staub/Abnutzung am Mauerfuß, dunkle feuchte Nässe-Laufspuren an Trog, auslaufendem Krug und Brunnen.
+4. Props laut Konzeptbild und Bibel (Amphoren, Krüge, warm geflochtene Körbe mit ausgefransten Rändern, Säcke, Getreide, Werkbank mit Brettern/Spänen/Werkzeug, Brunnen mit Eimer, Seil, Holzgestell, Hocker, Steine, Pflanzen, lose Strohhalme & Alltags-Kleinkram). Wiederholungen als GPU-Instanzen. Alle beweglichen PROP_* erhalten eine gebackene Objekt-AO-Map (occlusionTexture auf UV0). Wäsche und Vordachplanen per Cloth-Sim, gebacken.
+5. Wasser & Reflection-Probes: Lokale gebackene Umgebungs-Reflection-Probes (CubeMap/PMREM) direkt am Wassertrog und am Brunnen + transparenter Glanz-Wasserstrahl mit Spritzwasser-Highlight (wie in M0.5 bewiesen).
+6. Tiere: realistische geriggte Ziege + Hühner über search_assets (Sketchfab, Lizenz CC0/CC-BY prüfen, keine NC-Assets, in CREDITS eintragen) oder generate_3d nur nach Rückfrage (kann Credits kosten). Einfache Idle-Loops (Goat_Idle, Chicken_Peck).
+7. Licht wie im M0.5-Spike, Lightmaps auf UV1 für alle ENV_*-Objekte, Bakes in 2K/1K/512 (Atlas, über Nacht ok).
+8. Drei Exportstufen (env_low/med/high.glb) über pipeline/optimize_assets.mjs, Budgets aus Bibel §6 mit pipeline/report_budget.mjs einhalten (Medium Env <= 150k Tris). scene.json aktualisieren (inkl. Reflection-Probe-Einträge), pipeline/validate_scene.mjs muss grün sein.
+9. Gate M2 & verpflichtendes 12-Winkel-Audit: 5 feste Blickpunkte (CAM_Gate_1..5, darunter exakt der Blick des Konzeptbilds sowie der exakte 9:16-Startblick von `SPAWN_Player`) als Cycles-Screenshots UND als echte Hardware-WebGPU-Browser-Screenshots (`isFallbackAdapter: false`, plus `?backend=webgl2`-Fallback) über tools/spike-viewer (390x844 + 1280x720) neben dem Konzeptbild in docs/gates/M2/. Zusätzlich vor dem Commit einen 12-Winkel-Audit-Kontaktbogen (`02_audit_12_winkel_uebersicht.png`: 2 Vogelperspektiven + 10 Detailwinkel aller Ecken, Durchgänge, Treppen, Bögen, Props, Wäsche & Tiere) rendern, jeden einzelnen Frame visuell prüfen und Mängel direkt beheben. Budget- & Runtime-Protokolle dazu.
+10. Nur GLBs (strikt < 25.000.000 Bytes dezimal je Datei!), Lightmaps, Probes, scene.json, Gate-Dateien (ausschließlich relative Pfade!) committen (keine .blend, keine .exr, keine Änderungen in src/). Präfix "assets:".
+Bericht mit Vergleichsbildern, Budgets, Liste aller Fremd-Assets.
+```
+
+## 07b · High-Tier `env_high.glb` in `scene.json` aktivieren — Hydrogen · Antigravity
+
+> [!NOTE]
+> `public/scenes/hof-am-brunnen/env_high.glb` (**21,57 MiB / 22,62 MB** < 25 MB Git-Limit, inkl. 12-Winkel-Audit-Fixes) liegt seit Commit `d52e034` bereits im Repo vor. Dieser Kurz-Prompt schaltet lediglich `scene.json` (und den zugehörigen Test) von der Übergangseinstellung `env_med.glb` wieder auf `env_high.glb` um (sobald Prompt 06 `scene.json` nicht parallel bearbeitet).
+
+```text
+Projekt ostern-live.de (g:\0_Claude\261127_Oster-App-Vorstellung). Lies docs/gates/M2/README.md, public/scenes/hof-am-brunnen/scene.json und den Projekt-Skill .agents/skills/ostern-live-pipeline-guard/SKILL.md. git pull --rebase.
+
+Ziel: Das bereits im Repo liegende High-Tier-GLB (`public/scenes/hof-am-brunnen/env_high.glb`, 22,62 MB) in `scene.json` aktivieren.
+1. Prüfe kurz, dass `public/scenes/hof-am-brunnen/env_high.glb` vorhanden und strikt < 25.000.000 Bytes groß ist.
+2. Aktualisiere `public/scenes/hof-am-brunnen/scene.json`:
+   - `environment.tiers.high` → `"env_high.glb"`
+   - alle 4 `ANIMAL_*`-Einträge (`tierAssets.high`) → `"env_high.glb"`
+   - Aktualisiere ggf. `tests/sceneManifestParsing.test.ts` (Erwartung für `tiers.high` zurück auf `env_high.glb`).
+3. Verifikation: `node pipeline/validate_scene.mjs --strict`, `npx vitest run tests/ --exclude tests/e2e/**`, `npm run lint`, `npm run build` müssen grün sein.
+4. Commit "assets: activate M2 env_high.glb in scene.json" und push.

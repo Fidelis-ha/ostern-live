@@ -37,6 +37,7 @@ export class InteractionController {
   private pendingLineQueue: DialogLine[] = [];
   private nextQueuedLineAtSec = Infinity;
   private isInkSession = false;
+  private voicePlaySeq = 0;
 
   constructor(
     private readonly soundscape: CourtyardSoundscape,
@@ -47,6 +48,7 @@ export class InteractionController {
   ) {}
 
   public openInterview(npc: NpcConfig): void {
+    this.voicePlaySeq += 1;
     this.pendingLineQueue = [];
     this.nextQueuedLineAtSec = Infinity;
     this.legacyChoicesMap.clear();
@@ -166,6 +168,7 @@ export class InteractionController {
 
   public closeDialogue(keepCurrentVoiceFading = false): void {
     if (!this.activeDialogue) return;
+    this.voicePlaySeq += 1;
     this.pendingLineQueue = [];
     this.nextQueuedLineAtSec = Infinity;
     this.legacyChoicesMap.clear();
@@ -174,10 +177,9 @@ export class InteractionController {
     this.dialogRuntime.endSession();
     this.soundscape.setInterviewMode(false, null);
     if (!keepCurrentVoiceFading) {
-      this.onLineDirective?.(null);
-    } else {
-      this.onLineDirective?.(null);
+      this.soundscape.stopAllZoneVoices?.();
     }
+    this.onLineDirective?.(null);
     this.onDialogueChange(null);
   }
 
@@ -213,6 +215,7 @@ export class InteractionController {
   }
 
   private playDialogLine(line: DialogLine, fallbackZone: string): void {
+    const seq = ++this.voicePlaySeq;
     this.onLineDirective?.(line);
 
     void this.soundscape
@@ -223,6 +226,9 @@ export class InteractionController {
         fallbackZone,
       })
       .then(({ durationSec }) => {
+        if (seq !== this.voicePlaySeq || !this.activeDialogue) {
+          return;
+        }
         if (this.pendingLineQueue.length > 0) {
           this.nextQueuedLineAtSec = this.clock.now() + Math.max(0.8, durationSec + 0.15);
         }

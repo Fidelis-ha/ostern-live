@@ -31,10 +31,20 @@ export const StoryArchiveModal: React.FC<StoryArchiveModalProps> = ({
   const [progressPct, setProgressPct] = useState(0);
   const [videoSrc, setVideoSrc] = useState<string | null>(null);
   const [videoUnavailable, setVideoUnavailable] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const holdTimerRef = useRef<number | null>(null);
   const wasHoldingRef = useRef(false);
   const dialogRef = useModalA11y({ onClose });
+
+  useEffect(() => {
+    return () => {
+      if (holdTimerRef.current !== null) {
+        clearTimeout(holdTimerRef.current);
+        holdTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const currentStory = stories[currentIndex];
 
@@ -49,6 +59,7 @@ export const StoryArchiveModal: React.FC<StoryArchiveModalProps> = ({
     setProgressPct(0);
     setVideoSrc(null);
     setVideoUnavailable(false);
+    setActionError(null);
 
     const resolveSrc = async () => {
       if (currentStory.blob) {
@@ -108,17 +119,48 @@ export const StoryArchiveModal: React.FC<StoryArchiveModalProps> = ({
 
   const handleDelete = async () => {
     if (currentStory.isDemoStory) return;
-    await deleteUserStory(currentStory.id);
-    await onRefreshStories();
-    setCurrentIndex((i) => Math.max(0, Math.min(stories.length - 2, i)));
+    setActionError(null);
+    try {
+      await deleteUserStory(currentStory.id);
+      await onRefreshStories();
+      setCurrentIndex((i) => Math.max(0, Math.min(stories.length - 2, i)));
+    } catch (err) {
+      console.warn('[StoryArchive] Failed to delete story:', err);
+      setActionError('Die Story konnte nicht gelöscht werden. Bitte versuche es erneut.');
+    }
+  };
+
+  const handleShareWhatsApp = async () => {
+    setActionError(null);
+    try {
+      await exportStoryForWhatsApp(currentStory);
+    } catch (err) {
+      console.warn('[StoryArchive] WhatsApp export failed:', err);
+      setActionError('Der Export für WhatsApp-Status ist leider fehlgeschlagen.');
+    }
   };
 
   const handleTapDown = () => {
     wasHoldingRef.current = false;
+    if (holdTimerRef.current !== null) {
+      clearTimeout(holdTimerRef.current);
+    }
     holdTimerRef.current = window.setTimeout(() => {
+      holdTimerRef.current = null;
       wasHoldingRef.current = true;
       videoRef.current?.pause();
     }, 210);
+  };
+
+  const handleHoldCancel = () => {
+    if (holdTimerRef.current !== null) {
+      clearTimeout(holdTimerRef.current);
+      holdTimerRef.current = null;
+    }
+    if (wasHoldingRef.current) {
+      wasHoldingRef.current = false;
+      void videoRef.current?.play().catch(() => {});
+    }
   };
 
   const handleTapUp = (e: React.PointerEvent<HTMLDivElement>) => {
@@ -127,7 +169,8 @@ export const StoryArchiveModal: React.FC<StoryArchiveModalProps> = ({
       holdTimerRef.current = null;
     }
     if (wasHoldingRef.current) {
-      void videoRef.current?.play();
+      wasHoldingRef.current = false;
+      void videoRef.current?.play().catch(() => {});
       return;
     }
 
@@ -219,6 +262,8 @@ export const StoryArchiveModal: React.FC<StoryArchiveModalProps> = ({
         className="absolute inset-0 z-10"
         onPointerDown={!videoUnavailable ? handleTapDown : undefined}
         onPointerUp={!videoUnavailable ? handleTapUp : undefined}
+        onPointerCancel={!videoUnavailable ? handleHoldCancel : undefined}
+        onPointerLeave={!videoUnavailable ? handleHoldCancel : undefined}
       >
         {videoUnavailable ? (
           <div
@@ -273,11 +318,16 @@ export const StoryArchiveModal: React.FC<StoryArchiveModalProps> = ({
       </div>
 
       {/* Share footer */}
-      <footer className="relative z-20 bg-gradient-to-t from-black/80 to-transparent px-4 pb-[calc(env(safe-area-inset-bottom,0px)+18px)] pt-3">
+      <footer className="relative z-20 space-y-2 bg-gradient-to-t from-black/80 to-transparent px-4 pb-[calc(env(safe-area-inset-bottom,0px)+18px)] pt-3">
+        {actionError ? (
+          <p role="alert" className="text-center text-xs font-medium text-amber-200">
+            {actionError}
+          </p>
+        ) : null}
         {videoSrc && !videoUnavailable ? (
           <button
             type="button"
-            onClick={() => void exportStoryForWhatsApp(currentStory)}
+            onClick={() => void handleShareWhatsApp()}
             className="w-full rounded-xl bg-[#25d366] py-3 text-sm font-bold text-emerald-950 cursor-pointer"
           >
             Für WhatsApp-Status speichern / teilen

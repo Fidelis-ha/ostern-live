@@ -319,6 +319,16 @@ export function parseSceneManifest(raw: unknown): SceneManifest {
         }
       }
     }
+    if (ch.lodAssets !== undefined) {
+      if (!isRecord(ch.lodAssets)) {
+        throw new SceneManifestError(`Character ${ch.id} lodAssets must be an object.`);
+      }
+      for (const lod of ['lod0', 'lod1', 'lod2'] as const) {
+        if (ch.lodAssets[lod] !== undefined) {
+          assertSafeAssetPath(sceneId, ch.lodAssets[lod], `characters.${ch.id}.lodAssets.${lod}`);
+        }
+      }
+    }
     if (!isNonEmptyString(ch.spawn)) {
       throw new SceneManifestError(`Character ${ch.id} requires a non-empty spawn.`);
     }

@@ -9,8 +9,8 @@ Grundlage: [PROJEKT_BIBEL.md](./PROJEKT_BIBEL.md) · Plan: [ostern-live_Konzept.
 >
 > **Projekt-Skills (`.agents/skills/`, automatisch von Antigravity erkannt):** Alle Agenten nutzen die projektspezifischen Skills aus den Learnings von M0, M0.5, M2 und den Code-Reviews:
 > - [`ostern-live-pipeline-guard`](../.agents/skills/ostern-live-pipeline-guard/SKILL.md) — **alle Prompts** (25-MB-Dezimal-Limit, Laufwerk `G:`, Windows-PS-5.1/CLI-Regeln, parallele Git-Hygiene, 100 % OSS-/EU-Lizenz-Firewall)
-> - [`blender-gltf-webgpu-pipeline`](../.agents/skills/blender-gltf-webgpu-pipeline/SKILL.md) — **Carbon (`07`, `08`, `09`, `10`)** (Blender-5.3-MCP/Headless, glTF-`Multiply`-Tint, Tiled-UV0-AO-Falle, PNG-V-Flip, Holz-Längs-UVs, 32-Bit-EXR-Lightmaps, `optimize_assets.mjs`-Reihenfolge)
-> - [`visual-3d-gate-audit`](../.agents/skills/visual-3d-gate-audit/SKILL.md) — **3D- & Video-Gates (`07`, `08`, `09`, `10`, `14`, `14b`)** (12-Winkel-Audit, 1-Figur-Mini-Gate, echtes Hardware-WebGPU `isFallbackAdapter: false`, Board-Sichtprüfung)
+> - [`blender-gltf-webgpu-pipeline`](../.agents/skills/blender-gltf-webgpu-pipeline/SKILL.md) — **Carbon (`07`, `07c`, `08`, `09`, `10`)** (Blender-5.3-MCP/Headless, glTF-`Multiply`-Tint, Tiled-UV0-AO-Falle, PNG-V-Flip, Holz-Längs-UVs, 32-Bit-EXR-Lightmaps, `optimize_assets.mjs`-Reihenfolge)
+> - [`visual-3d-gate-audit`](../.agents/skills/visual-3d-gate-audit/SKILL.md) — **3D- & Video-Gates (`07`, `07c`, `08`, `09`, `10`, `14`, `14b`)** (12-Winkel-Audit, 1-Figur-Mini-Gate, echtes Hardware-WebGPU `isFallbackAdapter: false`, Board-Sichtprüfung)
 > - [`ostern-live-engine-and-review`](../.agents/skills/ostern-live-engine-and-review/SKILL.md) — **Neon & DeepSeek (`11`–`15`, `17`)** (Shared-GLB-Mounting, Look-At, Wall-Slide, GPU-/Audio-Disposal, Voice-Race-Guard, iOS-Safari-Fallstricke, Vitest-only)
 
 | # | Prompt | Modell · Ort | Meilenstein | Voraussetzung | parallel möglich mit |
@@ -24,6 +24,7 @@ Grundlage: [PROJEKT_BIBEL.md](./PROJEKT_BIBEL.md) · Plan: [ostern-live_Konzept.
 | 06 | Stimmen & Lippensync-Pipeline (Gemini TTS · Google AI Pro) | Hydrogen · Antigravity | M1 | 03 freigegeben ✅ | 02b, 05, 07, 11 |
 | 07 | Umgebung komplett (inkl. 12-Winkel-Audit & Polish) | Carbon · Antigravity + Blender-MCP | M2 ✅ | Gate 02b (M0.5) | 06, 08, 11–13 |
 | 07b | High-Tier `env_high.glb` in `scene.json` aktivieren *(GLB 22,62 MB liegt vor ✅)* | Hydrogen · Antigravity | M2-Sync | 07 ✅ | 06, 08–10 |
+| 07c | Historischer Jerusalem-Realismus (1. Jh. n. Chr. / Pessach-Umbau) | Carbon · Antigravity + Blender-MCP | M2-Hist | 07 ✅ | 06, 08–13 |
 | 08 | Hauptfiguren (100 % Open-Source Master-Pipeline `DEC-014`) | Carbon · Antigravity + Blender-MCP | M3 | 04, Gate 02b (M0.5), DEC-014 | 06, 07b, 11–13 |
 | 09 | Alle weiteren 8 realistischen Personen & Tiere | Carbon · Antigravity + Blender-MCP | M3 | 08 | 11–13 |
 | 10 | Mocap-Retargeting & Animationen | Carbon · Antigravity + Blender-MCP | M3 | 05, 08, 09 | 11–13 |
@@ -252,6 +253,85 @@ Ziel: Das bereits im Repo liegende High-Tier-GLB (`public/scenes/hof-am-brunnen/
    - Aktualisiere ggf. `tests/sceneManifestParsing.test.ts` (Erwartung für `tiers.high` zurück auf `env_high.glb`).
 3. Verifikation: `node pipeline/validate_scene.mjs --strict`, `npx vitest run tests/ --exclude tests/e2e/**`, `npm run lint`, `npm run build` müssen grün sein.
 4. Commit "assets: activate M2 env_high.glb in scene.json" und push.
+```
+
+## 07c · Historischer Jerusalem-Realismus (1. Jh. n. Chr. / Pessach-Umbau) — Carbon · Antigravity + Blender-MCP
+
+> [!NOTE]
+> **Bewusste Loslösung vom `Konzeptbild.jpg`:** Dieser Auftrag hebt die 3D-Umgebung (`hof-am-brunnen`) vom generischen 19.-Jh.-Orient-/Bibelfilm-Look des Konzeptbilds auf **archäologisch fundierten Realismus des herodianischen Jerusalem zur Pessach-Zeit (~30/33 n. Chr., April / Nisan)**. Die zuvor identifizierten rein technischen Grafik-/Shader-/Animations-Bugs werden hier bewusst ausgeklammert und separat behandelt.
+
+```text
+Du bist 3D-Environment-Artist & Historischer Berater für ostern-live.de (Repo: g:\0_Claude\261127_Oster-App-Vorstellung).
+Lies zuerst docs/PROJEKT_BIBEL.md (§1, §5, §6), docs/DECISIONS.md, public/scenes/hof-am-brunnen/scene.json sowie die Projekt-Skills .agents/skills/ostern-live-pipeline-guard/SKILL.md, .agents/skills/blender-gltf-webgpu-pipeline/SKILL.md und .agents/skills/visual-3d-gate-audit/SKILL.md. git pull --rebase.
+Arbeite in blender/hof-am-brunnen_master.blend (nutze das Blender-MCP aktiv und prüfe jeden größeren Umbau mit look aus mehreren Hof-Perspektiven).
+
+Ziel & Leitbild:
+Baue das Stadtbild und die Ausstattung des Hofes so um, dass die Szene archäologisch und historisch möglichst exakt einem echten Wohn-Innenhof (Chatzer / Insula) im Jerusalem des 1. Jahrhunderts n. Chr. unmittelbar zur Pessach-Woche (April / Frühling) entspricht. Trenne dich dafür bewusst von den historischen Klischees aus Konzeptbild.jpg (europäischer Ziehbrunnen, Druckwasserleitung, Ruinen-Putz, 19.-Jh.-Wäscheleine, Sandboden, moderne Hobelbank). Technische/Engine-Grafikfehler aus separaten Audits bleiben in diesem Auftrag außen vor – Fokus ist zu 100 % historische & städtebauliche Authentizität.
+
+Wichtige Vorbedingung (Kompatibilität & Entscheidungslog):
+- Dokumentiere alle bewussten Abweichungen von PROJEKT_BIBEL.md §1 / Konzeptbild.jpg zuerst kurz als neuen Eintrag in docs/DECISIONS.md (z. B. DEC-016: "Historische Jerusalem-Authentizität 1. Jh.").
+- Erhalte alle erforderlichen Engine-Knoten und POIs (SPAWN_Player, NAV_*, COL_*, POI_*, CAM_*, AUDIO_*) sowie die Erzähl-Logik des Drehbuchs (Botin & Mann am auslaufenden Tonkrug, Frauen beim Wasserschöpfen, Handwerker, Getreide-Ecke), damit scene.json, Dialoge, Audio-Zonen und Navigation ohne Bruch weiterfunktionieren.
+
+Aufgaben (alle 9 Bereiche vollständig umsetzen):
+
+1. Unterirdische Regenwasser-Zisterne (Bor) statt europäischem Ziehbrunnen (ENV_CourtyardWell, ENV_WellTimber, PROP_WellBucket, PROP_WellRope):
+   - Jerusalem liegt auf einem trockenen Kalksteinrücken (~750 m Höhe) ohne flaches Grundwasser; Wohnhöfe besaßen keine mittelalterlich-europäischen Brunnentürme mit Holzgalgen und Seilrolle.
+   - Entferne das hohe gezimmerte Holzgestell samt Umlenkrolle und den hohen Brunnenturm.
+   - Modelliere stattdessen einen authentischen, aus einem massiven hellen Kalksteinblock gehauenen niedrigen Zisternenhals (Chulia, ca. 35–55 cm hoch, mit abgerundetem Rand und eingearbeiteten Seil-Schleifrillen im Stein) über einer dunklen, unterirdischen Fels-Zisterne (Node-Namen ENV_CourtyardWell und PROP_CourtyardWell_Water für Engine-Kompatibilität beibehalten).
+   - Platziere seitlich daneben eine flache, passgenaue steinerne Abdeckplatte sowie eine kleine, in den Boden eingelassene Zulauf-Absetzmulde aus Stein.
+   - Ersetze den geböttcherten Holzeimer mit Eisenreifen (PROP_WellBucket) durch einen historisch korrekten, genähten dunklen Lederschöpfsack (Deli) an einem groben Hanf-/Palmfaserseil (PROP_WellRope) sowie einen abgestellt daneben stehenden gerippten Tonkrug.
+
+2. Handbefülltes Kalkstein-Schöpfbecken + weiße Kalksteingefäße (Keli Even) statt Metallrohr-Wassertrog (ENV_WaterTrough, PROP_TroughSpout, PROP_SpilledPitcher):
+   - Entferne das anachronistische gebogene Metall-Zulaufrohr (PROP_TroughSpout) vollständig – normale Wohnhöfe hatten keine Druckwasserleitung.
+   - Gestalte ENV_WaterTrough als massives, handbehauenes Kalkstein-Schöpf-/Waschbecken mit abgenutzten, leicht unregelmäßigen Kanten (sichtlich von Hand aus der Zisterne befüllt, kein permanenter Leitungszufluss).
+   - Behalte den umgekippten, auslaufenden Tonkrug (PROP_SpilledPitcher – zentrales Story-Motiv für NPC_Listener) bei, modelliere ihn aber als authentischen fein gerillten judäischen Tonkrug (sodass er erzählerisch gerade umgekippt ist, ohne den Anachronismus einer laufenden Eisenleitung).
+   - Ergänze direkt am Becken und an den Hauswänden 2–3 unverkennbare weiße, gedrechselte judäische Kalksteingefäße (Keli Even, vgl. Joh 2,6 – da Stein kultisch nicht unrein wurde): mindestens einen großen stehenden Qalal-Steinkrug sowie 1–2 kleine gedrechselte Steinbecher („Messbecher“) und eine weiße Steinschale.
+
+3. Gepflasterter Kalkstein-Hofboden mit Regenwasser-Rinne statt losem Sand (ENV_Ground, ENV_South_AlleyFloor):
+   - Da Jerusalemer Innenhöfe als Regenwasser-Sammelfläche für die Zisterne dienten, waren sie nicht mit losem Wüstensand bedeckt.
+   - Ersetze die lose Sandfläche durch ein authentisches Pflaster aus unregelmäßigen, flachen, abgelaufenen Jerusalemer Kalksteinplatten (Ritzpah) mit schmalen, staubig-erdigen Fugen (in Nebenbereichen/Gassen-Rändern ergänzend hartgestampfter Kalkestrich Gir).
+   - Integriere eine dezente, flache steinerne Entwässerungsrinne im Pflaster, die Regenwasser sichtbar von den Dachabläufen quer über den Hof Richtung Zisternen-Absetzmulde leitet.
+
+4. Herodianisches Jerusalem zur Pessach-Woche: Gepflegte Kalktünche, echte Steinbögen & jüdische Architekturdetails (ENV_West_*, ENV_East_*, ENV_NorthSouth_*, ENV_Stairs_West):
+   - Beende die „verfallene Ruinen-Optik“ (großflächig zerbröckelter Putz mit grauen Flecken und künstlich abgetreppten Sichtstein-Zacken): Um 30 n. Chr. war Jerusalem eine wohlhabende, gepflegte Metropole, und unmittelbar vor Pessach wurden Hauswände und Türrahmen frisch mit weiß-cremefarbenem Kalk (Tich) getüncht.
+   - Baue die Fassaden als realistische Kombination aus sauber behauenem Kalkstein-Quadermauerwerk (stellenweise mit dezentem herodianischen Randschlag/Spiegel) und weitgehend intaktem, glattem, frisch gekalktem Kalkputz (mit nur dezenten Ausbesserungen und leichtem Sockelschmutz am Boden).
+   - Ersetze reine Flachsturz-Durchgänge an mindestens einem markanten Gassen-Eingang (Süd- oder Norddurchgang) und/oder unter der Außentreppe durch echte gemauerte römisch-judäische Rundbögen mit sauber gesetzten Keilsteinen.
+   - Türen & Schwellen: Grobe vertikale Holzbohlen mit Querriegeln in sauber gefassten Kalkstein-Gewänden, leicht erhöhte steinerne Schwellen und angedeutete steinerne Türangel-Pfannen (Pivot-Lager, keine modernen Scharniere).
+   - Jüdische Alltagssignaturen: Bringe am rechten Türpfosten (ca. Schulterhöhe) des Hauptzugangs eine dezente Mesusa-Vertiefung/-Kapsel an; deute in einer passenden Nische oder an einem seitlichen Keller-/Treppenzugang einen gestuften Abgang zu einer rituellen Mikwe (Tauchbad) an.
+   - Dachabschlüsse: Durchgehende Kalkstein-Brüstungen (Ma'akeh) auf allen begehbaren Flachdächern, dezente steinerne/tönerne Regenwasser-Speier oder Fallrinnen zur Hof-Entwässerung und natürlich unregelmäßige, sparsam eingesetzte Dachbalken.
+
+5. Historische Wäschetrocknung statt 19.-Jh.-Hochseil-Wäscheleine (PROP_Clothesline_Cloth_1..6, PROP_Clothesline_Rope_1, PROP_RoofCanopy_Cloth_1):
+   - Entferne die 5 m hoch quer durch den Himmel zwischen oberen Fenstergittern gespannte Wäscheleine (Mittelmeer-Klischee des 19./20. Jh.).
+   - Platziere die gewaschenen Tuniken und Leinentücher (ungefärbtes Leinen, gedeckte Naturtöne) historisch korrekt: über die oberen flachen Dachbrüstungen (Ma'akeh) gehängt, flach auf einer sonnigen Mauerbrüstung/Dachkante ausgebreitet und/oder an einer niedrigen, schlichten Holzstange an einer besonnten Hofwand. (Node-Namen PROP_Clothesline_Cloth_1..6 für Engine-Kompatibilität auf den neuen Positionen weiterverwenden oder sauber in scene.json dokumentieren.)
+
+6. Sparsame Naturholz-Überdachung & authentischer Tekton-Arbeitsplatz (ENV_East_WeatheredTimber, PROP_Workbench, PROP_CarpenterTools, PROP_SideTable):
+   - Holz war in Judäa rar und teuer: Ersetze die gleichförmigen Sägewerks-Kanthölzer der Ost-Pergola durch unregelmäßige, leicht krumme, handbehauene Naturstangen/-äste (Olive, Zypresse, Sykomore) mit einer lockeren Sonnenschutz-Deckung aus gebundenen Schilfmatten, Palmzweigen und/oder grobem dunklem Ziegenhaartuch.
+   - Ersetze die hohe europäische Renaissance-Hobelbank (PROP_Workbench) samt moderner Bügelsäge/Hobel durch einen glaubwürdigen Arbeitsplatz eines judäischen Tekton (der sowohl Holz als auch Stein bearbeitete): ein niedriger, massiver grob behauener Werkblock / einfache niedrige Arbeitsbank (Hinweis: Falls der bestehende Mocap-Clip carpenter_plane_loop Stehhöhe erfordert, dokumentiere eine historisch vertretbare niedrige Arbeitsbock-Konstruktion als Kompromiss in docs/DECISIONS.md, gestalte sie aber zwingend aus rohem Naturholz statt moderner Schreinerbank).
+   - Modelliere authentisches 1.-Jh.-Werkzeug (PROP_CarpenterTools): Dechsel (Ma'atzad), Bogenbohrer, einfache kurze Zugsäge mit Eisenblatt, eiserne Stechbeitel, Holzschlägel, Schnurlot/Holzwinkel, rohe Holzbalken sowie 1–2 halb bearbeitete Kalkstein-Werkstücke mit Steinmetz-Meißel.
+
+7. Archäologisch korrekte judäische Keramik, Lehmbackofen (Tabun) & Basalt-Handmühle (POI_GrainCorner & Hof-Props):
+   - Keramik: Ersetze glatte griechisch-mediterrane Vasenformen durch typische judäische Gefäße des 1. Jh.: fein gerillte („wheel-ridged“) sackförmige Vorratsamphoren, rundbauchige dünnwandige Kochtöpfe mit feinen Bandhenkeln, kleine birnenförmige Krüge sowie 2–3 kleine herodianische Ton-Öllampen (mit spatelförmiger Schnauze) in kleinen Wandnischen.
+   - Vorratshaltung: Reduziere die prallen modernen Kartoffelsack-Formen drastisch zugunsten großer, teils mit Ton/Stein verschlossener Vorratsamphoren, grober geflochtener Palmfaser-/Binsen-Körbe und schwerer, dunkler Ziegenhaar-Säcke.
+   - Basalt-Handmühle: Ergänze in der Getreide-Ecke (POI_GrainCorner) eine authentische schwarze Basalt-Handmühle (runde Hand-Drehmühle / Quern mit Holzgriff oder Sattelmühle) samt kleinem Getreidehaufen und Fladenbroten.
+   - Gemeinschafts-Lehmbackofen (Tabun / Tannur): Baue in einer geschützten Hofecke (z. B. nahe Getreide-Ecke oder Seitenmauer) einen kuppelförmigen, außen verputzten und oben leicht rußgeschwärzten Lehmbackofen (Tabun) mit Tondeckel, Aschebett und einem kleinen Stapel trockenem Oliven-/Reisigholz.
+
+8. Tiere im Jerusalemer Pessach-Kontext, April-Frühling & Jerusalemer Hügel-Topografie:
+   - Tiere: Berücksichtige das in der Mischna (Bava Kamma 7,7) überlieferte Hühner-Verbot in Jerusalem. Reduziere/ersetze die 3 prominenten Hofhühner zugunsten historisch unstrittiger Tiere in Jerusalem während der Pessach-Woche:
+     * Tauben auf Dachbrüstungen und Mauervorsprüngen (inkl. kleiner gemauerter Taubenschlag-Nischen in einer oberen Hauswand).
+     * Ein angebundenes Pessach-Schaf/Lamm oder eine realistische judäische Ziege (ANIMAL_Goat) sowie optional ein an einem Mauerring im Gasseneingang angebundener Esel.
+     * Falls ANIMAL_Chicken_1..3 wegen bestehender Audio-Loops/scene.json-Referenzen nicht komplett entfallen sollen, maximal 1 unauffälliges Tier am Hof-/Gassenrand belassen oder scene.json + Audio-Manifest sauber anpassen und in docs/DECISIONS.md begründen.
+   - Frühling (April / Nisan): Jerusalem ist im April grün und blühend, keine ausgedörrte Hochsommer-Wüste. Ergänze dezente grüne Frühlingskräuter/Wildblumen in sonnigen Pflaster- und Mauerfugen sowie über eine hintere Gartenmauer ragende, glaubwürdig verwurzelte Oliven-, Feigen- und/oder blühende Granatapfel-/Mandelzweige.
+   - Terrassierte Hügelstadt & Jerusalem-Horizont: Brich die flache Kasten-Silhouette der Dächer auf! Zeige über den Hofdächern höher gestaffelte, terrassierte Nachbarhäuser/Dächer der Hanglage sowie in der Ferne eine dezente, atmosphärisch passende Silhouette monumentaler heller Kalkstein-Quadermauern bzw. Türme (Tempelberg / Oberstadt), damit der Ort eindeutig als Jerusalem erkennbar ist.
+
+9. Export, Budgets, Dokumentation & Gate M2-Hist:
+   - Alle neuen Fremd-Assets strikt nur CC0 / CC-BY / MIT (keine Non-Commercial-Assets!) und vollständig mit Quelle & Lizenz in docs/CREDITS.md eintragen.
+   - Alle statischen ENV_*-Meshes mit sauberer UV1 neu für Lightmaps packen und Cycles-Lightmaps (512 / 1K / 2K) sowie Reflection-Probes nach dem Umbau aktualisieren.
+   - NAV_Courtyard und COL_Courtyard exakt an den neuen Grundriss (Zisterne, Becken, Tabun, Bogen-Durchgang) anpassen.
+   - Export aller drei Tiers (env_low.glb, env_med.glb, env_high.glb, strikt < 25.000.000 Bytes dezimal je Datei!) über pipeline/optimize_assets.mjs, Budgets aus Bibel §6 mit pipeline/report_budget.mjs prüfen, scene.json synchronisieren und `node pipeline/validate_scene.mjs --strict` grün prüfen.
+   - Gate M2-Hist (docs/gates/M2-historisch/): mindestens 6 Blender-look- und echte Hardware-WebGPU-Browser-Screenshots (`isFallbackAdapter: false`: Startblick 9:16, Zisterne/Chulia, Schöpfbecken + Keli Even, Hofpflaster + Rinne, Tekton-Platz + Naturholz-Pergola, Tabun + Basaltmühle + Hügel-Horizont) plus kurze Checkliste aller 9 historischen Umbauten in docs/gates/M2-historisch/README.md.
+   - Nur GLBs (strikt < 25.000.000 Bytes dezimal je Datei!), Lightmaps, Probes, scene.json, Gate-Dateien (ausschließlich relative Pfade!) und Doku (DECISIONS.md, CREDITS.md) committen (keine .blend, keine .exr, keine Änderungen in src/). Präfix "assets:" / "docs:" und push.
+
+Abschlussbericht: Checkliste aller 9 historischen Umbauten mit Vorher/Nachher-Screenshots, etwaige bewusst gewählte Kompromisse (z. B. wegen Mocap/Drehbuch), aktualisierte Budgets und Liste neuer Fremd-Assets.
 ```
 
 ## 08 · Hauptfiguren (100 % Open-Source Master-Pipeline `DEC-014`) — Carbon · Antigravity + Blender-MCP

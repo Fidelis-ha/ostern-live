@@ -7,10 +7,16 @@
  *  - ~11% Contributor Call-to-Action (Chapter 6: 00:57–01:04, 7s)
  */
 
+import {
+  resolveSceneAssetUrl,
+  type SceneManifest,
+} from '../engine/sceneManifest';
+
 export const VIDEO_WIDTH = 1920;
 export const VIDEO_HEIGHT = 1080;
 export const VIDEO_FPS = 30;
 export const VIDEO_DURATION_SEC = 64;
+export const PITCH_SCENE_ID = 'hof-am-brunnen';
 
 export type ChapterId = 'opening' | 'contrast' | 'experience' | 'vision' | 'path' | 'join';
 export type ChapterCategory = 'goal' | 'path' | 'join';
@@ -124,10 +130,49 @@ export const PITCH_CHAPTERS: readonly VideoChapter[] = [
   },
 ] as const;
 
-export const VOICE_CUES: readonly VoiceCue[] = [
+type PitchManifestLike = Pick<SceneManifest, 'id' | 'audio'>;
+
+const DEFAULT_PITCH_AUDIO_CONFIG: PitchManifestLike = {
+  id: PITCH_SCENE_ID,
+  audio: {
+    voices: 'legacy/audio/voices/voices_manifest.json',
+  },
+};
+
+function dirNameOf(relativePath: string): string {
+  const clean = relativePath.replace(/^\/+/, '');
+  const idx = clean.lastIndexOf('/');
+  return idx >= 0 ? clean.slice(0, idx) : '';
+}
+
+function resolveAudioDirectories(manifest?: PitchManifestLike): {
+  sceneId: string;
+  voicesDir: string;
+  ambientDir: string;
+} {
+  const effective = manifest ?? DEFAULT_PITCH_AUDIO_CONFIG;
+  const sceneId = effective.id || PITCH_SCENE_ID;
+  const voicesDir = dirNameOf(effective.audio.voices) || 'audio/voices';
+  const ambientDir = effective.audio.ambient
+    ? dirNameOf(effective.audio.ambient) || 'audio/ambient'
+    : voicesDir.endsWith('/voices')
+      ? `${voicesDir.slice(0, -'/voices'.length)}/ambient`
+      : 'audio/ambient';
+  return { sceneId, voicesDir, ambientDir };
+}
+
+interface VoiceCueTemplate extends Omit<VoiceCue, 'audioUrl'> {
+  audioFile: string;
+}
+
+interface AmbientTrackTemplate extends Omit<AmbientTrackSpec, 'audioUrl'> {
+  audioFile: string;
+}
+
+const VOICE_CUE_TEMPLATES: readonly VoiceCueTemplate[] = [
   {
     id: 'well-chatter',
-    audioUrl: '/scenes/hof-am-brunnen/legacy/audio/voices/well_overhear_1.mp3',
+    audioFile: 'well_overhear_1.mp3',
     startSec: 2.6,
     endSec: 9.2,
     gain: 0.42,
@@ -138,7 +183,7 @@ export const VOICE_CUES: readonly VoiceCue[] = [
   },
   {
     id: 'maria-trough',
-    audioUrl: '/scenes/hof-am-brunnen/legacy/audio/voices/demo_messenger_urgent.mp3',
+    audioFile: 'demo_messenger_urgent.mp3',
     startSec: 11.4,
     endSec: 18.85,
     gain: 1.0,
@@ -149,7 +194,7 @@ export const VOICE_CUES: readonly VoiceCue[] = [
   },
   {
     id: 'jona-reply',
-    audioUrl: '/scenes/hof-am-brunnen/legacy/audio/voices/listener_reply_pitcher.mp3',
+    audioFile: 'listener_reply_pitcher.mp3',
     startSec: 19.3,
     endSec: 23.8,
     gain: 1.0,
@@ -158,30 +203,52 @@ export const VOICE_CUES: readonly VoiceCue[] = [
     subtitle: '„Dein Krug … er läuft aus. Warte kurz – sag mir das noch einmal von Anfang an.“',
     ducksAmbience: true,
   },
-] as const;
+];
 
-export const AMBIENT_TRACKS: readonly AmbientTrackSpec[] = [
+const AMBIENT_TRACK_TEMPLATES: readonly AmbientTrackTemplate[] = [
   {
     id: 'courtyard',
-    audioUrl: '/scenes/hof-am-brunnen/legacy/audio/ambient/courtyard_murmur.mp3',
+    audioFile: 'courtyard_murmur.mp3',
     baseGain: 0.22,
   },
   {
     id: 'water',
-    audioUrl: '/scenes/hof-am-brunnen/legacy/audio/ambient/water_spill_loop.mp3',
+    audioFile: 'water_spill_loop.mp3',
     baseGain: 0.14,
   },
   {
     id: 'carpenter',
-    audioUrl: '/scenes/hof-am-brunnen/legacy/audio/ambient/carpenter_work_loop.mp3',
+    audioFile: 'carpenter_work_loop.mp3',
     baseGain: 0.12,
   },
   {
     id: 'animals',
-    audioUrl: '/scenes/hof-am-brunnen/legacy/audio/ambient/chickens_goat_loop.mp3',
+    audioFile: 'chickens_goat_loop.mp3',
     baseGain: 0.1,
   },
-] as const;
+];
+
+export function resolvePitchAudioFromManifest(manifest?: PitchManifestLike): {
+  voiceCues: VoiceCue[];
+  ambientTracks: AmbientTrackSpec[];
+} {
+  const { sceneId, voicesDir, ambientDir } = resolveAudioDirectories(manifest);
+  const voiceCues: VoiceCue[] = VOICE_CUE_TEMPLATES.map(({ audioFile, ...rest }) => ({
+    ...rest,
+    audioUrl: resolveSceneAssetUrl(sceneId, `${voicesDir}/${audioFile}`),
+  }));
+  const ambientTracks: AmbientTrackSpec[] = AMBIENT_TRACK_TEMPLATES.map(({ audioFile, ...rest }) => ({
+    ...rest,
+    audioUrl: resolveSceneAssetUrl(sceneId, `${ambientDir}/${audioFile}`),
+  }));
+  return { voiceCues, ambientTracks };
+}
+
+const DEFAULT_PITCH_AUDIO = resolvePitchAudioFromManifest(DEFAULT_PITCH_AUDIO_CONFIG);
+
+export const VOICE_CUES: readonly VoiceCue[] = DEFAULT_PITCH_AUDIO.voiceCues;
+
+export const AMBIENT_TRACKS: readonly AmbientTrackSpec[] = DEFAULT_PITCH_AUDIO.ambientTracks;
 
 export const CONTRIBUTOR_ROLES: readonly ContributorRole[] = [
   {

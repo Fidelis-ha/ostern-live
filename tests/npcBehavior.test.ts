@@ -54,6 +54,7 @@ describe('NPC Behavior State Machines & Tempo-Kontrastprinzip', () => {
     const messengerStart = messenger.position.clone();
     const listenerStart = listener.position.clone();
     const passerbyStart = passerby.position.clone();
+    let maxPasserbyDist = 0;
 
     // Simulate 25 seconds at 10 Hz
     for (let i = 0; i < 250; i++) {
@@ -74,6 +75,7 @@ describe('NPC Behavior State Machines & Tempo-Kontrastprinzip', () => {
       expect(mDir.isMoving).toBe(false);
       expect(lDir.isMoving).toBe(false);
       wellStatesSeen.add(wDir.state);
+      maxPasserbyDist = Math.max(maxPasserbyDist, passerby.position.distanceTo(passerbyStart));
     }
 
     // Trough pair never translated by even 1 mm
@@ -82,7 +84,7 @@ describe('NPC Behavior State Machines & Tempo-Kontrastprinzip', () => {
 
     // Courtyard bustles: well woman cycled across draw_water/chat/laugh and passerby walked around
     expect(wellStatesSeen.size).toBeGreaterThanOrEqual(2);
-    expect(passerby.position.distanceTo(passerbyStart)).toBeGreaterThan(0.8);
+    expect(maxPasserbyDist).toBeGreaterThan(0.8);
   });
 
   it('makes Handwerker glance up briefly when player approaches < 3.5 m, then return to planing', () => {

@@ -603,6 +603,18 @@ export class NpcBehaviorSystem {
             actor.state = 'pause_chat';
             actor.stateElapsed = 0;
             actor.stateDuration = actor.rng.range(1.6, 3.2);
+            actor.directive = {
+              id: actor.id,
+              archetype: actor.archetype,
+              state: 'pause_chat',
+              desiredClip: actor.id === 'NPC_Passerby_2' ? 'Passerby_Walk_Basket' : 'Passerby_Walk',
+              desiredLookTarget: 'courtyard',
+              breathOffset: Math.sin(t * 1.9) * 0.004,
+              proceduralPitchRad: 0,
+              proceduralYawRad: Math.sin(t * 0.65) * 0.14,
+              isMoving: false,
+            };
+            return;
           }
         }
       } else {

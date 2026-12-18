@@ -58,6 +58,7 @@ export const StoryEditorModal: React.FC<StoryEditorModalProps> = ({
   const [trimStartPct, setTrimStartPct] = useState(0);
   const [trimEndPct, setTrimEndPct] = useState(100);
   const [rendering, setRendering] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const dragIdRef = useRef<string | null>(null);
   const nextIdRef = useRef(1);
@@ -128,57 +129,71 @@ export const StoryEditorModal: React.FC<StoryEditorModalProps> = ({
 
   const finalizeStory = async (): Promise<SavedStoryRecord> => {
     setRendering(true);
-    const startSec = (trimStartPct / 100) * recording.durationSec;
-    const endSec = Math.max(startSec + 0.6, (trimEndPct / 100) * recording.durationSec);
-
-    let finalBlob = recording.blob;
-    let finalMime = recording.mimeType;
-
+    setSaveError(null);
     try {
-      const burned = await burnOverlaysIntoVideo({
-        raw: recording,
-        overlays,
-        startSec,
-        endSec,
-        keepOriginalAudio,
-        burnInSubtitles,
-      });
-      finalBlob = burned.blob;
-      finalMime = burned.mimeType;
-    } catch (err) {
-      console.warn('[StoryEditor] Overlay burn fallback to raw clip:', err);
+      const startSec = (trimStartPct / 100) * recording.durationSec;
+      const endSec = Math.max(startSec + 0.6, (trimEndPct / 100) * recording.durationSec);
+
+      let finalBlob = recording.blob;
+      let finalMime = recording.mimeType;
+
+      try {
+        const burned = await burnOverlaysIntoVideo({
+          raw: recording,
+          overlays,
+          startSec,
+          endSec,
+          keepOriginalAudio,
+          burnInSubtitles,
+        });
+        finalBlob = burned.blob;
+        finalMime = burned.mimeType;
+      } catch (err) {
+        console.warn('[StoryEditor] Overlay burn fallback to raw clip:', err);
+      }
+
+      const now = new Date();
+      const record: SavedStoryRecord = {
+        id: `story-${now.getTime()}`,
+        title: `Deine Story · ${now.toLocaleTimeString('de-DE', {
+          hour: '2-digit',
+          minute: '2-digit',
+        })} Uhr`,
+        createdAt: now.getTime(),
+        durationSec: Number((endSec - startSec).toFixed(1)),
+        mimeType: finalMime,
+        blob: finalBlob,
+        thumbnailDataUrl: recording.thumbnailDataUrl,
+      };
+
+      await saveUserStory(record);
+      return record;
+    } finally {
+      setRendering(false);
     }
-
-    const now = new Date();
-    const record: SavedStoryRecord = {
-      id: `story-${now.getTime()}`,
-      title: `Deine Story · ${now.toLocaleTimeString('de-DE', {
-        hour: '2-digit',
-        minute: '2-digit',
-      })} Uhr`,
-      createdAt: now.getTime(),
-      durationSec: Number((endSec - startSec).toFixed(1)),
-      mimeType: finalMime,
-      blob: finalBlob,
-      thumbnailDataUrl: recording.thumbnailDataUrl,
-    };
-
-    await saveUserStory(record);
-    setRendering(false);
-    return record;
   };
 
   const handleSaveLocal = async () => {
-    await finalizeStory();
-    onSaved();
-    onClose();
+    try {
+      await finalizeStory();
+      onSaved();
+      onClose();
+    } catch (err) {
+      console.warn('[StoryEditor] Save local failed:', err);
+      setSaveError('Die Story konnte nicht im Browser gespeichert werden.');
+    }
   };
 
   const handleExportWhatsApp = async () => {
-    const saved = await finalizeStory();
-    await exportStoryForWhatsApp(saved);
-    onSaved();
-    onClose();
+    try {
+      const saved = await finalizeStory();
+      await exportStoryForWhatsApp(saved);
+      onSaved();
+      onClose();
+    } catch (err) {
+      console.warn('[StoryEditor] Export WhatsApp failed:', err);
+      setSaveError('Der Export für WhatsApp-Status konnte nicht abgeschlossen werden.');
+    }
   };
 
   const t0 = ((trimStartPct / 100) * recording.durationSec).toFixed(1);
@@ -204,6 +219,8 @@ export const StoryEditorModal: React.FC<StoryEditorModalProps> = ({
         <video
           ref={videoRef}
           src={videoUrl}
+          poster={recording.thumbnailDataUrl || undefined}
+          preload="metadata"
           playsInline
           loop
           className="absolute inset-0 h-full w-full object-cover"
@@ -424,6 +441,12 @@ export const StoryEditorModal: React.FC<StoryEditorModalProps> = ({
         {rendering ? (
           <p className="text-center text-xs text-amber-200">
             Brenne Overlays ins 9:16-Video ein…
+          </p>
+        ) : null}
+
+        {saveError ? (
+          <p role="alert" className="text-center text-xs font-medium text-amber-200">
+            {saveError}
           </p>
         ) : null}
       </footer>

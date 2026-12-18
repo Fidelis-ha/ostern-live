@@ -62,7 +62,10 @@ export const VideoShowcasePage: React.FC<VideoShowcasePageProps> = ({ onOpenStor
   const [formError, setFormError] = useState<string | null>(null);
   const [submittedSummary, setSubmittedSummary] = useState<string | null>(null);
 
+  const isStudioDevEnabled = import.meta.env.DEV;
+
   useEffect(() => {
+    if (!isStudioDevEnabled) return;
     let active = true;
     fetch('/api/studio/status')
       .then((res) => (res.ok ? res.json() : null))
@@ -75,7 +78,7 @@ export const VideoShowcasePage: React.FC<VideoShowcasePageProps> = ({ onOpenStor
     return () => {
       active = false;
     };
-  }, []);
+  }, [isStudioDevEnabled]);
 
   const visibleRoles = useMemo(() => filterContributorRoles(roleFilter), [roleFilter]);
 
@@ -177,10 +180,12 @@ export const VideoShowcasePage: React.FC<VideoShowcasePageProps> = ({ onOpenStor
             sizeBytes={studioStatus?.master.sizeBytes}
           />
 
-          <FilmStudioDrawer
-            status={studioStatus}
-            onStatusUpdated={setStudioStatus}
-          />
+          {isStudioDevEnabled ? (
+            <FilmStudioDrawer
+              status={studioStatus}
+              onStatusUpdated={setStudioStatus}
+            />
+          ) : null}
         </section>
 
         {/* Section 1: Die Idee (Das große Ganze) */}

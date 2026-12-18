@@ -10,7 +10,7 @@
  *  - Click "Master-Film jetzt schneiden" to re-render the 1080p MP4 on the server
  */
 
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   BRAND_SCENES,
   MUSIC_FX_PROMPT,
@@ -66,6 +66,16 @@ export const FilmStudioDrawer: React.FC<FilmStudioDrawerProps> = ({
   );
 
   const fileInputsRef = useRef<Record<string, HTMLInputElement | null>>({});
+  const copyTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
+        copyTimerRef.current = null;
+      }
+    };
+  }, []);
 
   const customClipCount = useMemo(() => {
     if (!status) return 0;
@@ -109,7 +119,11 @@ export const FilmStudioDrawer: React.FC<FilmStudioDrawerProps> = ({
 
     if (ok) {
       setCopiedId(id);
-      window.setTimeout(() => {
+      if (copyTimerRef.current !== null) {
+        clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        copyTimerRef.current = null;
         setCopiedId((curr) => (curr === id ? null : curr));
       }, 2200);
     } else {
