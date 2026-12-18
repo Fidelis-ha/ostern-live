@@ -13,7 +13,7 @@ Nach dem Mini-Gate an `NPC_Messenger` und dem anschließenden Nutzer-Review zu K
 - **Mini-Gate-Vergleichsboard `NPC_Messenger`:** [00_minigate_messenger_vs_m05_vs_ref.png](00_minigate_messenger_vs_m05_vs_ref.png)
 - **Zentrale Korrekturen im finalen Durchlauf:**
   1. **Anatomischer Neuaufbau aller 16 Bibel-§5-Shapekeys:** Fehlerhaft invertierte Kieferrotation (`+Z` nach oben statt `-Z` nach unten) vollständig behoben. Exakte topologische Lippen-Separation (Oberlippe vs. Unterlippe via Graph-Distanz), echte abwärts rotierende Kiefergelenk-Kinematik (`TMJ`, `-24,1 mm` Botin / `-25,6 mm` Zuhörer), gekoppelte Unterkiefer-Zähne (`Teeth`), hermetisch schließende Oberlider (`eyeBlink_L/R` ohne Sklera-Spalt), symmetrisches `mouthSmile` sowie natürlich warmes Elfenbein-Zahnmaterial.
-  2. **Körpernahe Gewänder per echter Blender-Cloth-Sim & sauberer Außenhüllen-AO:** Alle 4 Hauptgewänder (`NPC_Messenger_Tunic`, `NPC_Messenger_Coat`, `NPC_Messenger_Headscarf`, `NPC_Listener_Tunic`) wurden direkt aus den 1:1 ausgerichteten CC0-Körper-Mannequins (`GEO-body_female_realistic` / `GEO-body_male_realistic`) geschneidert und mit echter `CLOTH`+`COLLISION`-Simulation auf den Körper drapiert. Streifenfreie Poly-Haven-CC0-Leinen-/Woll-Texturen, passgenau angelegte Gürtel/Schärpen, nahtlos am Trapezmuskel anliegender Tunika-Kragen, faltenreiches 4-Lagen-Schlüsselbein-Kopftuch ohne Lampenschirm-Kegel sowie außenhüllen-exklusive Cycles-Falten-AO (ohne überlappende `Solidify`-Innenwand-Flecken in WebGPU).
+  2. **Körpernahe Gewänder per echter Blender-Cloth-Sim, einheitliche Hautfarbe & geschlossene Sandalen:** Alle 4 Hauptgewänder (`NPC_Messenger_Tunic`, `NPC_Messenger_Coat`, `NPC_Messenger_Headscarf`, `NPC_Listener_Tunic`) wurden direkt aus den 1:1 ausgerichteten CC0-Körper-Mannequins (`GEO-body_female_realistic` / `GEO-body_male_realistic`) geschneidert und mit echter `CLOTH`+`COLLISION`-Simulation drapiert (inkl. außenhüllen-exklusiver Cycles-Falten-AO ohne `Solidify`-Innenwand-Flecken in WebGPU). Die Körper-Meshes beider Helden (`NPC_Listener_Limbs`, `NPC_Messenger_Limbs`) nutzen exakt vom Hals der 2K-Kopftexturen gesampelte sRGB-Hauttexturen (einheitlicher Hautton ohne Farbschnitt am Schlüsselbein/Hals). Beide Personen tragen vollständig geschlossene, per `KDTree` an Fuß und Knöchel angepasste 1.-Jh.-Ledersandalen (konturierte Sohle, geschlossener Vorderfuß-/Spannriemen, Mittelsteg, geschlossene Fersenkappe, doppelter 360°-Knöchelriemen).
   3. **Natürliche geerdete Contrapposto-Posen & 30-Bone-Handhaltung:** Beide Figuren stehen in natürlicher Gewichtsverlagerung (`Contrapposto`) mit flach auf `Z = 0,000 m` geerdeten Sandalen, sanft gebeugtem Spielbein, entspannt außerhalb der Hüfte hängenden Armen (korrigierte lokale Bone-Achsen, keine zurückgebogenen Ellbogen, keine T-Rex-Unterarme) und individuell leicht gekrümmten 30-Bone-Fingern. Auch der Extremposen-Audit (`05`) und das 8,4-s-Eevee-Sprechtest-Video (`07`) nutzen nun anatomisch verifizierte Gelenkwinkel und sanft überblendete Rhubarb-Viseme ohne doppeltes Kiefer-Stacking.
 
 ---
@@ -24,10 +24,10 @@ Alle 4 Export-GLBs wurden mit `export_apply=False` exportiert, über `pipeline/o
 
 | Datei (`public/scenes/hof-am-brunnen/chars/`) | Größe (dezimal) | Limit `< 25 MB` | Dreiecke | Budget | Bones | Shapekeys | KTX2 (UASTC / ETC1S) | Meshopt |
 |---|---:|:---:|---:|---:|---:|---:|:---:|:---:|
-| `messenger.glb` (LOD0, 2K Kopf / 1K Stoff) | `7.171.192 B` (`7,17 MB`) | PASS | `30.996` | `<= 32.000` | `56/56` | `16/16` | `14` UASTC / `13` ETC1S | PASS |
-| `messenger_lod1.glb` (LOD1, 1K) | `3.374.152 B` (`3,37 MB`) | PASS | `11.520` | `<= 12.000` | `56/56` | `16/16` | `14` UASTC / `13` ETC1S | PASS |
-| `listener.glb` (LOD0, 2K Kopf / 1K Stoff) | `6.208.516 B` (`6,21 MB`) | PASS | `31.000` | `<= 32.000` | `56/56` | `16/16` | `10` UASTC / `11` ETC1S | PASS |
-| `listener_lod1.glb` (LOD1, 1K) | `2.916.416 B` (`2,92 MB`) | PASS | `11.484` | `<= 12.000` | `56/56` | `16/16` | `10` UASTC / `11` ETC1S | PASS |
+| `messenger.glb` (LOD0, 2K Kopf / 1K Stoff) | `8.655.404 B` (`8,66 MB`) | PASS | `31.500` | `<= 32.000` | `56/56` | `16/16` | `13` UASTC / `13` ETC1S | PASS |
+| `messenger_lod1.glb` (LOD1, 1K) | `3.544.576 B` (`3,54 MB`) | PASS | `11.702` | `<= 12.000` | `56/56` | `16/16` | `13` UASTC / `13` ETC1S | PASS |
+| `listener.glb` (LOD0, 2K Kopf / 1K Stoff) | `7.747.924 B` (`7,75 MB`) | PASS | `31.500` | `<= 32.000` | `56/56` | `16/16` | `9` UASTC / `12` ETC1S | PASS |
+| `listener_lod1.glb` (LOD1, 1K) | `3.138.968 B` (`3,14 MB`) | PASS | `11.591` | `<= 12.000` | `56/56` | `16/16` | `9` UASTC / `12` ETC1S | PASS |
 
 - **Shapekeys (Bibel §5, 16/16 auf LOD0 & LOD1 erhalten):** `viseme_A..H`, `viseme_X`, `eyeBlink_L`, `eyeBlink_R`, `browInnerUp`, `browDown`, `mouthSmile`, `mouthFrown`, `jawOpen`. Durch das un-dezimierte 6.480-Tri-Master-Kopf-Mesh bleiben alle 16 Shapekeys inklusive synchronisierter Unterkiefer-Zähne auch in LOD1 erhalten.
 - **Stoff-PBR & AO:** Alle Kleidungsstücke besitzen eindeutige, nicht überlappende `[0.02..0.98]`-UV0-Inseln mit außenhüllen-reiner Cycles-Falten-AO (`occlusionTexture`), streifenfreien Poly-Haven-CC0-Gewebekarten und sauberem glTF-`baseColorFactor`-Multiply-Tinting (10 distinkte Tints je Figur).
@@ -53,11 +53,11 @@ Alle Boards sowie Kontaktabzüge des Sprechtest-Videos wurden vor Commit visuell
 Gemessen über `node tools/spike-viewer/capture_gate_m3.mjs` im M2-Hof (`?scene=m2&chars=m3`) mit lokalem `1024×1024`-Echtzeit-Gesichts-Schatten-Frustum und 100 % TSL-`NodeMaterial` (vollständige Messwerte in [runtime_metrics.json](runtime_metrics.json)):
 
 - **Adapter:** `nvidia` (`pascal`), **`isFallbackAdapter: false`**, **`0` Console-/Page-Errors**, **`nodeMaterialsOnly: true`**, **`assertionsPassed: true`**.
-- **390×844 Duo neben `ENV_WaterTrough`:** [06_hof_am_trog_webgpu_390x844.png](06_hof_am_trog_webgpu_390x844.png) — `180.719` Tris (`<= 300k`), `135` Draw Calls (`<= 150`), `16/16` Morph-Targets, `1024px` lokaler Schatten, `MediaRecorder: 67.134 B`.
-- **390×844 Nahaufnahme `NPC_Messenger` (26 mm, < 1,15 m):** [06b_messenger_nah_webgpu_390x844.png](06b_messenger_nah_webgpu_390x844.png) — `104` Draw Calls, `MediaRecorder: 51.159 B`.
-- **390×844 Nahaufnahme `NPC_Listener` (26 mm, < 1,15 m):** [06c_listener_nah_webgpu_390x844.png](06c_listener_nah_webgpu_390x844.png) — `100` Draw Calls, `MediaRecorder: 41.490 B`.
+- **390×844 Duo neben `ENV_WaterTrough`:** [06_hof_am_trog_webgpu_390x844.png](06_hof_am_trog_webgpu_390x844.png) — `181.723` Tris (`<= 300k`), `135` Draw Calls (`<= 150`), `16/16` Morph-Targets, `1024px` lokaler Schatten, `MediaRecorder: 21.760 B`.
+- **390×844 Nahaufnahme `NPC_Messenger` (26 mm, < 1,15 m):** [06b_messenger_nah_webgpu_390x844.png](06b_messenger_nah_webgpu_390x844.png) — `104` Draw Calls, `MediaRecorder: 16.757 B`.
+- **390×844 Nahaufnahme `NPC_Listener` (26 mm, < 1,15 m):** [06c_listener_nah_webgpu_390x844.png](06c_listener_nah_webgpu_390x844.png) — `100` Draw Calls, `MediaRecorder: 85.570 B`.
 - **WebGL2-Fallback (`?backend=webgl2`, 390×844):** `WebGL2-Fallback`, `135` Draw Calls, `0` Fehler.
-- **Desktop (`1280×720`, High 2K):** `WebGPU`, `180.719` Tris, `155` Draw Calls, `0` Fehler.
+- **Desktop (`1280×720`, High 2K):** `WebGPU`, `181.723` Tris, `155` Draw Calls, `0` Fehler.
 
 ---
 
