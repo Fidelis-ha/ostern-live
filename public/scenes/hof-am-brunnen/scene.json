@@ -211,7 +211,7 @@
   ],
   "dialog": "dialog.json",
   "audio": {
-    "voices": "legacy/audio/voices/voices_manifest.json"
+    "voices": "audio/voices/voices_manifest.json"
   },
   "player": {
     "spawn": "SPAWN_Player",

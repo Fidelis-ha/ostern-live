@@ -1,0 +1,138 @@
+{
+  "metadata": {
+    "soundFile": "well2_overhear_01.mp3",
+    "duration": 3.88
+  },
+  "mouthCues": [
+    {
+      "start": 0,
+      "end": 0.36,
+      "value": "B"
+    },
+    {
+      "start": 0.36,
+      "end": 0.5,
+      "value": "C"
+    },
+    {
+      "start": 0.5,
+      "end": 0.92,
+      "value": "B"
+    },
+    {
+      "start": 0.92,
+      "end": 1.03,
+      "value": "A"
+    },
+    {
+      "start": 1.03,
+      "end": 1.32,
+      "value": "B"
+    },
+    {
+      "start": 1.32,
+      "end": 1.46,
+      "value": "C"
+    },
+    {
+      "start": 1.46,
+      "end": 1.67,
+      "value": "B"
+    },
+    {
+      "start": 1.67,
+      "end": 1.75,
+      "value": "A"
+    },
+    {
+      "start": 1.75,
+      "end": 2.05,
+      "value": "B"
+    },
+    {
+      "start": 2.05,
+      "end": 2.12,
+      "value": "G"
+    },
+    {
+      "start": 2.12,
+      "end": 2.2,
+      "value": "A"
+    },
+    {
+      "start": 2.2,
+      "end": 2.39,
+      "value": "B"
+    },
+    {
+      "start": 2.39,
+      "end": 2.46,
+      "value": "F"
+    },
+    {
+      "start": 2.46,
+      "end": 2.53,
+      "value": "E"
+    },
+    {
+      "start": 2.53,
+      "end": 2.6,
+      "value": "C"
+    },
+    {
+      "start": 2.6,
+      "end": 2.67,
+      "value": "B"
+    },
+    {
+      "start": 2.67,
+      "end": 2.74,
+      "value": "C"
+    },
+    {
+      "start": 2.74,
+      "end": 3.02,
+      "value": "B"
+    },
+    {
+      "start": 3.02,
+      "end": 3.1,
+      "value": "A"
+    },
+    {
+      "start": 3.1,
+      "end": 3.16,
+      "value": "B"
+    },
+    {
+      "start": 3.16,
+      "end": 3.28,
+      "value": "C"
+    },
+    {
+      "start": 3.28,
+      "end": 3.42,
+      "value": "B"
+    },
+    {
+      "start": 3.42,
+      "end": 3.5,
+      "value": "A"
+    },
+    {
+      "start": 3.5,
+      "end": 3.8,
+      "value": "C"
+    },
+    {
+      "start": 3.8,
+      "end": 3.87,
+      "value": "B"
+    },
+    {
+      "start": 3.87,
+      "end": 3.88,
+      "value": "X"
+    }
+  ]
+}

@@ -1,0 +1,188 @@
+{
+  "metadata": {
+    "soundFile": "passerby1_overhear_01.mp3",
+    "duration": 3.84
+  },
+  "mouthCues": [
+    {
+      "start": 0,
+      "end": 0.06,
+      "value": "X"
+    },
+    {
+      "start": 0.06,
+      "end": 0.18,
+      "value": "D"
+    },
+    {
+      "start": 0.18,
+      "end": 0.23,
+      "value": "C"
+    },
+    {
+      "start": 0.23,
+      "end": 0.4,
+      "value": "A"
+    },
+    {
+      "start": 0.4,
+      "end": 0.44,
+      "value": "F"
+    },
+    {
+      "start": 0.44,
+      "end": 0.52,
+      "value": "A"
+    },
+    {
+      "start": 0.52,
+      "end": 0.79,
+      "value": "B"
+    },
+    {
+      "start": 0.79,
+      "end": 0.89,
+      "value": "A"
+    },
+    {
+      "start": 0.89,
+      "end": 0.94,
+      "value": "D"
+    },
+    {
+      "start": 0.94,
+      "end": 0.99,
+      "value": "C"
+    },
+    {
+      "start": 0.99,
+      "end": 1.06,
+      "value": "B"
+    },
+    {
+      "start": 1.06,
+      "end": 1.14,
+      "value": "A"
+    },
+    {
+      "start": 1.14,
+      "end": 1.22,
+      "value": "E"
+    },
+    {
+      "start": 1.22,
+      "end": 1.29,
+      "value": "A"
+    },
+    {
+      "start": 1.29,
+      "end": 1.56,
+      "value": "B"
+    },
+    {
+      "start": 1.56,
+      "end": 1.63,
+      "value": "F"
+    },
+    {
+      "start": 1.63,
+      "end": 1.77,
+      "value": "D"
+    },
+    {
+      "start": 1.77,
+      "end": 1.98,
+      "value": "B"
+    },
+    {
+      "start": 1.98,
+      "end": 2.05,
+      "value": "G"
+    },
+    {
+      "start": 2.05,
+      "end": 2.12,
+      "value": "B"
+    },
+    {
+      "start": 2.12,
+      "end": 2.2,
+      "value": "A"
+    },
+    {
+      "start": 2.2,
+      "end": 2.34,
+      "value": "B"
+    },
+    {
+      "start": 2.34,
+      "end": 2.48,
+      "value": "C"
+    },
+    {
+      "start": 2.48,
+      "end": 2.56,
+      "value": "A"
+    },
+    {
+      "start": 2.56,
+      "end": 2.61,
+      "value": "B"
+    },
+    {
+      "start": 2.61,
+      "end": 2.8,
+      "value": "C"
+    },
+    {
+      "start": 2.8,
+      "end": 2.87,
+      "value": "B"
+    },
+    {
+      "start": 2.87,
+      "end": 3.01,
+      "value": "E"
+    },
+    {
+      "start": 3.01,
+      "end": 3.08,
+      "value": "B"
+    },
+    {
+      "start": 3.08,
+      "end": 3.15,
+      "value": "C"
+    },
+    {
+      "start": 3.15,
+      "end": 3.29,
+      "value": "D"
+    },
+    {
+      "start": 3.29,
+      "end": 3.36,
+      "value": "B"
+    },
+    {
+      "start": 3.36,
+      "end": 3.5,
+      "value": "C"
+    },
+    {
+      "start": 3.5,
+      "end": 3.57,
+      "value": "E"
+    },
+    {
+      "start": 3.57,
+      "end": 3.83,
+      "value": "A"
+    },
+    {
+      "start": 3.83,
+      "end": 3.84,
+      "value": "X"
+    }
+  ]
+}

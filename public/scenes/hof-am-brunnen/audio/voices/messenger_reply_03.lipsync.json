@@ -1,0 +1,233 @@
+{
+  "metadata": {
+    "soundFile": "messenger_reply_03.mp3",
+    "duration": 10.01
+  },
+  "mouthCues": [
+    {
+      "start": 0,
+      "end": 0.27,
+      "value": "B"
+    },
+    {
+      "start": 0.27,
+      "end": 0.45,
+      "value": "X"
+    },
+    {
+      "start": 0.45,
+      "end": 0.86,
+      "value": "B"
+    },
+    {
+      "start": 0.86,
+      "end": 1.06,
+      "value": "A"
+    },
+    {
+      "start": 1.06,
+      "end": 1.15,
+      "value": "G"
+    },
+    {
+      "start": 1.15,
+      "end": 1.64,
+      "value": "B"
+    },
+    {
+      "start": 1.64,
+      "end": 1.73,
+      "value": "A"
+    },
+    {
+      "start": 1.73,
+      "end": 1.8,
+      "value": "C"
+    },
+    {
+      "start": 1.8,
+      "end": 2.07,
+      "value": "B"
+    },
+    {
+      "start": 2.07,
+      "end": 2.14,
+      "value": "C"
+    },
+    {
+      "start": 2.14,
+      "end": 2.42,
+      "value": "B"
+    },
+    {
+      "start": 2.42,
+      "end": 2.49,
+      "value": "D"
+    },
+    {
+      "start": 2.49,
+      "end": 2.77,
+      "value": "B"
+    },
+    {
+      "start": 2.77,
+      "end": 2.87,
+      "value": "A"
+    },
+    {
+      "start": 2.87,
+      "end": 2.95,
+      "value": "B"
+    },
+    {
+      "start": 2.95,
+      "end": 3.05,
+      "value": "A"
+    },
+    {
+      "start": 3.05,
+      "end": 3.28,
+      "value": "C"
+    },
+    {
+      "start": 3.28,
+      "end": 3.52,
+      "value": "A"
+    },
+    {
+      "start": 3.52,
+      "end": 3.63,
+      "value": "B"
+    },
+    {
+      "start": 3.63,
+      "end": 3.71,
+      "value": "A"
+    },
+    {
+      "start": 3.71,
+      "end": 3.85,
+      "value": "B"
+    },
+    {
+      "start": 3.85,
+      "end": 3.93,
+      "value": "A"
+    },
+    {
+      "start": 3.93,
+      "end": 4.08,
+      "value": "B"
+    },
+    {
+      "start": 4.08,
+      "end": 4.15,
+      "value": "C"
+    },
+    {
+      "start": 4.15,
+      "end": 4.78,
+      "value": "B"
+    },
+    {
+      "start": 4.78,
+      "end": 4.92,
+      "value": "F"
+    },
+    {
+      "start": 4.92,
+      "end": 4.99,
+      "value": "C"
+    },
+    {
+      "start": 4.99,
+      "end": 5.19,
+      "value": "A"
+    },
+    {
+      "start": 5.19,
+      "end": 5.4,
+      "value": "C"
+    },
+    {
+      "start": 5.4,
+      "end": 5.82,
+      "value": "B"
+    },
+    {
+      "start": 5.82,
+      "end": 5.93,
+      "value": "A"
+    },
+    {
+      "start": 5.93,
+      "end": 6.18,
+      "value": "B"
+    },
+    {
+      "start": 6.18,
+      "end": 6.39,
+      "value": "C"
+    },
+    {
+      "start": 6.39,
+      "end": 7.3,
+      "value": "B"
+    },
+    {
+      "start": 7.3,
+      "end": 7.5,
+      "value": "A"
+    },
+    {
+      "start": 7.5,
+      "end": 7.9,
+      "value": "C"
+    },
+    {
+      "start": 7.9,
+      "end": 8.81,
+      "value": "B"
+    },
+    {
+      "start": 8.81,
+      "end": 8.88,
+      "value": "G"
+    },
+    {
+      "start": 8.88,
+      "end": 8.95,
+      "value": "C"
+    },
+    {
+      "start": 8.95,
+      "end": 9.23,
+      "value": "F"
+    },
+    {
+      "start": 9.23,
+      "end": 9.37,
+      "value": "C"
+    },
+    {
+      "start": 9.37,
+      "end": 9.53,
+      "value": "A"
+    },
+    {
+      "start": 9.53,
+      "end": 9.72,
+      "value": "B"
+    },
+    {
+      "start": 9.72,
+      "end": 10,
+      "value": "C"
+    },
+    {
+      "start": 10,
+      "end": 10.01,
+      "value": "X"
+    }
+  ]
+}

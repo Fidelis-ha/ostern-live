@@ -469,11 +469,12 @@ class GeminiTTSClient:
         style_instruction: str,
         tts_text: str,
         use_direct_voice_field: bool = False,
+        use_speech_metadata: bool = True,
     ) -> tuple[bytes, str]:
         types = self._types
-        is_38 = model.startswith("gemini-3.8")
+        is_v3 = model.startswith("gemini-3.")
 
-        if use_direct_voice_field and is_38:
+        if use_direct_voice_field and is_v3:
             voice_cfg = types.VoiceConfig(voice=voice_name)
         else:
             voice_cfg = types.VoiceConfig(
@@ -486,7 +487,7 @@ class GeminiTTSClient:
             speech_config=speech_cfg,
         )
 
-        if is_38:
+        if is_v3 and use_speech_metadata:
             contents = [
                 types.Content(
                     role="user",
@@ -556,12 +557,16 @@ class GeminiTTSClient:
 
             for model in active_models:
                 is_38 = model.startswith("gemini-3.8")
-                style_instruction, tts_text = build_style_and_text(
-                    line, speaker_profile, for_gemini_38=is_38, regie_override=regie_override
-                )
                 use_direct_voice_field = False
+                use_speech_metadata = is_38
 
                 for attempt in range(self.max_retries_per_model):
+                    style_instruction, tts_text = build_style_and_text(
+                        line,
+                        speaker_profile,
+                        for_gemini_38=use_speech_metadata,
+                        regie_override=regie_override,
+                    )
                     try:
                         audio_bytes, mime_type = self._call_model_once(
                             model=model,
@@ -569,6 +574,7 @@ class GeminiTTSClient:
                             style_instruction=style_instruction,
                             tts_text=tts_text,
                             use_direct_voice_field=use_direct_voice_field,
+                            use_speech_metadata=use_speech_metadata,
                         )
                         fmt = save_tts_audio_as_wav(audio_bytes, mime_type, dest_wav, self.ffmpeg_bin)
                         return SynthesisResult(
@@ -581,6 +587,19 @@ class GeminiTTSClient:
                         last_error = exc
                         msg_lower = str(exc).lower()
                         short_err = str(exc).replace("\n", " ")[:140]
+
+                        # If a model rejects speechMetadata, retry once with style prompt
+                        if (
+                            use_speech_metadata
+                            and (
+                                "speech_metadata" in msg_lower
+                                or "speechmetadata" in msg_lower
+                                or "speech metadata" in msg_lower
+                            )
+                        ):
+                            use_speech_metadata = False
+                            print(f"    [INFO] {model} ohne speechMetadata -> nutze Regie-Prompt.")
+                            continue
 
                         # If 3.8 rejects prebuiltVoiceConfig in favor of VoiceConfig.voice, switch once
                         if (
@@ -1023,10 +1042,10 @@ def run_normal_mode(
         takes_dir.mkdir(parents=True, exist_ok=True)
         public_voices_dir.mkdir(parents=True, exist_ok=True)
 
-    # Load existing manifest if running partial --only update
+    # Load existing manifest to preserve model metadata / partial --only updates
     manifest_path = public_voices_dir / "voices_manifest.json"
     existing_lines: dict[str, Any] = {}
-    if only_ids and manifest_path.is_file():
+    if manifest_path.is_file():
         try:
             existing_lines = json.loads(manifest_path.read_text(encoding="utf-8")).get("lines", {})
         except Exception:
@@ -1067,6 +1086,7 @@ def run_normal_mode(
         take_durations: dict[int, float] = {}
 
         for take_num, take_wav in enumerate(take_paths, start=1):
+            meta_sidecar = take_wav.with_suffix(".meta.json")
             if not postprocess_only and (force or not take_wav.is_file() or take_wav.stat().st_size < 1024):
                 assert tts is not None
                 res = tts.synthesize_to_wav(
@@ -1077,6 +1097,13 @@ def run_normal_mode(
                     regie_override=regie_override,
                 )
                 model_used_per_take[take_num] = res.model_used
+                meta_sidecar.write_text(
+                    json.dumps(
+                        {"model": res.model_used, "voice": voice_name, "format": res.detected_format},
+                        indent=2,
+                    ),
+                    encoding="utf-8",
+                )
                 print(
                     f"  [{idx:02d}/{len(zeilen)}] {line_id} Take {take_num}: "
                     f"{voice_name} via {res.model_used} ({res.detected_format})"
@@ -1086,7 +1113,15 @@ def run_normal_mode(
             else:
                 if not take_wav.is_file():
                     raise FileNotFoundError(f"Take fehlt im --postprocess-only Modus: {take_wav}")
-                model_used_per_take[take_num] = "cached"
+                cached_model = "gemini-tts"
+                if meta_sidecar.is_file():
+                    try:
+                        cached_model = json.loads(meta_sidecar.read_text(encoding="utf-8")).get("model", cached_model)
+                    except Exception:
+                        pass
+                elif line_id in existing_lines and existing_lines[line_id].get("model"):
+                    cached_model = str(existing_lines[line_id]["model"])
+                model_used_per_take[take_num] = cached_model
 
             t_start, t_end, _ = detect_speech_bounds(take_wav, ffmpeg_bin, ffprobe_bin)
             take_durations[take_num] = round(max(0.1, t_end - t_start), 2)
