@@ -1,5 +1,5 @@
 {
-  "lightmapScale": 4.5,
+  "lightmapScale": 4.0,
   "reflectionProbe": "/scenes/hof-am-brunnen/probes/trough_reflection_probe.ktx2",
   "wellReflectionProbe": "/scenes/hof-am-brunnen/probes/well_reflection_probe.ktx2",
   "waterRippleCenter": [
@@ -14,48 +14,39 @@
   ],
   "wellProbePosition": [
     -0.3,
-    0.93,
+    0.35,
     -5.6
   ],
   "atlases": {
     "lm_ground_hero": [
-      "ENV_CourtyardWell",
       "ENV_Ground",
       "ENV_GroundStones",
       "ENV_WaterTrough",
-      "ENV_WellTimber"
+      "ENV_CourtyardWell"
     ],
     "lm_west": [
-      "ENV_West_WeatheredTimber",
-      "ENV_West_DustyEarth",
       "ENV_West_ClayPlaster",
       "ENV_West_DimInterior",
-      "ENV_West_Limestone",
       "ENV_West_LimeMortar",
-      "ENV_West_CornerFill",
-      "ENV_West_Limestone_G",
-      "ENV_West_South_UpperDoor"
+      "ENV_West_Limestone",
+      "ENV_West_Ritzpah",
+      "ENV_West_WeatheredTimber"
     ],
     "lm_east": [
-      "ENV_East_WeatheredTimber",
-      "ENV_East_DustyEarth",
       "ENV_East_ClayPlaster",
       "ENV_East_DimInterior",
-      "ENV_East_Limestone",
       "ENV_East_LimeMortar",
-      "ENV_East_CornerFill"
+      "ENV_East_Limestone",
+      "ENV_East_Ritzpah",
+      "ENV_East_WeatheredTimber"
     ],
     "lm_north_south": [
-      "ENV_NorthSouth_Limestone",
-      "ENV_NorthSouth_WeatheredTimber",
-      "ENV_NorthSouth_DustyEarth",
       "ENV_NorthSouth_ClayPlaster",
       "ENV_NorthSouth_DimInterior",
-      "ENV_NorthSouth_Limestone_G",
       "ENV_NorthSouth_LimeMortar",
-      "ENV_NorthSouth_DustyEarth_G",
-      "ENV_NorthSouth_ClayPlaster_G",
-      "ENV_NorthSouth_CornerFill"
+      "ENV_NorthSouth_Limestone",
+      "ENV_NorthSouth_Ritzpah",
+      "ENV_NorthSouth_WeatheredTimber"
     ]
   },
   "sun": {
@@ -69,49 +60,49 @@
   },
   "lightProbeSH": [
     [
-      1.65,
-      1.55707,
-      1.5019
+      1.82,
+      1.76961,
+      1.70054
     ],
     [
-      -0.39283,
-      -0.01859,
-      0.54586
+      -0.5146,
+      -0.35954,
+      -0.11833
     ],
     [
-      -0.17429,
-      -0.13635,
-      -0.10082
+      -0.07598,
+      -0.04996,
+      -0.013
     ],
     [
-      -0.40487,
-      -0.24382,
-      -0.02979
+      -0.26421,
+      -0.21892,
+      -0.1532
     ],
     [
-      0.406,
-      0.43736,
-      0.48214
+      0.01663,
+      0.02186,
+      0.03212
     ],
     [
-      -0.08027,
-      -0.08417,
-      -0.08131
+      0.0032,
+      0.00502,
+      0.0113
     ],
     [
-      -0.17308,
-      -0.23203,
-      -0.32351
+      0.09401,
+      0.10586,
+      0.12799
     ],
     [
-      0.07508,
-      0.05076,
-      0.0431
+      0.0032,
+      0.00375,
+      0.00654
     ],
     [
-      -0.27401,
-      -0.35666,
-      -0.513
+      0.00012,
+      -0.00164,
+      -0.00509
     ]
   ],
   "camera": {
@@ -198,6 +189,90 @@
       ],
       "fovVerticalDeg": 68.0,
       "eyeHeight": 1.62
+    },
+    "CAM_Hist_Cistern": {
+      "position": [
+        1.35,
+        1.38,
+        -3.65
+      ],
+      "target": [
+        -0.22,
+        0.28,
+        -5.55
+      ],
+      "fovVerticalDeg": 64.0,
+      "eyeHeight": 1.38
+    },
+    "CAM_Hist_Trough": {
+      "position": [
+        -0.65,
+        1.28,
+        2.55
+      ],
+      "target": [
+        1.18,
+        0.42,
+        0.85
+      ],
+      "fovVerticalDeg": 62.0,
+      "eyeHeight": 1.28
+    },
+    "CAM_Hist_Paving": {
+      "position": [
+        2.65,
+        1.62,
+        -1.15
+      ],
+      "target": [
+        0.65,
+        0.25,
+        -4.35
+      ],
+      "fovVerticalDeg": 66.0,
+      "eyeHeight": 1.62
+    },
+    "CAM_Hist_Tekton": {
+      "position": [
+        0.75,
+        1.52,
+        -4.65
+      ],
+      "target": [
+        3.35,
+        0.95,
+        -6.45
+      ],
+      "fovVerticalDeg": 66.0,
+      "eyeHeight": 1.52
+    },
+    "CAM_Hist_Tabun_Horizon": {
+      "position": [
+        0.65,
+        1.52,
+        1.65
+      ],
+      "target": [
+        -2.75,
+        1.25,
+        -2.25
+      ],
+      "fovVerticalDeg": 68.0,
+      "eyeHeight": 1.52
+    },
+    "CAM_Hist_Mikveh": {
+      "position": [
+        -1.65,
+        1.48,
+        3.55
+      ],
+      "target": [
+        -4.45,
+        0.85,
+        3.78
+      ],
+      "fovVerticalDeg": 64.0,
+      "eyeHeight": 1.48
     }
   },
   "messengerSpawn": [

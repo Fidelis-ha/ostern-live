@@ -8,7 +8,7 @@
     "tiers": {
       "low": "env_low.glb",
       "medium": "env_med.glb",
-      "high": "env_med.glb"
+      "high": "env_high.glb"
     },
     "lightmaps": {
       "low": "lightmaps/512",
@@ -19,15 +19,15 @@
     "lightingConfig": "lighting.json",
     "hdri": "../../shared/hdri/morning_sky.hdr",
     "lightProbeSH": [
-      [1.65, 1.55707, 1.5019],
-      [-0.39283, -0.01859, 0.54586],
-      [-0.17429, -0.13635, -0.10082],
-      [-0.40487, -0.24382, -0.02979],
-      [0.406, 0.43736, 0.48214],
-      [-0.08027, -0.08417, -0.08131],
-      [-0.17308, -0.23203, -0.32351],
-      [0.07508, 0.05076, 0.0431],
-      [-0.27401, -0.35666, -0.513]
+      [1.82, 1.76961, 1.70054],
+      [-0.5146, -0.35954, -0.11833],
+      [-0.07598, -0.04996, -0.013],
+      [-0.26421, -0.21892, -0.1532],
+      [0.01663, 0.02186, 0.03212],
+      [0.0032, 0.00502, 0.0113],
+      [0.09401, 0.10586, 0.12799],
+      [0.0032, 0.00375, 0.00654],
+      [0.00012, -0.00164, -0.00509]
     ],
     "reflectionProbes": [
       {
@@ -45,7 +45,7 @@
       {
         "id": "CourtyardWell",
         "poi": "POI_CourtyardWell",
-        "position": [-0.3, 0.93, -5.6],
+        "position": [-0.3, 0.35, -5.6],
         "texture": "probes/well_reflection_probe.hdr",
         "resolution": 256,
         "targets": ["PROP_CourtyardWell_Water"]
@@ -141,46 +141,34 @@
       "tierAssets": {
         "low": "env_low.glb",
         "medium": "env_med.glb",
-        "high": "env_med.glb"
+        "high": "env_high.glb"
       },
       "spawn": "POI_Goat",
       "defaultClip": "Goat_Idle",
       "role": "animal"
     },
     {
-      "id": "ANIMAL_Chicken_1",
+      "id": "ANIMAL_PassoverLamb",
       "asset": "env_med.glb",
       "tierAssets": {
         "low": "env_low.glb",
         "medium": "env_med.glb",
-        "high": "env_med.glb"
+        "high": "env_high.glb"
       },
-      "spawn": "POI_Chickens",
-      "defaultClip": "Chicken_Peck",
+      "spawn": "POI_PassoverLamb",
+      "defaultClip": "Lamb_Idle",
       "role": "animal"
     },
     {
-      "id": "ANIMAL_Chicken_2",
+      "id": "ANIMAL_Donkey",
       "asset": "env_med.glb",
       "tierAssets": {
         "low": "env_low.glb",
         "medium": "env_med.glb",
-        "high": "env_med.glb"
+        "high": "env_high.glb"
       },
-      "spawn": "POI_Chickens",
-      "defaultClip": "Chicken_Peck_2",
-      "role": "animal"
-    },
-    {
-      "id": "ANIMAL_Chicken_3",
-      "asset": "env_med.glb",
-      "tierAssets": {
-        "low": "env_low.glb",
-        "medium": "env_med.glb",
-        "high": "env_med.glb"
-      },
-      "spawn": "POI_Chickens",
-      "defaultClip": "Chicken_Peck_3",
+      "spawn": "POI_Donkey",
+      "defaultClip": "Donkey_Idle",
       "role": "animal"
     }
   ],
