@@ -35,6 +35,14 @@ export type ProgressCallback = (progress: AssetLoadProgress) => void;
 
 export interface LoadedLightingMetadata {
   lightmapScale?: number;
+  waterRippleCenter?: [number, number, number];
+  reflectionProbe?: string;
+  wellReflectionProbe?: string;
+  sun?: {
+    positionDirection?: [number, number, number];
+    intensity?: number;
+    color?: string;
+  };
   atlases?: Record<string, string[]>;
 }
 
@@ -314,8 +322,12 @@ export class AssetLoader {
     await Promise.all(
       atlasNames.map(async (atlasName) => {
         try {
-          const tex = await this.loadTexture(`${cleanBase}${atlasName}.ktx2`, true, manifest.id);
+          // Baked Cycles HDR lightmaps are stored as sRGB-encoded KTX2 (DFD transferFn = 2, scaled by lightmapScale).
+          // Decoding with SRGBColorSpace restores linear irradiance cleanly and prevents washed-out milky shadows.
+          const tex = await this.loadTexture(`${cleanBase}${atlasName}.ktx2`, false, manifest.id);
+          tex.colorSpace = THREE.SRGBColorSpace;
           tex.flipY = false;
+          tex.needsUpdate = true;
           textures.set(atlasName, tex);
         } catch {
           // Lightmap file not yet produced by asset pipeline; continue gracefully

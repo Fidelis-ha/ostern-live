@@ -18,6 +18,22 @@
     -5.6
   ],
   "atlases": {
+    "lm_aliyah": [
+      "ENV_Aliyah_ClayPlaster",
+      "ENV_Aliyah_ClothIndigo",
+      "ENV_Aliyah_ClothLinen",
+      "ENV_Aliyah_ClothRust",
+      "ENV_Aliyah_ClothUmber",
+      "ENV_Aliyah_DarkAccents",
+      "ENV_Aliyah_Flatbread",
+      "ENV_Aliyah_KeliEven",
+      "ENV_Aliyah_Limestone",
+      "ENV_Aliyah_Reed",
+      "ENV_Aliyah_Ritzpah",
+      "ENV_Aliyah_Terracotta",
+      "ENV_Aliyah_TerracottaDark",
+      "ENV_Aliyah_WeatheredTimber"
+    ],
     "lm_ground_hero": [
       "ENV_Ground",
       "ENV_GroundStones",
@@ -51,12 +67,12 @@
   },
   "sun": {
     "positionDirection": [
-      0.34,
-      0.8511,
-      0.4
+      0.6,
+      0.714,
+      0.36
     ],
-    "intensity": 5.4,
-    "color": "#fffaf0"
+    "intensity": 5.6,
+    "color": "#fff6e8"
   },
   "lightProbeSH": [
     [
@@ -107,16 +123,16 @@
   ],
   "camera": {
     "position": [
-      -0.3,
-      1.62,
-      6.55
+      -0.2,
+      4.67,
+      10.22
     ],
     "target": [
-      -0.0211,
-      1.4201,
-      1.5618
+      -0.2,
+      3.55,
+      3.0
     ],
-    "fovVerticalDeg": 68.0,
+    "fovVerticalDeg": 64.0,
     "eyeHeight": 1.62
   },
   "cameras": {
@@ -273,6 +289,90 @@
       ],
       "fovVerticalDeg": 64.0,
       "eyeHeight": 1.48
+    },
+    "CAM_Interior_Start": {
+      "position": [
+        -0.2,
+        4.67,
+        10.22
+      ],
+      "target": [
+        -0.2,
+        3.55,
+        3.0
+      ],
+      "fovVerticalDeg": 64.0,
+      "eyeHeight": 1.62
+    },
+    "CAM_Interior_Window_Main": {
+      "position": [
+        -0.2,
+        4.67,
+        7.8
+      ],
+      "target": [
+        0.1,
+        1.05,
+        0.8
+      ],
+      "fovVerticalDeg": 62.0,
+      "eyeHeight": 1.62
+    },
+    "CAM_Interior_Window_Wide": {
+      "position": [
+        0.35,
+        4.67,
+        7.8
+      ],
+      "target": [
+        -0.25,
+        1.8,
+        -4.8
+      ],
+      "fovVerticalDeg": 62.0,
+      "eyeHeight": 1.62
+    },
+    "CAM_Interior_Window_West": {
+      "position": [
+        -2.95,
+        4.67,
+        7.8
+      ],
+      "target": [
+        -2.3,
+        0.9,
+        -0.8
+      ],
+      "fovVerticalDeg": 60.0,
+      "eyeHeight": 1.62
+    },
+    "CAM_Interior_LivingRoom": {
+      "position": [
+        1.6,
+        4.61,
+        8.35
+      ],
+      "target": [
+        -2.5,
+        3.72,
+        9.6
+      ],
+      "fovVerticalDeg": 64.0,
+      "eyeHeight": 1.62
+    },
+    "CAM_Interior_MorningSun": {
+      "position": [
+        -2.35,
+        4.61,
+        8.15
+      ],
+      "target": [
+        1.3,
+        3.92,
+        10.15
+      ],
+      "fovVerticalDeg": 64.0,
+      "eyeHeight": 1.62
     }
   },
   "messengerSpawn": [

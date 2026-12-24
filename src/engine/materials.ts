@@ -1,20 +1,24 @@
 /**
- * Pure TSL / NodeMaterial Library (Bibel §1, §2, §7, §8, DEC-002, DEC-013)
+ * Pure TSL / NodeMaterial Library (Bibel §1, §2, §7, §8, DEC-001, DEC-002, DEC-013, DEC-016)
  *
  * ZERO classical GLSL ShaderMaterial!
+ * - Documentary ~5600 K April morning realism (NO bloom, NO fog, NO god rays, NO DOF,
+ *   NO vignette, NO color grading/LUTs).
+ * - Calibrated against Blender Cycles (`morning_sky.hdr`, unclamped HDR lightmaps scaled by
+ *   `lightmapScale`, local trough/well reflection probes) so shadows retain crisp sky-lit depth,
+ *   limestone catches grazing morning sun relief, water mirrors the actual courtyard sky/walls,
+ *   and olive/fig/blossom foliage transmits subtle morning sunlight.
  * - When `useNodeMaterials` is true (WebGPURenderer: WebGPU or WebGL2 backend),
- *   all custom shaders are built with `three/tsl` NodeMaterials.
- * - When the explicit classic `WebGLRenderer` escape hatch is active (e.g. `?renderer=webgl`
- *   or software WebGL in headless Chromium), materials use physically-based
- *   `MeshPhysicalMaterial` / `MeshStandardMaterial` / `MeshBasicMaterial` with zero GLSL.
- * - All time-dependent water shaders read from a shared `uTime` uniform updated strictly
- *   from `EngineClock.now()`.
+ *   all custom shaders are built strictly with `three/tsl` NodeMaterials.
+ * - When the explicit classic `WebGLRenderer` escape hatch is active (`?renderer=webgl`),
+ *   materials fall back to standard physically-based Three.js materials with zero GLSL.
  */
 
 import * as THREE from 'three';
 import * as THREE_WEBGPU from 'three/webgpu';
 import {
   abs,
+  attribute,
   cameraPosition,
   clamp,
   color,
@@ -23,11 +27,15 @@ import {
   dFdx,
   dFdy,
   dot,
+  equirectUV,
   exp,
   float,
   length,
+  lights,
+  luminance,
   max,
   mix,
+  mx_noise_float,
   normalMap,
   normalWorld,
   normalize,
@@ -35,9 +43,11 @@ import {
   positionWorld,
   pow,
   reflect,
+  shadow,
   sin,
   smoothstep,
   texture,
+  transformedNormalWorld,
   uniform,
   uv,
   vec2,
@@ -51,12 +61,34 @@ export interface TimeDrivenMaterialHandle {
   dispose: () => void;
 }
 
+const DEFAULT_PROBE_FALLBACK_TEX = (() => {
+  const data = new Uint8Array([190, 210, 228, 255]);
+  const tex = new THREE.DataTexture(data, 1, 1);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+})();
+
+function createEquirectProbeNode(
+  probeTex: THREE.Texture,
+  reflDir: ReturnType<typeof vec3>,
+  ySignUniform: ReturnType<typeof uniform<number>>,
+) {
+  const dir = vec3(reflDir.z.negate(), reflDir.y.mul(ySignUniform), reflDir.x);
+  return texture(probeTex, equirectUV(dir));
+}
+
 /**
- * Neutral bright spring Jerusalem morning sky dome (Konzeptbild.jpg).
- * Pure TSL NodeMaterial on WebGPURenderer; smooth vertex-colored sphere on classic WebGL fallback.
+ * Luminous, airy April morning sky dome matching Blender Cycles `morning_sky.hdr`
+ * (measured zenith B/R ≈ 2.35, clean pale horizon, soft directional solar aureole,
+ * and ultra-subtle drifting high-altitude cirrus wisps — NO god rays, NO fog, NO bloom).
  */
-export function createSpringSkyDome(useNodeMaterials: boolean): THREE.Mesh {
-  const skyGeo = new THREE.SphereGeometry(85, 24, 16);
+export function createSpringSkyDome(
+  useNodeMaterials: boolean,
+  sunDirection?: THREE.Vector3,
+): THREE.Mesh {
+  const skyGeo = new THREE.SphereGeometry(85, 32, 20);
+  const sunDirVec = (sunDirection ?? new THREE.Vector3(0.34, 0.8511, 0.4)).clone().normalize();
 
   if (useNodeMaterials) {
     const mat = new THREE_WEBGPU.MeshBasicNodeMaterial();
@@ -65,13 +97,36 @@ export function createSpringSkyDome(useNodeMaterials: boolean): THREE.Mesh {
 
     const dir = positionLocal.normalize();
     const h = clamp(dir.y, float(0.0), float(1.0));
-    const horizon = color(0xeae6dc);
-    const midSky = color(0xcbdbe9);
-    const zenith = color(0x93b2d1);
+    const sunDirNode = vec3(sunDirVec.x, sunDirVec.y, sunDirVec.z);
+
+    // Calibrated linear sky radiance tuned for neutral AgX (exposure = 1.0):
+    // keeps clear spring morning blue visible above the cream limestone parapets
+    // without blowing past AgX's desaturation knee into dull grey-white.
+    const horizon = color(0xeaecef).mul(1.16);
+    const midSky = color(0x9ec0dc).mul(0.98);
+    const zenith = color(0x5587b8).mul(0.86);
 
     const lowBlend = mix(horizon, midSky, smoothstep(float(0.0), float(0.24), h));
-    const skyColor = mix(lowBlend, zenith, smoothstep(float(0.24), float(0.85), h));
-    mat.colorNode = skyColor;
+    const baseSky = mix(lowBlend, zenith, smoothstep(float(0.18), float(0.82), h));
+
+    // Subtle Rayleigh/Mie solar glow around the actual morning sun direction
+    const sunCos = clamp(dot(dir, sunDirNode), float(0.0), float(1.0));
+    const broadGlow = pow(sunCos, float(8.0)).mul(0.24);
+    const coreGlow = pow(sunCos, float(48.0)).mul(0.38);
+    const horizonBand = exp(h.negate().mul(7.5)).mul(0.08);
+
+    // Very soft high-altitude wispy Mediterranean morning cirrus (imperceptibly subtle, not overcast)
+    const cloudUV = dir.xz.div(max(dir.y, float(0.18))).mul(1.35);
+    const cloudNoise = mx_noise_float(vec3(cloudUV.x, float(0.0), cloudUV.y));
+    const cloudDetail = mx_noise_float(vec3(cloudUV.x.mul(2.4), float(1.7), cloudUV.y.mul(2.1)));
+    const cloudMask = smoothstep(float(0.36), float(0.82), cloudNoise.mul(0.72).add(cloudDetail.mul(0.28)))
+      .mul(smoothstep(float(0.08), float(0.32), h))
+      .mul(0.16);
+
+    const skyCol = baseSky
+      .add(color(0xfff5e4).mul(broadGlow.add(coreGlow)))
+      .add(color(0xedeae2).mul(horizonBand));
+    mat.colorNode = mix(skyCol, color(0xf7f7f5).mul(1.08), cloudMask);
 
     const dome = new THREE.Mesh(skyGeo, mat);
     dome.name = 'ENV_SkyDome';
@@ -82,9 +137,10 @@ export function createSpringSkyDome(useNodeMaterials: boolean): THREE.Mesh {
   // Non-GLSL vertex-color gradient fallback for classic WebGLRenderer
   const pos = skyGeo.getAttribute('position') as THREE.BufferAttribute;
   const colors = new Float32Array(pos.count * 3);
-  const cHorizon = new THREE.Color(0xeae6dc);
-  const cMid = new THREE.Color(0xcbdbe9);
-  const cZenith = new THREE.Color(0x93b2d1);
+  const cHorizon = new THREE.Color(0xe6e8ea);
+  const cMid = new THREE.Color(0x9abbd6);
+  const cZenith = new THREE.Color(0x5280ad);
+  const cSun = new THREE.Color(0xfff4e2);
   const tmp = new THREE.Color();
   const v = new THREE.Vector3();
 
@@ -92,8 +148,10 @@ export function createSpringSkyDome(useNodeMaterials: boolean): THREE.Mesh {
     v.fromBufferAttribute(pos, i).normalize();
     const h = THREE.MathUtils.clamp(v.y, 0, 1);
     const t1 = THREE.MathUtils.smoothstep(h, 0.0, 0.24);
-    const t2 = THREE.MathUtils.smoothstep(h, 0.24, 0.85);
+    const t2 = THREE.MathUtils.smoothstep(h, 0.18, 0.82);
     tmp.copy(cHorizon).lerp(cMid, t1).lerp(cZenith, t2);
+    const sunDot = Math.max(0, v.dot(sunDirVec));
+    tmp.lerp(cSun, Math.pow(sunDot, 10) * 0.28);
     colors[i * 3 + 0] = tmp.r;
     colors[i * 3 + 1] = tmp.g;
     colors[i * 3 + 2] = tmp.b;
@@ -111,99 +169,134 @@ export function createSpringSkyDome(useNodeMaterials: boolean): THREE.Mesh {
   return dome;
 }
 
+export type WaterSurfaceKind = 'trough' | 'well' | 'mikveh';
+
 /**
- * Documentary spring water surface for `WaterTrough_Surface` & `CourtyardWell_Water`.
- * Combines TSL radial capillary ripples around the pouring pitcher impact, Schlick Fresnel,
- * local baked/captured Reflection Probe (PMREM/CubeMap), and crisp sunlit glints.
+ * Documentary mineral water surface for `WaterTrough_Surface`, `CourtyardWell_Water`,
+ * and `Mikveh_Water`.
+ * - Samples the real local baked Reflection Probe (walls, pergola & spring-blue sky!)
+ *   with automatic `flipY` orientation handling for both `.hdr` and `.ktx2` probes.
+ * - Organic noise-warped capillary ripples around the pouring pitcher impact (no bullseye rings).
+ * - Crisp Schlick Fresnel (`IOR 1.333`), deep mineral stone depth tint, delicate aeration foam,
+ *   and sunlit specular sparkles.
  */
 export function createWaterSurfaceMaterial(options: {
   isTrough: boolean;
+  kind?: WaterSurfaceKind;
   sunDirection: THREE.Vector3;
   reflectionProbeMap?: THREE.Texture | null;
+  rippleCenterWorld?: THREE.Vector3 | null;
   useNodeMaterials: boolean;
 }): TimeDrivenMaterialHandle {
-  const { isTrough, sunDirection, reflectionProbeMap = null, useNodeMaterials } = options;
+  const {
+    isTrough,
+    kind = isTrough ? 'trough' : 'well',
+    sunDirection,
+    reflectionProbeMap = null,
+    rippleCenterWorld = null,
+    useNodeMaterials,
+  } = options;
+
+  const isFlowingTrough = kind === 'trough';
+  const isMikveh = kind === 'mikveh';
 
   if (useNodeMaterials) {
     const uTime = uniform(0.0);
-    const uRippleOrigin = uniform(
-      new THREE.Vector2(isTrough ? -0.22 : 0.0, isTrough ? -0.34 : 0.0),
-    );
-    const uRippleStrength = uniform(isTrough ? 1.0 : 0.28);
+    const uHasProbe = uniform(reflectionProbeMap ? 1.0 : 0.0);
+    const uProbeYSign = uniform(reflectionProbeMap && !reflectionProbeMap.flipY ? -1.0 : 1.0);
     const uSunDir = uniform(sunDirection.clone().normalize());
+    const rippleXZ = rippleCenterWorld
+      ? new THREE.Vector2(rippleCenterWorld.x, rippleCenterWorld.z)
+      : new THREE.Vector2(1.0674, 1.3501);
+    const uRippleWorldXZ = uniform(rippleXZ);
 
-    const mat = new THREE_WEBGPU.MeshPhysicalNodeMaterial();
-    mat.transparent = true;
-    mat.roughness = 0.06;
-    mat.metalness = 0.05;
-    mat.ior = 1.333;
-    mat.clearcoat = 0.85;
-    mat.clearcoatRoughness = 0.05;
+    const mat = new THREE_WEBGPU.MeshStandardNodeMaterial();
+    mat.lightsNode = lights([]);
+    mat.roughness = 0.028;
+    mat.metalness = 0.0;
+    mat.transparent = !isMikveh;
     if (reflectionProbeMap) {
       mat.envMap = reflectionProbeMap;
-      mat.envMapIntensity = 1.25;
     }
 
-    // Subtle capillary vertex ripples around pitcher splash point
-    const pXZ = positionLocal.xz;
-    const distV = length(pXZ.sub(uRippleOrigin));
-    const waveV = sin(distV.mul(34.0).sub(uTime.mul(6.8)))
-      .mul(exp(distV.mul(-2.6)))
-      .mul(0.007)
-      .mul(uRippleStrength);
-    mat.positionNode = positionLocal.add(vec3(0.0, waveV, 0.0));
+    const deltaXZ = positionWorld.xz.sub(uRippleWorldXZ);
+    const noiseWarp = mx_noise_float(
+      positionWorld.mul(4.8).add(vec3(uTime.mul(0.26), float(0.0), uTime.mul(-0.14))),
+    )
+      .sub(0.5)
+      .mul(0.036);
+    const organicDist = length(deltaXZ).add(noiseWarp);
 
-    // Analytical ripple slope normal + Fresnel sky/limestone reflection + sun glint
-    const delta = pXZ.sub(uRippleOrigin);
-    const dist = length(delta).add(0.0001);
-    const dir = delta.div(dist);
+    // Gentle organic capillary ripples only on the trough receiving the pitcher stream
+    const rippleMask = isFlowingTrough ? float(1.0) : float(0.0);
+    const ringWave = sin(organicDist.mul(44.0).sub(uTime.mul(4.6)))
+      .mul(exp(organicDist.negate().mul(3.6)))
+      .mul(rippleMask);
 
-    const ring1 = cos(dist.mul(38.0).sub(uTime.mul(7.2))).mul(exp(dist.mul(-2.3)));
-    const ring2 = cos(dist.mul(64.0).sub(uTime.mul(10.5)))
-      .mul(exp(dist.mul(-3.8)))
-      .mul(0.45);
-    const micro = sin(positionWorld.x.mul(24.0).add(uTime.mul(1.9)))
-      .mul(cos(positionWorld.z.mul(27.0).sub(uTime.mul(1.5))))
-      .mul(0.07);
+    // Soft cross-drifting breeze micro-ripples on all standing water surfaces
+    const breeze1 = mx_noise_float(
+      positionWorld.mul(10.5).add(vec3(uTime.mul(0.35), float(0.0), uTime.mul(-0.26))),
+    ).sub(0.5);
+    const breeze2 = mx_noise_float(
+      positionWorld.mul(22.0).add(vec3(uTime.mul(-0.22), float(0.0), uTime.mul(0.41))),
+    ).sub(0.5);
 
-    const slope = dir
-      .mul(ring1.add(ring2))
-      .mul(0.22)
-      .mul(uRippleStrength)
-      .add(vec2(micro, micro.mul(0.8)));
+    const radialDir = deltaXZ.div(length(deltaXZ).add(0.001));
+    const waveNx = radialDir.x.mul(ringWave.mul(0.034)).add(breeze1.mul(0.022)).add(breeze2.mul(0.01));
+    const waveNz = radialDir.y.mul(ringWave.mul(0.034)).add(breeze1.mul(0.022)).add(breeze2.mul(0.01));
+    const waveN = normalize(vec3(waveNx, float(1.0), waveNz));
+    mat.normalNode = waveN;
 
-    const waterNormal = normalize(vec3(slope.x.negate(), float(1.0), slope.y.negate()));
+    // Gentle physical vertex heave on trough surface near pitcher splash
+    if (isFlowingTrough) {
+      const heave = sin(organicDist.mul(36.0).sub(uTime.mul(4.6)))
+        .mul(exp(organicDist.negate().mul(4.0)))
+        .mul(0.0038);
+      mat.positionNode = positionLocal.add(vec3(float(0.0), heave, float(0.0)));
+    }
+
     const viewDir = normalize(cameraPosition.sub(positionWorld));
-    const nDotV = clamp(dot(waterNormal, viewDir), float(0.0), float(1.0));
-    const fresnel = float(0.02).add(float(0.98).mul(pow(float(1.0).sub(nDotV), float(5.0))));
+    const reflDir = reflect(viewDir.negate(), waveN);
 
-    const refl = reflect(viewDir.negate(), waterNormal);
-    const skyCol = color(0xcfe0ef);
-    const stoneBounce = color(0x9e8c72);
-    const deepWater = color(isTrough ? 0x1d2b2d : 0x111a1d);
-    const envCol = mix(
-      stoneBounce.mul(0.65),
-      skyCol.mul(0.95),
-      smoothstep(float(-0.1), float(0.65), refl.y),
+    const sampledProbeNode = createEquirectProbeNode(
+      reflectionProbeMap ?? DEFAULT_PROBE_FALLBACK_TEX,
+      reflDir,
+      uProbeYSign,
+    );
+    const sampledProbe = sampledProbeNode.rgb.mul(1.22);
+    const fallbackSky = mix(
+      color(0x9a8f80).mul(0.45),
+      color(0x99bcd8).mul(0.95),
+      smoothstep(float(-0.08), float(0.58), reflDir.y),
+    );
+    const envReflect = mix(fallbackSky, sampledProbe, uHasProbe);
+
+    // Schlick Fresnel (water IOR 1.333) tuned so grazing views reflect sky/walls vividly
+    // while top-down views reveal deep mineral limestone water
+    const nDotV = clamp(max(dot(viewDir, waveN), float(0.0)), float(0.0), float(1.0));
+    const fresnel = clamp(
+      float(0.14).add(float(0.86).mul(pow(float(1.0).sub(nDotV), float(3.0)))),
+      float(0.14),
+      float(0.96),
     );
 
-    const halfVec = normalize(uSunDir.add(viewDir));
-    const spec = pow(max(dot(waterNormal, halfVec), float(0.0)), float(160.0)).mul(1.45);
-    const impactFoam = smoothstep(float(0.075), float(0.012), dist)
-      .mul(float(0.35).add(sin(uTime.mul(19.0)).mul(0.18)))
-      .mul(uRippleStrength);
+    const deepWater = isMikveh
+      ? color(0x162426)
+      : isFlowingTrough
+        ? color(0x182728)
+        : color(0x0f1819);
+    const sunHalf = normalize(uSunDir.add(viewDir));
+    const sunGlint = pow(max(dot(waveN, sunHalf), float(0.0)), float(180.0)).mul(1.55);
+    const impactFoam = isFlowingTrough
+      ? exp(organicDist.negate().mul(30.0))
+          .mul(float(0.28).add(sin(uTime.mul(14.0)).mul(0.07)))
+      : float(0.0);
 
-    const baseCol = mix(
-      deepWater,
-      envCol,
-      clamp(fresnel.mul(1.3).add(0.14), float(0.0), float(0.88)),
-    );
-    const finalCol = baseCol
-      .add(vec3(1.0, 0.97, 0.9).mul(spec))
-      .add(vec3(0.86, 0.91, 0.93).mul(impactFoam));
-
-    mat.colorNode = finalCol;
-    mat.opacityNode = float(0.92);
+    mat.colorNode = color(0x000000);
+    mat.emissiveNode = mix(deepWater.mul(0.62), envReflect, fresnel.mul(0.95))
+      .add(color(0xfff7ea).mul(sunGlint))
+      .add(color(0xe4edf2).mul(impactFoam));
+    mat.opacityNode = isMikveh ? float(1.0) : float(0.94);
 
     return {
       material: mat,
@@ -211,8 +304,15 @@ export function createWaterSurfaceMaterial(options: {
         uTime.value = t;
       },
       setEnvMap: (env: THREE.Texture | null) => {
-        mat.envMap = env;
-        mat.envMapIntensity = env ? 1.3 : 0.8;
+        if (env) {
+          sampledProbeNode.value = env;
+          uHasProbe.value = 1.0;
+          uProbeYSign.value = env.flipY ? 1.0 : -1.0;
+          mat.envMap = env;
+        } else {
+          uHasProbe.value = 0.0;
+          mat.envMap = null;
+        }
         mat.needsUpdate = true;
       },
       dispose: () => {
@@ -223,20 +323,20 @@ export function createWaterSurfaceMaterial(options: {
   }
 
   // Non-GLSL physical water fallback for classic WebGLRenderer
-  const rippleBump = createProceduralRippleBumpTexture(isTrough);
+  const rippleBump = createProceduralRippleBumpTexture(isFlowingTrough);
   const mat = new THREE.MeshPhysicalMaterial({
-    color: isTrough ? 0x26393b : 0x182528,
-    roughness: 0.07,
-    metalness: 0.08,
+    color: isMikveh ? 0x1c3033 : isFlowingTrough ? 0x203334 : 0x142022,
+    roughness: 0.04,
+    metalness: 0.06,
     ior: 1.333,
-    clearcoat: 0.9,
-    clearcoatRoughness: 0.06,
+    clearcoat: 1.0,
+    clearcoatRoughness: 0.04,
     bumpMap: rippleBump,
-    bumpScale: isTrough ? 0.018 : 0.008,
+    bumpScale: isFlowingTrough ? 0.016 : 0.007,
     envMap: reflectionProbeMap,
-    envMapIntensity: 1.35,
-    transparent: true,
-    opacity: 0.9,
+    envMapIntensity: 1.3,
+    transparent: !isMikveh,
+    opacity: isMikveh ? 1.0 : 0.93,
   });
 
   return {
@@ -258,55 +358,76 @@ export function createWaterSurfaceMaterial(options: {
 }
 
 /**
- * Transparent glossy pouring water stream (`SpilledWaterStream`) with animated laminar flow.
+ * Transparent glossy pouring water stream (`PROP_Water_Stream` / `SpilledWaterStream`)
+ * and aerated splash crown (`PROP_WaterSplash`).
+ * Samples local trough reflection probe + crisp sunlight glints + laminar ripples.
  */
 export function createWaterStreamMaterial(options: {
   sunDirection: THREE.Vector3;
   reflectionProbeMap?: THREE.Texture | null;
+  isSplash?: boolean;
   useNodeMaterials: boolean;
 }): TimeDrivenMaterialHandle {
-  const { sunDirection, reflectionProbeMap = null, useNodeMaterials } = options;
+  const { sunDirection, reflectionProbeMap = null, isSplash = false, useNodeMaterials } = options;
 
   if (useNodeMaterials) {
     const uTime = uniform(0.0);
+    const uHasProbe = uniform(reflectionProbeMap ? 1.0 : 0.0);
+    const uProbeYSign = uniform(reflectionProbeMap && !reflectionProbeMap.flipY ? -1.0 : 1.0);
     const uSunDir = uniform(sunDirection.clone().normalize());
 
     const mat = new THREE_WEBGPU.MeshPhysicalNodeMaterial();
+    mat.lightsNode = lights([]);
     mat.transparent = true;
     mat.depthWrite = false;
-    mat.roughness = 0.04;
-    mat.metalness = 0.02;
+    mat.roughness = isSplash ? 0.045 : 0.02;
+    mat.metalness = 0.0;
     mat.ior = 1.333;
-    if (reflectionProbeMap) {
-      mat.envMap = reflectionProbeMap;
-      mat.envMapIntensity = 1.4;
-    }
+    mat.clearcoat = 1.0;
+    mat.clearcoatRoughness = 0.01;
+    mat.side = THREE.DoubleSide;
 
-    const wobble = sin(positionLocal.y.mul(42.0).add(uTime.mul(22.0))).mul(0.0025);
-    mat.positionNode = positionLocal.add(vec3(wobble, 0.0, 0.0));
+    const wobble = sin(positionLocal.y.mul(44.0).add(uTime.mul(22.0))).mul(isSplash ? 0.001 : 0.0022);
+    mat.positionNode = positionLocal.add(vec3(wobble, float(0.0), float(0.0)));
+
+    const flowRipple = sin(positionWorld.y.mul(68.0).add(uTime.mul(22.0))).mul(0.5).add(0.5);
+    const fineRipple = mx_noise_float(
+      positionWorld.mul(26.0).add(vec3(float(0.0), uTime.mul(9.5), float(0.0))),
+    );
+    const nStream = normalize(
+      normalWorld.add(
+        vec3(
+          fineRipple.sub(0.5).mul(0.18),
+          flowRipple.sub(0.5).mul(0.12),
+          fineRipple.sub(0.5).mul(0.18),
+        ),
+      ),
+    );
 
     const viewDir = normalize(cameraPosition.sub(positionWorld));
-    const nDotV = clamp(abs(dot(normalWorld, viewDir)), float(0.0), float(1.0));
-    const rim = pow(float(1.0).sub(nDotV), float(2.2));
-
-    const uv0 = uv();
-    const streak = float(0.72).add(
-      sin(uv0.x.mul(28.0).add(sin(uv0.y.mul(12.0).sub(uTime.mul(24.0))).mul(3.0))).mul(0.28),
+    const reflDir = reflect(viewDir.negate(), nStream);
+    const sampledProbeNode = createEquirectProbeNode(
+      reflectionProbeMap ?? DEFAULT_PROBE_FALLBACK_TEX,
+      reflDir,
+      uProbeYSign,
     );
-    const flow = float(0.8).add(sin(uv0.y.mul(36.0).sub(uTime.mul(28.0))).mul(0.2));
+    const sampledProbe = sampledProbeNode.rgb;
+    const fallbackRefl = color(0xc7dae8);
+    const probeCol = mix(fallbackRefl, sampledProbe, uHasProbe);
 
+    const nDotV = clamp(abs(dot(nStream, viewDir)), float(0.0), float(1.0));
+    const fres = clamp(float(0.12).add(float(0.88).mul(pow(float(1.0).sub(nDotV), float(3.0)))), float(0.12), float(0.96));
     const halfVec = normalize(uSunDir.add(viewDir));
-    const spec = pow(max(dot(normalWorld, halfVec), float(0.0)), float(96.0)).mul(1.4);
+    const sunSpec = pow(max(dot(nStream, halfVec), float(0.0)), float(64.0));
 
-    const base = mix(vec3(0.68, 0.78, 0.82), vec3(0.96, 0.99, 1.0), clamp(rim.mul(0.75).add(spec), float(0.0), float(1.0)));
-    const alpha = clamp(
-      float(0.42).add(rim.mul(0.36)).add(streak.mul(flow).sub(0.5).mul(0.24)),
-      float(0.32),
-      float(0.86),
-    );
-
-    mat.colorNode = base;
-    mat.opacityNode = alpha;
+    const waterTint = isSplash ? color(0xe4edf2) : color(0xc9dae0);
+    mat.colorNode = color(0x000000);
+    mat.emissiveNode = mix(waterTint.mul(0.32), probeCol, float(0.72))
+      .mul(fres.mul(isSplash ? 0.92 : 0.78))
+      .add(color(0xfffaf0).mul(sunSpec.mul(isSplash ? 1.55 : 1.25).add(flowRipple.mul(0.14))));
+    mat.opacityNode = isSplash
+      ? clamp(float(0.42).add(fres.mul(0.42)).add(sunSpec.mul(0.34)), float(0.36), float(0.9))
+      : clamp(float(0.24).add(fres.mul(0.52)).add(flowRipple.mul(0.1)), float(0.22), float(0.84));
 
     return {
       material: mat,
@@ -314,7 +435,15 @@ export function createWaterStreamMaterial(options: {
         uTime.value = t;
       },
       setEnvMap: (env: THREE.Texture | null) => {
-        mat.envMap = env;
+        if (env) {
+          sampledProbeNode.value = env;
+          uHasProbe.value = 1.0;
+          uProbeYSign.value = env.flipY ? 1.0 : -1.0;
+          mat.envMap = env;
+        } else {
+          uHasProbe.value = 0.0;
+          mat.envMap = null;
+        }
         mat.needsUpdate = true;
       },
       dispose: () => {
@@ -326,17 +455,18 @@ export function createWaterStreamMaterial(options: {
 
   const streamTex = createProceduralStreamStreakTexture();
   const mat = new THREE.MeshPhysicalMaterial({
-    color: 0xe8f5f9,
-    roughness: 0.05,
-    metalness: 0.04,
+    color: isSplash ? 0xeef6fa : 0xe4f1f7,
+    roughness: 0.04,
+    metalness: 0.02,
     ior: 1.333,
     clearcoat: 1.0,
     alphaMap: streamTex,
     envMap: reflectionProbeMap,
-    envMapIntensity: 1.4,
+    envMapIntensity: 1.35,
     transparent: true,
-    opacity: 0.76,
+    opacity: isSplash ? 0.82 : 0.72,
     depthWrite: false,
+    side: THREE.DoubleSide,
   });
 
   return {
@@ -358,63 +488,143 @@ export function createWaterStreamMaterial(options: {
 }
 
 /**
- * Applies baked Cycles lightmaps on UV1 (`TEXCOORD_1`) with TSL screen-space / tangent
- * normal reconstruction on static `ENV_*` meshes (Bibel §7 & Prompt 11 §3).
+ * Applies baked Cycles HDR lightmaps strictly on UV1 (`TEXCOORD_1`) with full Cycles parity:
+ * - Disables real-time scene lights (`lightsNode = lights([])`) so static architecture is
+ *   NEVER double-/triple-lit!
+ * - Uses tiny physically calibrated cool sky fill instead of a flat milky grey floor,
+ *   restoring rich doorway cavities, pergola shade, and cool-sky-vs-warm-sun separation.
+ * - Integrates `COLOR_0` vertex weathering/dust/wetness, macro world-space limestone break-up,
+ *   grazing morning sun normal-relief modulation, real-time dynamic sun shadows on sunlit paving,
+ *   and subtle wet-stone sheen around the water trough reflecting the local probe.
  */
 export function applyStaticEnvLightmap(
   mesh: THREE.Mesh,
   lightmapTex: THREE.Texture,
   lightmapIntensity: number,
   useNodeMaterials: boolean,
+  options?: {
+    sunDirection?: THREE.Vector3;
+    sunLight?: THREE.DirectionalLight | null;
+    wetProbeMap?: THREE.Texture | null;
+  },
 ): void {
   const srcMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
   if (!srcMat) return;
 
   const std = srcMat as THREE.MeshStandardMaterial;
+  const matName = std.name || '';
+  const meshName = mesh.name || '';
 
-  // Ensure UV1 exists (copy UV0 as safe fallback if geometry lacks uv1)
-  if (!mesh.geometry.getAttribute('uv1') && mesh.geometry.getAttribute('uv')) {
+  const hasUV0 = Boolean(mesh.geometry.getAttribute('uv'));
+  const hasUV1 = Boolean(mesh.geometry.getAttribute('uv1'));
+  if (!hasUV1 && hasUV0) {
     mesh.geometry.setAttribute('uv1', mesh.geometry.getAttribute('uv'));
   }
 
   if (useNodeMaterials) {
     const nodeMat = new THREE_WEBGPU.MeshStandardNodeMaterial();
-    nodeMat.name = `${std.name || mesh.name}_TSLLightmapped`;
-    nodeMat.roughness = std.roughness ?? 0.86;
-    nodeMat.metalness = std.metalness ?? 0.0;
-    nodeMat.map = std.map ?? null;
-    nodeMat.color.copy(std.color ?? new THREE.Color(0xffffff));
-    nodeMat.roughnessMap = std.roughnessMap ?? null;
-    nodeMat.aoMap = std.aoMap ?? null;
-    nodeMat.aoMapIntensity = std.aoMapIntensity ?? 1.0;
+    nodeMat.name = `${matName || meshName}_TSLLightmapped`;
+    nodeMat.lightsNode = lights([]);
+    nodeMat.roughness = 0.9;
+    nodeMat.metalness = 0.0;
 
-    // Sample baked Cycles lightmap strictly from UV1 with scene.json intensity
-    const lmSample = texture(lightmapTex, uv(1)).rgb.mul(float(lightmapIntensity));
-    nodeMat.lightMap = lightmapTex;
-    nodeMat.lightMapIntensity = lightmapIntensity;
+    const uv0 = hasUV0 ? uv(0) : null;
+    const uv1 = hasUV1 || hasUV0 ? uv(1) : null;
 
-    // TSL normal reconstruction:
-    // - If a normal map is present, perturb using TSL normalMap()
-    // - Otherwise reconstruct crisp geometric normal from screen-space world derivatives (dFdx/dFdy)
-    if (std.normalMap) {
-      nodeMat.normalNode = normalMap(texture(std.normalMap), vec2(std.normalScale.x, std.normalScale.y));
+    let baseCol = std.map && uv0
+      ? meshName.startsWith('ENV_Aliyah_') && std.color
+        ? texture(std.map, uv0).rgb.mul(color(std.color))
+        : texture(std.map, uv0).rgb
+      : color(std.color ?? new THREE.Color(0xc4bcae));
+
+    // Subtle macro world-space mineral variation (eliminates flat repetitive tiling on plaster/stone)
+    const macroNoise = mx_noise_float(positionWorld.mul(0.85));
+    const hasVertexColor = Boolean(mesh.geometry.getAttribute('color'));
+    const vCol = hasVertexColor ? attribute('color', 'vec3') : vec3(0.5, 0.0, 0.4);
+    const varFactor = clamp(macroNoise.add(vCol.x).mul(0.5), float(0.0), float(1.0));
+    baseCol = baseCol.mul(mix(float(0.89), float(1.10), varFactor));
+
+    const isEarth = matName.includes('Earth') || matName.includes('Paving') || meshName.includes('Ground');
+    const isTrough = meshName.includes('WaterTrough') || matName.includes('Trough');
+    const isTimber = matName.includes('Timber') || meshName.includes('Timber') || meshName.includes('Doorway');
+    const isDimInterior =
+      matName.includes('DimInterior') || meshName.includes('DimInterior') || meshName.includes('Interior');
+
+    const wearStrength = isEarth ? 0.035 : 0.14;
+    const wearCol = isTimber ? color(0x6b6154) : color(0xbcb5a8);
+    baseCol = mix(baseCol, wearCol, clamp(vCol.z.mul(wearStrength), float(0.0), float(0.32)));
+
+    const dirtCol = isEarth || isTrough ? color(0x3a2f27) : color(0x4a4239);
+    baseCol = mix(
+      baseCol,
+      dirtCol,
+      clamp(vCol.y.mul(isTrough || isEarth ? 0.56 : 0.34), float(0.0), float(0.66)),
+    );
+
+    if (std.normalMap && uv0) {
+      nodeMat.normalNode = normalMap(texture(std.normalMap, uv0), vec2(1.08, 1.08));
     } else {
-      const reconstructedNormal = normalize(
-        cross(dFdx(positionWorld), dFdy(positionWorld)),
-      );
-      // Blend smoothly with vertex normalWorld for facet-free limestone shading
+      const reconstructedNormal = normalize(cross(dFdx(positionWorld), dFdy(positionWorld)));
       nodeMat.normalNode = normalize(mix(normalWorld, reconstructedNormal, float(0.18)));
     }
 
-    // Inject baked bounce contribution subtly via emissiveNode when lightmap is HDR/scaled
-    if (lightmapIntensity > 1.0) {
-      const baseAlbedo = std.map ? texture(std.map, uv()).rgb : color(std.color ?? new THREE.Color(0xffffff));
-      nodeMat.emissiveNode = baseAlbedo.mul(lmSample).mul(float(0.15));
+    // Preserve 100% of Cycles dynamic range & cool-shadow contrast above the toe while
+    // lifting zeroed UV1-overlap quoin faces gently to cool sky-bounce limestone shade (zero black blocks!).
+    const lmRaw = (uv1 ? texture(lightmapTex, uv1).rgb : vec3(0.45, 0.45, 0.45))
+      .mul(float(lightmapIntensity));
+    const safeSkyToe = isDimInterior ? vec3(0.012, 0.012, 0.014) : vec3(0.072, 0.08, 0.092);
+    const lmIrr = max(lmRaw, safeSkyToe);
+
+    // Subtle grazing morning sun relief modulation driven by normal map inside sunlit zones only
+    const sunDirVec = (options?.sunDirection ?? new THREE.Vector3(0.34, 0.8511, 0.4)).clone().normalize();
+    const sunDirNode = vec3(sunDirVec.x, sunDirVec.y, sunDirVec.z);
+    const nDotLDetail = clamp(dot(transformedNormalWorld, sunDirNode), float(0.14), float(1.35));
+    const nDotLGeom = clamp(dot(normalWorld, sunDirNode), float(0.24), float(1.05));
+    const sunPresence = smoothstep(float(0.55), float(1.55), luminance(lmIrr));
+    const detailRatio = mix(
+      float(1.0),
+      clamp(nDotLDetail.div(nDotLGeom), float(0.68), float(1.36)),
+      sunPresence.mul(0.75),
+    );
+
+    let emissiveOut = baseCol.mul(lmIrr).mul(detailRatio);
+
+    // Dynamic real-time shadow attenuation on sunlit ground so characters/props ground crisply
+    if (isEarth && options?.sunLight) {
+      const dynShadowNode = shadow(options.sunLight);
+      const dynShadowAtten = mix(float(1.0), mix(float(0.40), float(1.0), dynShadowNode), sunPresence);
+      emissiveOut = emissiveOut.mul(dynShadowAtten);
+      mesh.receiveShadow = true;
+    } else {
+      mesh.receiveShadow = false;
     }
 
+    // Subtle wet limestone sheen around the trough & splash zone reflecting local probe + sun
+    if ((isTrough || isEarth) && hasVertexColor) {
+      const wetMask = smoothstep(float(0.32), float(0.88), vCol.y);
+      const viewDir = normalize(cameraPosition.sub(positionWorld));
+      const reflDir = reflect(viewDir.negate(), transformedNormalWorld);
+      const wetProbeTex = options?.wetProbeMap ?? null;
+      const wetEnv = wetProbeTex
+        ? createEquirectProbeNode(
+            wetProbeTex,
+            reflDir,
+            uniform(wetProbeTex.flipY ? 1.0 : -1.0),
+          ).rgb
+        : mix(color(0x8d8274), color(0xb7cee3), smoothstep(float(0.0), float(0.65), reflDir.y));
+      const ndv = clamp(max(dot(viewDir, transformedNormalWorld), float(0.0)), float(0.0), float(1.0));
+      const wetFres = clamp(float(0.05).add(float(0.95).mul(pow(float(1.0).sub(ndv), float(3.8)))), float(0.05), float(0.85));
+      const sunHalf = normalize(sunDirNode.add(viewDir));
+      const wetSun = pow(max(dot(transformedNormalWorld, sunHalf), float(0.0)), float(64.0));
+      emissiveOut = emissiveOut
+        .add(wetEnv.mul(wetFres.mul(wetMask).mul(0.28)))
+        .add(color(0xfff7ea).mul(wetSun.mul(wetMask).mul(0.22)));
+    }
+
+    nodeMat.colorNode = color(0x000000);
+    nodeMat.emissiveNode = emissiveOut;
     mesh.material = nodeMat;
     mesh.castShadow = false;
-    mesh.receiveShadow = true;
     return;
   }
 
@@ -426,6 +636,116 @@ export function applyStaticEnvLightmap(
     mesh.castShadow = false;
     mesh.receiveShadow = true;
   }
+}
+
+/**
+ * Upgrades dynamic / foreground `PROP_*` and `ANIMAL_*` materials to crisp TSL NodeMaterials
+ * with baked object AO (`occlusionTexture`), `COLOR_0` cavity/wetness shading, woven cloth sheen,
+ * and subtle backlit solar translucency on thin olive/fig/blossom/herb spring foliage.
+ */
+export function upgradeDynamicPropMaterial(
+  mesh: THREE.Mesh,
+  srcMat: THREE.Material,
+  sunDirection: THREE.Vector3,
+  anisotropy: number,
+  useNodeMaterials: boolean,
+): THREE.Material {
+  const std = srcMat as THREE.MeshStandardMaterial;
+  if (!std || !std.isMeshStandardMaterial) return srcMat;
+
+  if (std.map) std.map.anisotropy = anisotropy;
+  if (std.normalMap) std.normalMap.anisotropy = anisotropy;
+  if (std.roughnessMap) std.roughnessMap.anisotropy = anisotropy;
+
+  const meshName = mesh.name || '';
+  const matName = std.name || '';
+  const hasUV0 = Boolean(mesh.geometry.getAttribute('uv'));
+  const hasVertexColor = Boolean(mesh.geometry.getAttribute('color'));
+
+  const isFoliage =
+    matName.includes('Leaf') ||
+    matName.includes('Foliage') ||
+    matName.includes('Blossom') ||
+    matName.includes('Herb') ||
+    matName.includes('Grass') ||
+    matName.includes('Chamomile') ||
+    matName.includes('Mustard');
+  const isFabric =
+    matName.includes('Cloth_') ||
+    meshName.includes('Cloth') ||
+    matName.includes('GoatHair');
+  const isDouble =
+    isFoliage ||
+    isFabric ||
+    meshName.includes('Basket') ||
+    meshName.includes('Straw') ||
+    meshName.includes('Shavings') ||
+    meshName.includes('Pergola') ||
+    meshName.includes('Canopy') ||
+    std.side === THREE.DoubleSide;
+
+  if (!useNodeMaterials) {
+    if (isDouble) std.side = THREE.DoubleSide;
+    if (std.aoMap) std.aoMapIntensity = Math.max(0.9, std.aoMapIntensity || 1.0);
+    std.needsUpdate = true;
+    return std;
+  }
+
+  const nodeMat = new THREE_WEBGPU.MeshPhysicalNodeMaterial({
+    roughness: isFoliage ? 0.68 : (std.roughness ?? 0.85),
+    metalness: std.metalness ?? 0.0,
+    sheen: isFabric ? 0.28 : 0.0,
+    sheenRoughness: 0.82,
+    side: isDouble ? THREE.DoubleSide : THREE.FrontSide,
+  });
+  nodeMat.name = `${matName || meshName}_TSLProp`;
+
+  const uv0 = hasUV0 ? uv(0) : null;
+  let pCol = std.map && uv0 ? texture(std.map, uv0).rgb : color(std.color ?? new THREE.Color(0x9b745a));
+  if (
+    std.map &&
+    std.color &&
+    (std.color.r < 0.99 || std.color.g < 0.99 || std.color.b < 0.99)
+  ) {
+    pCol = pCol.mul(color(std.color));
+  }
+
+  // Baked object-level ambient occlusion on UV0 (non-tiled props)
+  if (std.aoMap && uv0) {
+    const aoVal = texture(std.aoMap, uv0).r;
+    nodeMat.aoNode = aoVal;
+    pCol = pCol.mul(mix(float(0.48), float(1.0), aoVal));
+  }
+
+  // Cavity AO & moisture sheen from COLOR_0 on sculpted props (skip animals)
+  if (hasVertexColor && !meshName.includes('ANIMAL_')) {
+    const vc = attribute('color', 'vec3');
+    const cavityAO = mix(float(0.36), float(1.0), smoothstep(float(0.08), float(0.65), vc.z));
+    pCol = pCol.mul(cavityAO);
+    pCol = mix(pCol, color(0x2b221b), clamp(vc.y.mul(0.32), float(0.0), float(0.5)));
+    if (matName.includes('Terracotta') && uv0) {
+      const baseR = std.roughnessMap ? texture(std.roughnessMap, uv0).g : float(0.8);
+      nodeMat.roughnessNode = clamp(baseR.sub(vc.y.mul(0.46)), float(0.18), float(0.92));
+    }
+  } else if (std.roughnessMap && uv0) {
+    nodeMat.roughnessNode = texture(std.roughnessMap, uv0).g;
+  }
+
+  nodeMat.colorNode = pCol;
+  if (std.normalMap && uv0) {
+    nodeMat.normalNode = normalMap(texture(std.normalMap, uv0), vec2(0.88, 0.88));
+  }
+
+  // Physically motivated backlit solar transmission on thin spring leaves & blossoms
+  if (isFoliage) {
+    const sunDirVec = sunDirection.clone().normalize();
+    const viewDir = normalize(cameraPosition.sub(positionWorld));
+    const backDot = pow(clamp(dot(viewDir, vec3(-sunDirVec.x, -sunDirVec.y, -sunDirVec.z)), float(0.0), float(1.0)), float(2.8));
+    const leafLift = pCol.mul(color(0xf4ead0)).mul(backDot.mul(0.48).add(0.06));
+    nodeMat.emissiveNode = leafLift;
+  }
+
+  return nodeMat;
 }
 
 /**
@@ -447,7 +767,6 @@ export function applyLegacyGroundAo(
     mesh.updateWorldMatrix(true, false);
     for (let i = 0; i < posAttr.count; i++) {
       wp.fromBufferAttribute(posAttr, i).applyMatrix4(mesh.matrixWorld);
-      // Matches Blender Cycles AO bake bounds X:[-11.00, 11.00], Z:[-12.98, 12.98]
       uv1Arr[i * 2 + 0] = (wp.x + 11.0) / 22.0;
       uv1Arr[i * 2 + 1] = (-wp.z + 12.98) / 25.96;
     }
@@ -469,9 +788,8 @@ export function applyLegacyGroundAo(
     nodeMat.aoMap = groundAoTex;
     nodeMat.aoMapIntensity = 0.95;
 
-    // Contact dirt darkening in direct sun implemented purely in TSL
     const aoSample = clamp(texture(groundAoTex, uv(1)).r, float(0.0), float(1.0));
-    const contactDirt = mix(float(0.74), float(1.0), aoSample);
+    const contactDirt = mix(float(0.72), float(1.0), aoSample);
     const albedo = std.map ? texture(std.map, uv()).rgb : color(std.color);
     nodeMat.colorNode = albedo.mul(contactDirt);
 
@@ -488,9 +806,8 @@ export function applyLegacyGroundAo(
  * Calibrates character (skin/hair/eyes) and dynamic `PROP_*` materials per Bibel §7 & §8:
  * - Anisotropy upgrade for crisp oblique stone/ground/fabric clarity
  * - Hair alphaTest double-sided
- * - Subtle skin documentary roughness + warm terminator (no heavy real-time SSS)
- * - Wet cornea eye specular (roughness 0.06, envMapIntensity 1.35)
- * - Preserves baked object AO (`aoMap` / glTF `occlusionTexture`) on `PROP_*` & characters.
+ * - Subtle skin documentary roughness + soft ambient response
+ * - Wet cornea eye specular
  */
 export function calibrateMaterialSurface(
   mat: THREE.Material,
@@ -512,15 +829,15 @@ export function calibrateMaterialSurface(
     std.transparent = true;
     std.side = THREE.DoubleSide;
   } else if (name.startsWith('Mat_Skin_') || name.toLowerCase().includes('skin')) {
-    std.roughness = Math.max(0.55, Math.min(0.68, std.roughness || 0.62));
-    std.envMapIntensity = 0.68;
+    std.roughness = Math.max(0.54, Math.min(0.68, std.roughness || 0.6));
+    std.envMapIntensity = 0.55;
   } else if (name.includes('Eye') || name.toLowerCase().includes('cornea')) {
     std.roughness = 0.06;
     std.envMapIntensity = 1.35;
   }
 }
 
-/** Creates a deterministic radial particle sprite texture (for water droplets & sawdust motes). */
+/** Creates a deterministic radial particle sprite texture (for water droplets & dust/sawdust motes). */
 export function createSoftParticleSprite(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 32;
@@ -528,7 +845,7 @@ export function createSoftParticleSprite(): THREE.CanvasTexture {
   const ctx = c.getContext('2d')!;
   const g = ctx.createRadialGradient(16, 16, 1, 16, 16, 15);
   g.addColorStop(0, 'rgba(255,255,255,1)');
-  g.addColorStop(0.55, 'rgba(255,255,255,0.65)');
+  g.addColorStop(0.5, 'rgba(255,255,255,0.62)');
   g.addColorStop(1, 'rgba(255,255,255,0)');
   ctx.fillStyle = g;
   ctx.fillRect(0, 0, 32, 32);

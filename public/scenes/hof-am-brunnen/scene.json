@@ -52,9 +52,9 @@
       }
     ],
     "sun": {
-      "direction": [-0.34, -0.8511, -0.4],
-      "intensity": 3.4,
-      "color": "#fffaf0"
+      "direction": [-0.6, -0.714, -0.36],
+      "intensity": 3.5,
+      "color": "#fff6e8"
     }
   },
   "characters": [
@@ -204,6 +204,15 @@
   "player": {
     "spawn": "SPAWN_Player",
     "eyeHeight": 1.62
+  },
+  "navigation": {
+    "bounds": {
+      "minX": -3.72,
+      "maxX": 2.04,
+      "minZ": 7.76,
+      "maxZ": 10.78
+    },
+    "obstacles": []
   },
   "demo": "legacy/demo/ostern-live-demo-9x16.mp4"
 }

@@ -105,6 +105,7 @@ export class NavigationSystem {
   private syntheticNavMesh: THREE.Mesh | null = null;
 
   public bounds: WalkableBounds = { ...DEFAULT_COURTYARD_BOUNDS };
+  public floorY = 0;
   public obstacles: ObstacleCircle[] = DEFAULT_COURTYARD_OBSTACLES.map((o) => ({ ...o }));
   private npcObstacles: ObstacleCircle[] = DEFAULT_NPC_OBSTACLES.map((o) => ({ ...o }));
 
@@ -184,8 +185,21 @@ export class NavigationSystem {
     this.bvhGroundMeshes = groundTargets;
     this.bvhColliderMeshes = [...colMeshes];
 
-    // 2. Derive scene-specific walkable bounds & obstacles (Review N2)
-    const useLegacyDefaults = Boolean(isLegacy) || sceneId === 'hof-am-brunnen';
+    // 2. Derive scene-specific walkable floor elevation, bounds & obstacles (Review N2, DEC-017)
+    if (navMeshes.length > 0) {
+      const navBox = new THREE.Box3();
+      for (const m of navMeshes) {
+        m.updateWorldMatrix(true, false);
+        navBox.expandByObject(m);
+      }
+      this.floorY = navBox.isEmpty() ? 0 : (navBox.min.y + navBox.max.y) * 0.5;
+    } else {
+      this.floorY = 0;
+    }
+    this.groundPlane.constant = -this.floorY;
+
+    const useLegacyDefaults =
+      Boolean(isLegacy) || (sceneId === 'hof-am-brunnen' && navMeshes.length === 0);
     if (navigation?.bounds) {
       this.bounds = { ...navigation.bounds };
     } else if (navMeshes.length > 0) {
@@ -344,15 +358,15 @@ export class NavigationSystem {
     if (this.navQuery) {
       try {
         const res = this.navQuery.computePath(
-          { x: start.x, y: 0, z: start.z },
-          { x: safeGoal.x, y: 0, z: safeGoal.z },
+          { x: start.x, y: this.floorY, z: start.z },
+          { x: safeGoal.x, y: this.floorY, z: safeGoal.z },
         );
         if (res.success && res.path && res.path.length > 0) {
           const waypoints: THREE.Vector3[] = [];
           for (let i = 1; i < res.path.length; i++) {
             const p = res.path[i];
             const resolved = this.resolveCollisions(p.x, p.z);
-            waypoints.push(new THREE.Vector3(resolved.x, 0, resolved.z));
+            waypoints.push(new THREE.Vector3(resolved.x, this.floorY, resolved.z));
           }
           if (waypoints.length > 0) {
             return waypoints;
@@ -363,7 +377,7 @@ export class NavigationSystem {
       }
     }
 
-    return [new THREE.Vector3(safeGoal.x, 0, safeGoal.z)];
+    return [new THREE.Vector3(safeGoal.x, this.floorY, safeGoal.z)];
   }
 
   /**
@@ -390,7 +404,7 @@ export class NavigationSystem {
       const moveDist = Math.hypot(dx, dz);
       if (moveDist > 1e-4) {
         const wallClearance = 0.35;
-        this._rayOrigin.set(prevX, 0.9, prevZ);
+        this._rayOrigin.set(prevX, this.floorY + 0.9, prevZ);
         this._rayDir.set(dx / moveDist, 0, dz / moveDist);
         this.raycaster.set(this._rayOrigin, this._rayDir);
         this.raycaster.far = moveDist + wallClearance;

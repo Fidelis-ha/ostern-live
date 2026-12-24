@@ -37,6 +37,11 @@ import {
 import { CourtyardSoundscape } from '../game/soundscape';
 import { DemoDirector } from '../game/demoDirector';
 import {
+  WindowObservationDirector,
+  type CourtyardZoneTarget,
+  type WindowPortal,
+} from '../game/windowObservation';
+import {
   StoryCamRecorder,
   type RawRecordingResult,
 } from '../media/storyRecorder';
@@ -88,6 +93,7 @@ const _camWorldPos = new THREE.Vector3();
 const _camForward = new THREE.Vector3();
 const _shadowFocusPos = new THREE.Vector3();
 const _npcWorldPos = new THREE.Vector3();
+const _messengerArrivePos = new THREE.Vector3();
 
 export class EngineAppController {
   public readonly clock: EngineClock;
@@ -104,6 +110,8 @@ export class EngineAppController {
   private npcSystem: NpcSystem;
   private interaction: InteractionController;
   private demo: DemoDirector;
+  private windowDirector = new WindowObservationDirector();
+  private courtyardZoneTargets: CourtyardZoneTarget[] = [];
   private recorder: StoryCamRecorder;
   private fpsRegulator: RuntimeFpsRegulator;
 
@@ -326,7 +334,7 @@ export class EngineAppController {
       if (this.disposed) return;
 
       const spawn = this.runtime.getPlayerSpawnTransform();
-      this.player.setSpawn(spawn.position, spawn.yaw, spawn.eyeHeight);
+      this.player.setSpawn(spawn.position, spawn.yaw, spawn.eyeHeight, spawn.floorY);
 
       // 5. Preload Ink dialog.json (when configured) + voices & ambient manifests
       this.bridge.onLoadProgress({
@@ -530,11 +538,13 @@ export class EngineAppController {
         this.runtime.nodes.characters,
       );
 
-      // Register stationary human NPCs as >= 0.85 m collision circles so camera never clips into sleeves/torsos
+      // Register stationary human NPCs on the same floor level as >= 0.85 m collision circles
+      // so camera never clips into sleeves/torsos without creating phantom columns from downstairs courtyard NPCs
       const stationaryNpcCircles: Array<{ x: number; z: number; r: number }> = [];
       for (const [id, root] of this.runtime.nodes.characters.entries()) {
         if (id.startsWith('ANIMAL_') || id.startsWith('NPC_Passerby')) continue;
         root.getWorldPosition(_npcWorldPos);
+        if (Math.abs(_npcWorldPos.y - this.navigation.floorY) > 1.5) continue;
         stationaryNpcCircles.push({
           x: _npcWorldPos.x,
           z: _npcWorldPos.z,
@@ -542,6 +552,56 @@ export class EngineAppController {
         });
       }
       this.navigation.setDynamicNpcObstacles(stationaryNpcCircles);
+
+      // Discover indoor courtyard-facing window portals (`POI_Window_*`) for DEC-017 observation mode
+      const portals: WindowPortal[] = [];
+      for (const [poiName, poiObj] of this.runtime.nodes.pois.entries()) {
+        if (!poiName.startsWith('POI_Window_')) continue;
+        const wp = new THREE.Vector3();
+        poiObj.getWorldPosition(wp);
+        portals.push({
+          id: poiName,
+          position: wp,
+          // Courtyard lies North (-Z in Three.js) of the South Aliyah windows
+          outwardNormal: new THREE.Vector3(0, 0, -1),
+          halfWidth: poiName.includes('Main') ? 1.45 : 0.65,
+        });
+      }
+
+      let entrancePos: THREE.Vector3 | null = null;
+      const entranceNode = this.runtime.nodes.pois.get('POI_Messenger_Entrance');
+      if (entranceNode) {
+        entrancePos = new THREE.Vector3();
+        entranceNode.getWorldPosition(entrancePos);
+      }
+
+      let messengerTargetPos: THREE.Vector3 | null = null;
+      const messengerTargetNode = this.runtime.nodes.pois.get('POI_Messenger');
+      if (messengerTargetNode) {
+        messengerTargetPos = new THREE.Vector3();
+        messengerTargetNode.getWorldPosition(messengerTargetPos);
+      }
+
+      this.windowDirector.configure({
+        portals,
+        messengerEntrancePos: entrancePos,
+        messengerTargetPos,
+      });
+
+      // Cache 3D world positions of courtyard acoustic zones for gaze-through-window focus
+      this.courtyardZoneTargets = [];
+      for (const z of manifest.zones) {
+        const poiObj = this.runtime.nodes.pois.get(z.poi);
+        if (!poiObj) continue;
+        const wp = new THREE.Vector3();
+        poiObj.getWorldPosition(wp);
+        this.courtyardZoneTargets.push({
+          id: z.id,
+          x: wp.x,
+          y: wp.y + 0.9,
+          z: wp.z,
+        });
+      }
     }
   }
 
@@ -665,7 +725,61 @@ export class EngineAppController {
         }
       }
 
-      this.soundscape.update(this.player.position, !this.player.controlsLocked);
+      // Evaluate indoor window-gaze observation & automatic courtyard scene trigger (DEC-017)
+      _camForward.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
+      const winObs = this.windowDirector.update({
+        playerPos: this.camera.position,
+        cameraForward: _camForward,
+        courtyardZones: this.courtyardZoneTargets,
+        dt,
+        allowTrigger: !this.player.controlsLocked,
+      });
+
+      // Drive NPC_Messenger waiting/rushing entrance until she arrives at the WaterTrough
+      if (winObs.hasWindows) {
+        const messengerNode = this.runtime.nodes.characters.get('NPC_Messenger');
+        if (messengerNode) {
+          const pose = this.windowDirector.evaluateMessengerPose(_messengerArrivePos);
+          if (pose) {
+            messengerNode.position.set(_messengerArrivePos.x, 0, _messengerArrivePos.z);
+            messengerNode.rotation.y = pose.yaw;
+            this.runtime.lighting.updateBlobShadowPosition(
+              'NPC_Messenger',
+              _messengerArrivePos.x,
+              _messengerArrivePos.z,
+            );
+            if (pose.isRunning) {
+              this.runtime.playCharacterClip('NPC_Messenger', 'Talk_Urgent');
+            }
+          } else if (winObs.justTriggeredHeroScene) {
+            const tp = this.windowDirector.getMessengerTargetPosition();
+            messengerNode.position.set(tp.x, 0, tp.z);
+            const listenerNode = this.runtime.nodes.characters.get('NPC_Listener');
+            if (listenerNode) {
+              messengerNode.rotation.y = Math.atan2(
+                listenerNode.position.x - tp.x,
+                listenerNode.position.z - tp.z,
+              );
+            }
+            this.runtime.lighting.updateBlobShadowPosition('NPC_Messenger', tp.x, tp.z);
+            this.runtime.playCharacterClip('NPC_Messenger', 'Talk_Urgent');
+          }
+        }
+      }
+
+      this.soundscape.update(
+        this.player.position,
+        !this.player.controlsLocked,
+        winObs.hasWindows
+          ? {
+              hasWindows: true,
+              windowClarity: winObs.windowClarity,
+              observedZoneId: winObs.observedCourtyardZoneId,
+              heroSceneActive: winObs.phase === 'courtyard_scene_active',
+              justTriggeredHeroScene: winObs.justTriggeredHeroScene,
+            }
+          : undefined,
+      );
     }
 
     // 2. Update NPC & Animal Finite-State Machines (Tempo-Kontrastprinzip)

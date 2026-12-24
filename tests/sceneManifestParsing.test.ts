@@ -35,7 +35,7 @@ describe('SceneManifest parser & asset URL resolvers', () => {
       '/scenes/hof-am-brunnen/env_med.glb',
     );
     expect(resolveEnvironmentAssetUrl(manifest, 'high')).toBe(
-      '/scenes/hof-am-brunnen/env_med.glb',
+      '/scenes/hof-am-brunnen/env_high.glb',
     );
     expect(resolveEnvironmentAssetUrl(manifest, 'ultra')).toBe(
       resolveEnvironmentAssetUrl(manifest, 'high'),

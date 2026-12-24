@@ -61,12 +61,13 @@ export class LightingSystem {
     private readonly scene: THREE.Scene,
     private readonly engineRenderer: EngineRenderer,
   ) {
-    // 1. Neutral sky/limestone hemisphere fill
-    this.hemiLight = new THREE.HemisphereLight(0xe4eff9, 0xc9b18e, 0.82);
+    // 1. Neutral cool-sky / warm-limestone hemisphere fill (active on dynamic PROP_*, NPC_*, ANIMAL_*)
+    // Static ENV_* meshes with baked UV1 lightmaps disable real-time lights via lights([]) in TSL.
+    this.hemiLight = new THREE.HemisphereLight(0xb8d4ed, 0x9e8f7b, 0.54);
     this.scene.add(this.hemiLight);
 
     // 2. Dedicated local real-time sun shadow frustum (follows nearest dialogue character / player)
-    this.sunLight = new THREE.DirectionalLight(0xfff6ea, 2.5);
+    this.sunLight = new THREE.DirectionalLight(0xfff5e6, 2.6);
     this.sunTarget = new THREE.Object3D();
     this.sunTarget.position.set(0, 1.2, 4.0);
     this.scene.add(this.sunTarget);
@@ -82,17 +83,17 @@ export class LightingSystem {
     this.sunLight.shadow.camera.far = 36.0;
     this.applyShadowFrustumRadius(this.shadowFrustumRadius);
     // Tight bias tuned for face self-shadowing (headscarf, eye sockets, nose) without peter-panning
-    this.sunLight.shadow.bias = -0.00035;
-    this.sunLight.shadow.normalBias = 0.014;
+    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.normalBias = 0.018;
     this.scene.add(this.sunLight);
 
-    // 3. Subtle warm limestone bounce fill (prevents harsh black shadows on faces)
-    this.wallBounceLight = new THREE.DirectionalLight(0xe8d2b0, 0.44);
+    // 3. Subtle limestone courtyard bounce fill (prevents crushed dark backsides without flattening contrast)
+    this.wallBounceLight = new THREE.DirectionalLight(0xc9d2dd, 0.2);
     this.wallBounceLight.position.set(-7.5, 4.5, -2.0);
     this.scene.add(this.wallBounceLight);
 
     // 4. L2 Spherical Harmonics LightProbe for indirect GI on characters & dynamic PROP_*
-    this.lightProbe = new THREE.LightProbe(this.buildSH3(DEFAULT_COURTYARD_SH), 0.35);
+    this.lightProbe = new THREE.LightProbe(this.buildSH3(DEFAULT_COURTYARD_SH), 0.42);
     this.scene.add(this.lightProbe);
   }
 
@@ -113,14 +114,14 @@ export class LightingSystem {
     }
 
     this.sunLight.color.set(sunCfg.color);
-    // Calibrate legacy vs baked-lightmap scenes for neutral bright Jerusalem daylight
+    // Calibrate dynamic sun key against LightProbe & HemisphereLight so props/characters match baked courtyard contrast
     this.sunLight.intensity = manifest.legacy
       ? Math.min(2.6, sunCfg.intensity * 0.78)
-      : sunCfg.intensity;
+      : Math.min(2.9, sunCfg.intensity * 0.78);
 
     if (manifest.environment.lightProbeSH && manifest.environment.lightProbeSH.length === 9) {
       this.lightProbe.sh.copy(this.buildSH3(manifest.environment.lightProbeSH));
-      this.lightProbe.intensity = 0.45;
+      this.lightProbe.intensity = 0.48;
     }
 
     this.updateShadowFocus(this.sunTarget.position);
@@ -191,10 +192,18 @@ export class LightingSystem {
       if (cfg.texture) {
         try {
           const url = resolveSceneAssetUrl(manifest.id, cfg.texture);
-          const tex = url.toLowerCase().endsWith('.hdr')
-            ? await new RGBELoader().loadAsync(url)
-            : await texLoader.loadAsync(url);
+          if (url.toLowerCase().endsWith('.hdr')) {
+            const tex = await new RGBELoader().loadAsync(url);
+            tex.mapping = THREE.EquirectangularReflectionMapping;
+            tex.needsUpdate = true;
+            this.reflectionProbes.set(cfg.id, tex);
+            this.disposableTargets.push(tex);
+            continue;
+          }
+          const tex = await texLoader.loadAsync(url);
+          tex.colorSpace = THREE.SRGBColorSpace;
           tex.mapping = THREE.EquirectangularReflectionMapping;
+          tex.needsUpdate = true;
           this.reflectionProbes.set(cfg.id, tex);
           this.disposableTargets.push(tex);
           continue;
@@ -381,7 +390,7 @@ export class LightingSystem {
   private setSceneEnvironment(tex: THREE.Texture, disposable: { dispose: () => void }): void {
     this.envTexture = tex;
     this.scene.environment = tex;
-    this.scene.environmentIntensity = 0.72;
+    this.scene.environmentIntensity = 0.42;
     this.disposableTargets.push(disposable);
   }
 

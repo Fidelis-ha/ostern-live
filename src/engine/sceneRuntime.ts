@@ -22,6 +22,7 @@ import {
   createSpringSkyDome,
   createWaterStreamMaterial,
   createWaterSurfaceMaterial,
+  upgradeDynamicPropMaterial,
   type TimeDrivenMaterialHandle,
 } from './materials';
 import {
@@ -73,9 +74,11 @@ export class SceneRuntime {
   private standaloneCharacters: Array<{ id: string; root: THREE.Object3D }> = [];
   private waterHandles: TimeDrivenMaterialHandle[] = [];
   private waterDroplets: THREE.Points | null = null;
-  private dropletOrigin = new THREE.Vector3();
+  private dropletOrigin = new THREE.Vector3(1.0674, 0.4629, 1.3501);
   private dustMotes: THREE.Points | null = null;
-  private clothMeshes: THREE.Mesh[] = [];
+  private airMotes: THREE.Points | null = null;
+  private clothMeshes: Array<{ mesh: THREE.Mesh; baseRotX: number; baseRotZ: number }> = [];
+  private foliageMeshes: Array<{ mesh: THREE.Object3D; baseRotZ: number }> = [];
   private currentTier: QualityTier = 'medium';
   private particleRng: SeededRng;
 
@@ -97,7 +100,10 @@ export class SceneRuntime {
     this.lighting = new LightingSystem(this.scene, engineRenderer);
     this.assetLoader = new AssetLoader(engineRenderer);
 
-    this.skyDome = createSpringSkyDome(engineRenderer.supportsNodeMaterials());
+    this.skyDome = createSpringSkyDome(
+      engineRenderer.supportsNodeMaterials(),
+      this.lighting.sunDirection,
+    );
     this.scene.add(this.skyDome);
   }
 
@@ -142,6 +148,16 @@ export class SceneRuntime {
     this.manifest = manifest;
     this.currentSceneId = manifest.id;
     this.lighting.configureFromManifest(manifest);
+
+    // Refresh sky dome so solar scattering aligns with this scene's exact sun direction
+    this.scene.remove(this.skyDome);
+    this.skyDome.geometry.dispose();
+    (this.skyDome.material as THREE.Material).dispose();
+    this.skyDome = createSpringSkyDome(
+      this.engineRenderer.supportsNodeMaterials(),
+      this.lighting.sunDirection,
+    );
+    this.scene.add(this.skyDome);
 
     // Parallel load: HDRI + Playable Base Environment GLB + Optional Ground AO / Lightmaps
     const groundAoPromise = manifest.environment.groundAo
@@ -275,17 +291,39 @@ export class SceneRuntime {
     if (this.dustMotes) {
       const dAttr = this.dustMotes.geometry.getAttribute('position') as THREE.BufferAttribute;
       for (let i = 0; i < dAttr.count; i++) {
-        let y = dAttr.getY(i) - dt * 0.06;
-        if (y < 0.25) y = 1.75;
+        let y = dAttr.getY(i) - dt * 0.055;
+        if (y < 0.35) y = 1.9;
         dAttr.setY(i, y);
-        dAttr.setX(i, dAttr.getX(i) + Math.sin(t * 0.8 + i) * 0.0008);
+        dAttr.setX(i, dAttr.getX(i) + Math.sin(t * 0.85 + i * 1.3) * 0.0007);
       }
       dAttr.needsUpdate = true;
     }
 
-    // Gently swaying laundry clotheslines
+    // Ultra-subtle sunlit courtyard air/pollen motes drifting lazily through April morning light
+    if (this.airMotes) {
+      const aAttr = this.airMotes.geometry.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < aAttr.count; i++) {
+        let y = aAttr.getY(i) + Math.sin(t * 0.42 + i * 1.7) * dt * 0.035;
+        if (y < 0.65) y = 3.2;
+        if (y > 3.6) y = 0.8;
+        aAttr.setY(i, y);
+        aAttr.setX(i, aAttr.getX(i) + Math.cos(t * 0.31 + i * 0.9) * dt * 0.04);
+      }
+      aAttr.needsUpdate = true;
+    }
+
+    // Gently swaying laundry cloths with organic per-cloth phase & secondary twist
     for (let idx = 0; idx < this.clothMeshes.length; idx++) {
-      this.clothMeshes[idx].rotation.x = Math.sin(t * 1.5 + idx * 0.85) * 0.038;
+      const entry = this.clothMeshes[idx];
+      const phase = t * (1.28 + (idx % 3) * 0.14) + idx * 1.07;
+      entry.mesh.rotation.x = entry.baseRotX + Math.sin(phase) * 0.032 + Math.sin(phase * 2.13) * 0.009;
+      entry.mesh.rotation.z = entry.baseRotZ + Math.cos(phase * 0.72) * 0.011;
+    }
+
+    // Soft April morning breeze across olive/fig/pomegranate foliage
+    for (let idx = 0; idx < this.foliageMeshes.length; idx++) {
+      const f = this.foliageMeshes[idx];
+      f.mesh.rotation.z = f.baseRotZ + Math.sin(t * 0.92 + idx * 1.6) * 0.0045;
     }
 
     // Distance-based LOD evaluation for all 10 characters
@@ -315,7 +353,12 @@ export class SceneRuntime {
     entry.activeClipName = clipName;
   }
 
-  public getPlayerSpawnTransform(): { position: THREE.Vector3; yaw: number; eyeHeight: number } {
+  public getPlayerSpawnTransform(): {
+    position: THREE.Vector3;
+    yaw: number;
+    eyeHeight: number;
+    floorY: number;
+  } {
     const eyeHeight = this.manifest?.player.eyeHeight ?? 1.62;
     if (this.nodes.spawnPlayer) {
       const wp = new THREE.Vector3();
@@ -323,10 +366,12 @@ export class SceneRuntime {
       this.nodes.spawnPlayer.getWorldPosition(wp);
       this.nodes.spawnPlayer.getWorldQuaternion(wq);
       const euler = new THREE.Euler().setFromQuaternion(wq, 'YXZ');
+      const floorY = Math.abs(wp.y) > 0.05 ? wp.y : 0;
       return {
-        position: new THREE.Vector3(wp.x, eyeHeight, wp.z),
+        position: new THREE.Vector3(wp.x, floorY + eyeHeight, wp.z),
         yaw: euler.y,
         eyeHeight,
+        floorY,
       };
     }
     // Default courtyard entry looking north toward water trough & well
@@ -334,6 +379,7 @@ export class SceneRuntime {
       position: new THREE.Vector3(-0.15, eyeHeight, 6.45),
       yaw: 0.04,
       eyeHeight,
+      floorY: 0,
     };
   }
 
@@ -353,7 +399,11 @@ export class SceneRuntime {
     animations: THREE.AnimationClip[],
     groundAoTex: THREE.Texture | null,
     lightmapBundle: {
-      metadata: { lightmapScale?: number; atlases?: Record<string, string[]> } | null;
+      metadata: {
+        lightmapScale?: number;
+        waterRippleCenter?: [number, number, number];
+        atlases?: Record<string, string[]>;
+      } | null;
       textures: Map<string, THREE.Texture>;
     },
     tier: QualityTier,
@@ -376,6 +426,11 @@ export class SceneRuntime {
       groundAoTex.wrapT = THREE.ClampToEdgeWrapping;
     }
 
+    // Load / capture local Reflection Probes BEFORE binding static wet stone & water TSL materials
+    await this.lighting.buildWaterReflectionProbes(manifest, root);
+    const troughProbe = this.lighting.getReflectionProbe('WaterTrough');
+    const wellProbe = this.lighting.getReflectionProbe('CourtyardWell');
+
     // Build reverse lookup meshName -> lightmap atlas texture
     const meshToLightmap = new Map<string, THREE.Texture>();
     if (lightmapBundle.metadata?.atlases) {
@@ -391,22 +446,49 @@ export class SceneRuntime {
       (manifest.environment.lightmapIntensity ?? 1.0) *
       (lightmapBundle.metadata?.lightmapScale ?? 1.0);
 
-    // Prepare TSL water materials (probes attached right after local capture)
+    const rc = lightmapBundle.metadata?.waterRippleCenter;
+    const rippleCenterWorld = rc ? new THREE.Vector3(rc[0], rc[1], rc[2]) : null;
+    if (rippleCenterWorld) {
+      this.dropletOrigin.copy(rippleCenterWorld);
+      this.dropletOrigin.y += 0.16;
+    }
+
+    // Prepare TSL water materials with real baked reflection probes attached immediately
     const troughWater = createWaterSurfaceMaterial({
       isTrough: true,
+      kind: 'trough',
       sunDirection: this.lighting.sunDirection,
+      reflectionProbeMap: troughProbe,
+      rippleCenterWorld,
       useNodeMaterials: useNodes,
     });
     const wellWater = createWaterSurfaceMaterial({
       isTrough: false,
+      kind: 'well',
       sunDirection: this.lighting.sunDirection,
+      reflectionProbeMap: wellProbe,
+      useNodeMaterials: useNodes,
+    });
+    const mikvehWater = createWaterSurfaceMaterial({
+      isTrough: false,
+      kind: 'mikveh',
+      sunDirection: this.lighting.sunDirection,
+      reflectionProbeMap: wellProbe,
       useNodeMaterials: useNodes,
     });
     const streamWater = createWaterStreamMaterial({
       sunDirection: this.lighting.sunDirection,
+      reflectionProbeMap: troughProbe,
+      isSplash: false,
       useNodeMaterials: useNodes,
     });
-    this.waterHandles.push(troughWater, wellWater, streamWater);
+    const splashWater = createWaterStreamMaterial({
+      sunDirection: this.lighting.sunDirection,
+      reflectionProbeMap: troughProbe,
+      isSplash: true,
+      useNodeMaterials: useNodes,
+    });
+    this.waterHandles.push(troughWater, wellWater, mikvehWater, streamWater, splashWater);
 
     // Index all Bibel §5 prefixes & apply materials/lightmaps
     root.traverse((obj) => {
@@ -434,6 +516,10 @@ export class SceneRuntime {
         }
       }
 
+      if (name.includes('CourtyardFoliage') && !(obj as THREE.Mesh).isMesh) {
+        this.foliageMeshes.push({ mesh: obj, baseRotZ: obj.rotation.z });
+      }
+
       if (!(obj as THREE.Mesh).isMesh) return;
       const m = obj as THREE.Mesh;
 
@@ -454,44 +540,105 @@ export class SceneRuntime {
         this.nodes.propMeshes.push(m);
       }
 
-      // Shadow setup: static ENV with lightmap receives shadows only; characters & props cast & receive
-      const lmTex = meshToLightmap.get(name);
+      // Water surfaces, stream & splash crown
+      if (name.includes('WaterTrough_Surface') || name.includes('Water_Trough')) {
+        m.castShadow = false;
+        m.receiveShadow = false;
+        m.material = troughWater.material;
+        return;
+      }
+      if (name.includes('CourtyardWell_Water') || name.includes('Water_Well')) {
+        m.castShadow = false;
+        m.receiveShadow = false;
+        m.material = wellWater.material;
+        return;
+      }
+      if (name.includes('Mikveh_Water')) {
+        m.castShadow = false;
+        m.receiveShadow = false;
+        m.material = mikvehWater.material;
+        return;
+      }
+      if (name.includes('SpilledWaterStream') || name.includes('Water_Stream')) {
+        m.castShadow = false;
+        m.receiveShadow = false;
+        m.material = streamWater.material;
+        return;
+      }
+      if (name.includes('WaterSplash')) {
+        m.castShadow = false;
+        m.receiveShadow = false;
+        m.material = splashWater.material;
+        return;
+      }
+
+      // Static ENV_* with baked Cycles HDR lightmap on UV1 (real-time lights disabled via lights([]))
+      const cleanName = name.replace(/\.\d+$/, '');
+      const lmTex = meshToLightmap.get(name) ?? meshToLightmap.get(cleanName);
       if (lmTex) {
-        applyStaticEnvLightmap(m, lmTex, lmIntensity, useNodes);
-      } else {
-        m.castShadow = !name.startsWith('ENV_Ground') && name !== 'CourtyardGround';
-        m.receiveShadow = true;
+        applyStaticEnvLightmap(m, lmTex, lmIntensity, useNodes, {
+          sunDirection: this.lighting.sunDirection,
+          sunLight: this.lighting.sunLight,
+          wetProbeMap: troughProbe,
+        });
+        const mats = Array.isArray(m.material) ? m.material : [m.material];
+        for (const mat of mats) {
+          calibrateMaterialSurface(mat, aniso);
+        }
+        return;
       }
 
       // Legacy CourtyardGround baked AO
       if (name === 'CourtyardGround' && groundAoTex) {
         applyLegacyGroundAo(m, groundAoTex, useNodes);
+        return;
       }
 
-      const mats = Array.isArray(m.material) ? m.material : [m.material];
-      for (const mat of mats) {
-        calibrateMaterialSurface(mat, aniso);
+      // Dynamic PROP_* & ANIMAL_* upgraded to TSL with object AO, cloth sheen & backlit foliage
+      const shouldCastShadow =
+        !name.startsWith('ENV_Ground') &&
+        name !== 'CourtyardGround' &&
+        (name.includes('Pitcher') ||
+          name.includes('Basket') ||
+          name.includes('Amphora') ||
+          name.includes('Tabun') ||
+          name.includes('Stool') ||
+          name.includes('SideTable') ||
+          name.includes('Workbench') ||
+          name.includes('Quern') ||
+          name.includes('Keli') ||
+          name.includes('ANIMAL_') ||
+          name.includes('Doves') ||
+          name.includes('WellBucket') ||
+          name.includes('Cloth'));
+      m.castShadow = shouldCastShadow;
+      m.receiveShadow = true;
+
+      if (Array.isArray(m.material)) {
+        m.material = m.material.map((mat) =>
+          upgradeDynamicPropMaterial(m, mat, this.lighting.sunDirection, aniso, useNodes),
+        );
+      } else {
+        m.material = upgradeDynamicPropMaterial(
+          m,
+          m.material,
+          this.lighting.sunDirection,
+          aniso,
+          useNodes,
+        );
       }
 
-      if (name.includes('WaterTrough_Surface') || name.includes('Water_Trough')) {
-        m.castShadow = false;
-        m.material = troughWater.material;
-      } else if (name.includes('CourtyardWell_Water') || name.includes('Water_Well')) {
-        m.castShadow = false;
-        m.material = wellWater.material;
-      } else if (name.includes('SpilledWaterStream') || name.includes('Water_Stream')) {
-        m.castShadow = false;
-        m.material = streamWater.material;
-      } else if (name.includes('Clothesline') && name.includes('Cloth')) {
-        this.clothMeshes.push(m);
+      if (name.includes('Clothesline') && name.includes('Cloth')) {
+        this.clothMeshes.push({
+          mesh: m,
+          baseRotX: m.rotation.x,
+          baseRotZ: m.rotation.z,
+        });
+      }
+      if (name.includes('CourtyardFoliage')) {
+        this.foliageMeshes.push({ mesh: m, baseRotZ: m.rotation.z });
       }
     });
-
-    // Capture / load local Reflection Probes for reflective water surfaces
-    await this.lighting.buildWaterReflectionProbes(manifest, root);
-    troughWater.setEnvMap?.(this.lighting.getReflectionProbe('WaterTrough'));
-    wellWater.setEnvMap?.(this.lighting.getReflectionProbe('CourtyardWell'));
-    streamWater.setEnvMap?.(this.lighting.getReflectionProbe('WaterTrough'));
 
     // Start embedded animations driven strictly by EngineClock
     if (animations && animations.length > 0) {
@@ -503,13 +650,15 @@ export class SceneRuntime {
       this.mixers.push(mixer);
     }
 
-    // Courtyard micro-life (deterministic SeededRng)
+    // Courtyard micro-life (deterministic SeededRng, real physical particles — ZERO fog/god rays!)
     this.createSawdustMotes();
-    const streamObj = root.getObjectByName('SpilledWaterStream');
-    if (streamObj) {
+    this.createMorningAirMotes();
+    const streamObj =
+      root.getObjectByName('PROP_Water_Stream') ?? root.getObjectByName('SpilledWaterStream');
+    if (!rippleCenterWorld && streamObj) {
       streamObj.getWorldPosition(this.dropletOrigin);
-      this.createWaterSplashParticles(this.dropletOrigin);
     }
+    this.createWaterSplashParticles(this.dropletOrigin);
   }
 
   private async mountCharacters(
@@ -647,6 +796,7 @@ export class SceneRuntime {
         const oldWaterHandles = this.waterHandles;
         const oldDroplets = this.waterDroplets;
         const oldDust = this.dustMotes;
+        const oldAir = this.airMotes;
         const oldEnvMixer = this.environmentMixer;
         const oldLightMaps = new Set(this.activeLightmapTextures);
 
@@ -662,11 +812,14 @@ export class SceneRuntime {
         if (oldEnvRoot) this.scene.remove(oldEnvRoot);
         if (oldDroplets) this.scene.remove(oldDroplets);
         if (oldDust) this.scene.remove(oldDust);
+        if (oldAir) this.scene.remove(oldAir);
 
         this.waterHandles = [];
         this.waterDroplets = null;
         this.dustMotes = null;
+        this.airMotes = null;
         this.clothMeshes = [];
+        this.foliageMeshes = [];
         this.activeLightmapTextures = new Set();
         this.nodes = this.createEmptyIndex();
 
@@ -730,13 +883,26 @@ export class SceneRuntime {
         }
         this.disposePoints(oldDroplets);
         this.disposePoints(oldDust);
-        if (oldEnvRoot) {
-          disposeObject3D(oldEnvRoot, skipTextures);
-        }
-        for (const lmTex of oldLightMaps) {
-          if (!skipTextures.has(lmTex)) {
-            lmTex.dispose();
+        this.disposePoints(oldAir);
+        const disposeOldEnv = () => {
+          if (oldEnvRoot) {
+            try {
+              disposeObject3D(oldEnvRoot, skipTextures);
+            } catch {
+              // WebGPU backend may have already released attribute buffers during swap
+            }
           }
+          for (const lmTex of oldLightMaps) {
+            if (!skipTextures.has(lmTex)) {
+              lmTex.dispose();
+            }
+          }
+        };
+        if (this.engineRenderer.supportsNodeMaterials() && typeof requestAnimationFrame !== 'undefined') {
+          // Defer buffer release past the active WebGPU frame so render-pass bindings clear cleanly
+          requestAnimationFrame(() => requestAnimationFrame(disposeOldEnv));
+        } else {
+          disposeOldEnv();
         }
         if (oldEnvUrl && oldEnvUrl !== targetEnvUrl) {
           this.assetLoader.evictGltfUrl(oldEnvUrl);
@@ -787,23 +953,47 @@ export class SceneRuntime {
     const count = 42;
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      positions[i * 3 + 0] = 3.8 + (this.particleRng.next() - 0.5) * 1.8;
-      positions[i * 3 + 1] = 0.5 + this.particleRng.next() * 1.4;
-      positions[i * 3 + 2] = -2.1 + (this.particleRng.next() - 0.5) * 2.0;
+      // Positioned directly above the M2-Hist Tekton workbench under the East pergola
+      positions[i * 3 + 0] = 3.25 + (this.particleRng.next() - 0.5) * 1.9;
+      positions[i * 3 + 1] = 0.65 + this.particleRng.next() * 1.3;
+      positions[i * 3 + 2] = -6.15 + (this.particleRng.next() - 0.5) * 2.2;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
     const mat = new THREE.PointsMaterial({
-      color: 0xe8d9be,
+      color: 0xe6d4b5,
       size: 0.022,
       map: createSoftParticleSprite(),
       transparent: true,
-      opacity: 0.42,
+      opacity: 0.36,
       depthWrite: false,
     });
     this.dustMotes = new THREE.Points(geo, mat);
     this.dustMotes.name = 'FX_SawdustMotes';
     this.scene.add(this.dustMotes);
+  }
+
+  private createMorningAirMotes(): void {
+    const count = 48;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      positions[i * 3 + 0] = (this.particleRng.next() - 0.5) * 7.0;
+      positions[i * 3 + 1] = 0.9 + this.particleRng.next() * 2.6;
+      positions[i * 3 + 2] = -5.0 + this.particleRng.next() * 10.0;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({
+      color: 0xf7efe0,
+      size: 0.018,
+      map: createSoftParticleSprite(),
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+    });
+    this.airMotes = new THREE.Points(geo, mat);
+    this.airMotes.name = 'FX_MorningAirMotes';
+    this.scene.add(this.airMotes);
   }
 
   private createWaterSplashParticles(origin: THREE.Vector3): void {
@@ -885,6 +1075,11 @@ export class SceneRuntime {
       this.disposePoints(this.dustMotes);
       this.dustMotes = null;
     }
+    if (this.airMotes) {
+      this.scene.remove(this.airMotes);
+      this.disposePoints(this.airMotes);
+      this.airMotes = null;
+    }
 
     for (const lmTex of this.activeLightmapTextures) {
       if (!skipTextures.has(lmTex)) {
@@ -902,6 +1097,7 @@ export class SceneRuntime {
     this.loadedEnvUrl = null;
     this.groundAoTex = null;
     this.clothMeshes = [];
+    this.foliageMeshes = [];
     this.lodManager.clear();
     this.nodes = this.createEmptyIndex();
   }

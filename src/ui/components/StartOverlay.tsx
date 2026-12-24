@@ -51,8 +51,9 @@ export const StartOverlay: React.FC<StartOverlayProps> = ({
           ostern-live.de
         </h1>
         <p className="mt-2 text-[13px] leading-relaxed text-stone-300">
-          Du stehst mit deiner Kamera in einem gewöhnlichen Nachbarschaftshof. Überall geht der
-          Alltag weiter – nur am steinernen Wassertrog steht für zwei Menschen die Welt still.
+          Du stehst mit deiner Kamera in einem Jerusalemer Obergemach am frühen Morgen nach dem
+          Sabbat. Im Raum liegt noch die Ruhe des Morgens – doch durch das offene Fenster dringen
+          Stimmen aus dem Innenhof herauf.
         </p>
 
         <div className="mt-4 flex flex-col gap-2">

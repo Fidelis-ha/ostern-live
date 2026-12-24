@@ -47,6 +47,7 @@ const GYRO_WATCHDOG_TIMEOUT_SEC = 1.5;
 
 export class PlayerController {
   public eyeHeight = 1.62;
+  public floorY = 0;
   public position = new THREE.Vector3(-0.15, 1.62, 6.45);
   public yaw = 0.04;
   public pitch = -0.04;
@@ -117,20 +118,22 @@ export class PlayerController {
     this.bindInputs();
   }
 
-  public setSpawn(position: THREE.Vector3, yaw: number, eyeHeight: number): void {
+  public setSpawn(position: THREE.Vector3, yaw: number, eyeHeight: number, floorY = 0): void {
+    this.floorY = floorY;
     this.eyeHeight = eyeHeight;
-    this.position.set(position.x, eyeHeight, position.z);
+    this.position.set(position.x, floorY + eyeHeight, position.z);
     this.yaw = yaw;
-    this.pitch = -0.04;
+    this.pitch = floorY > 1.0 ? -0.16 : -0.04;
     this.waypoints = [];
     this.currentSpeed = 0;
+    this.targetRingMesh.position.y = floorY + 0.035;
     this.targetRingMesh.visible = false;
     this.gyroTracker.reset();
     this.applyCameraTransform(0, 0, 0);
   }
 
   public setPose(x: number, z: number, yaw: number, pitch = -0.04): void {
-    this.position.set(x, this.eyeHeight, z);
+    this.position.set(x, this.floorY + this.eyeHeight, z);
     this.yaw = yaw;
     this.pitch = pitch;
     this.waypoints = [];
@@ -421,7 +424,7 @@ export class PlayerController {
   ): void {
     this.camera.position.set(
       this.position.x + offsetX,
-      this.eyeHeight + offsetY,
+      this.floorY + this.eyeHeight + offsetY,
       this.position.z,
     );
     this.camera.rotation.order = 'YXZ';
@@ -666,7 +669,7 @@ export class PlayerController {
 
     this.waypoints = path;
     const finalDest = path[path.length - 1];
-    this.targetRingMesh.position.set(finalDest.x, 0.035, finalDest.z);
+    this.targetRingMesh.position.set(finalDest.x, this.floorY + 0.035, finalDest.z);
     this.targetRingMesh.visible = true;
   }
 }

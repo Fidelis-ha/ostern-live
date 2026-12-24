@@ -424,9 +424,9 @@ export class CourtyardSoundscape {
       scene.add(anchor);
 
       const voiceSpeaker = new THREE.PositionalAudio(this.listener);
-      voiceSpeaker.setRefDistance(2.4);
-      voiceSpeaker.setMaxDistance(16.0);
-      voiceSpeaker.setRolloffFactor(1.4);
+      voiceSpeaker.setRefDistance(5.5);
+      voiceSpeaker.setMaxDistance(26.0);
+      voiceSpeaker.setRolloffFactor(0.85);
       voiceSpeaker.setVolume(1.0);
 
       // Route PositionalAudio through dedicated per-zone dialog gain -> dialogBus
@@ -835,7 +835,17 @@ export class CourtyardSoundscape {
     return { entry, durationSec };
   }
 
-  public update(playerPos: THREE.Vector3, allowOverhear = true): void {
+  public update(
+    playerPos: THREE.Vector3,
+    allowOverhear = true,
+    windowObservation?: {
+      hasWindows: boolean;
+      windowClarity: number;
+      observedZoneId: string | null;
+      heroSceneActive: boolean;
+      justTriggeredHeroScene: boolean;
+    },
+  ): void {
     const nowSec = this.clock.now();
     const dt = this.clock.delta();
 
@@ -849,7 +859,14 @@ export class CourtyardSoundscape {
       this.onSpeakerTalking?.(null);
     }
 
+    const isWindowMode = Boolean(windowObservation?.hasWindows);
+    const windowFocusZone =
+      isWindowMode && windowObservation?.heroSceneActive
+        ? windowObservation.observedZoneId
+        : null;
+
     // 1. Compute Focus-Zone Mix from Proximity (< 3.5 m) + Camera Gaze Direction
+    //    (or directly from the courtyard zone framed through the open house window in DEC-017)
     _camForward.set(0, 0, -1).applyQuaternion(this.camera.quaternion);
     const focusMix = computeFocusMixState({
       playerX: playerPos.x,
@@ -857,21 +874,27 @@ export class CourtyardSoundscape {
       camForwardX: _camForward.x,
       camForwardZ: _camForward.z,
       zones: this.focusZones,
-      activeInterviewZoneId: this.activeInterview ? this.activeInterviewZoneId : null,
+      activeInterviewZoneId: this.activeInterview
+        ? this.activeInterviewZoneId
+        : windowFocusZone,
     });
     this.currentFocusState = focusMix;
 
-    // 2. Smoothly apply 4-bus mixer gains (Ambient ducks ~6 dB when focused, Dialog lifts slightly)
+    // 2. Smoothly apply 4-bus mixer gains (Ambient ducks ~6 dB when focused, Dialog lifts slightly;
+    //    inside the house, outdoor ambience naturally softens when turned away from the open window)
+    const clarityScale = isWindowMode
+      ? 0.36 + 0.64 * Math.max(0, Math.min(1, windowObservation?.windowClarity ?? 1))
+      : 1.0;
     const dampLambda = 4.2;
     this.buses.ambient.gain.value = THREE.MathUtils.damp(
       this.buses.ambient.gain.value,
-      focusMix.ambientBusMultiplier,
+      focusMix.ambientBusMultiplier * clarityScale,
       dampLambda,
       dt,
     );
     this.buses.dialog.gain.value = THREE.MathUtils.damp(
       this.buses.dialog.gain.value,
-      focusMix.dialogBusMultiplier,
+      focusMix.dialogBusMultiplier * (isWindowMode ? 0.55 + 0.55 * (windowObservation?.windowClarity ?? 1) : 1.0),
       dampLambda,
       dt,
     );
@@ -893,7 +916,7 @@ export class CourtyardSoundscape {
 
       em.gainNode.gain.value = THREE.MathUtils.damp(
         em.gainNode.gain.value,
-        targetMult,
+        targetMult * clarityScale,
         dampLambda,
         dt,
       );
@@ -902,14 +925,30 @@ export class CourtyardSoundscape {
     if (!this.initialized || !this.manifest) return;
     if (this.demoModeActive || this.activeInterview || !allowOverhear) return;
 
-    // 4. Passive Overhearing in focused / nearest zone
+    // 4. Passive Overhearing — either by window gaze (DEC-017) or courtyard proximity
     let closestZone: (typeof OVERHEAR_ZONES)[0] | null = null;
-    let closestDist = Infinity;
-    for (const oz of OVERHEAR_ZONES) {
-      const d = playerPos.distanceTo(oz.center);
-      if (d < oz.triggerRadius && d < closestDist) {
-        closestDist = d;
-        closestZone = oz;
+
+    if (isWindowMode && windowObservation) {
+      if (windowObservation.justTriggeredHeroScene) {
+        // Automatically launch the dramatic WaterTrough conversation from line 0 on arrival!
+        this.stopAllZoneVoices();
+        this.overhearCursor.set('WaterTrough', 0);
+        this.overhearCooldowns.set('WaterTrough', 0);
+        closestZone = OVERHEAR_ZONES.find((oz) => oz.zone === 'WaterTrough') ?? null;
+      } else if (windowObservation.observedZoneId && windowObservation.heroSceneActive) {
+        // Hold back distracting courtyard overhear subtitles until the hero arrival completes,
+        // then seamlessly eavesdrop on whichever zone the player frames through the open window
+        closestZone =
+          OVERHEAR_ZONES.find((oz) => oz.zone === windowObservation.observedZoneId) ?? null;
+      }
+    } else {
+      let closestDist = Infinity;
+      for (const oz of OVERHEAR_ZONES) {
+        const d = playerPos.distanceTo(oz.center);
+        if (d < oz.triggerRadius && d < closestDist) {
+          closestDist = d;
+          closestZone = oz;
+        }
       }
     }
 
@@ -919,9 +958,14 @@ export class CourtyardSoundscape {
       const switchedZone = closestZone !== null && subZone !== null && closestZone.zone !== subZone;
       let leftActiveZone = false;
       if (!closestZone) {
-        const activeZoneDef = OVERHEAR_ZONES.find((oz) => oz.zone === subZone);
-        if (!activeZoneDef || playerPos.distanceTo(activeZoneDef.center) > activeZoneDef.triggerRadius + 0.55) {
-          leftActiveZone = true;
+        if (isWindowMode) {
+          // Gently let the active line finish if player briefly shifts gaze, unless turned completely away
+          leftActiveZone = (windowObservation?.windowClarity ?? 1) < 0.36;
+        } else {
+          const activeZoneDef = OVERHEAR_ZONES.find((oz) => oz.zone === subZone);
+          if (!activeZoneDef || playerPos.distanceTo(activeZoneDef.center) > activeZoneDef.triggerRadius + 0.55) {
+            leftActiveZone = true;
+          }
         }
       }
       if (switchedZone || leftActiveZone) {
@@ -945,7 +989,9 @@ export class CourtyardSoundscape {
       this.overhearCursor.set(closestZone.zone, idx + 1);
       const entry = line.audioId ? this.manifest.lines[line.audioId] : undefined;
       const durSec = entry ? entry.duration : Math.max(3.2, line.text.length * 0.055);
-      this.overhearCooldowns.set(closestZone.zone, nowSec + durSec + closestZone.pauseBetweenSec);
+      const beatPause =
+        isWindowMode && closestZone.zone === 'WaterTrough' ? 0.65 : closestZone.pauseBetweenSec;
+      this.overhearCooldowns.set(closestZone.zone, nowSec + durSec + beatPause);
       this.onOverhearLine?.(line);
       void this.playVoiceLine(line.audioId, {
         fallbackSpeakerId: line.speakerId,
@@ -953,6 +999,7 @@ export class CourtyardSoundscape {
         fallbackText: line.text,
         fallbackZone: closestZone.zone,
         fallbackDurationSec: durSec,
+        volume: isWindowMode ? 1.18 : 1.05,
         isOverhear: true,
       }).catch((err) => {
         console.warn('[Soundscape] Overhear Ink voice failed:', err);

@@ -77,6 +77,15 @@
 | **Geriggte & animierte Pessach-Tiere (`ANIMAL_Goat`, `ANIMAL_PassoverLamb`, `ANIMAL_Donkey`, `PROP_Doves_Courtyard`)** | Anatomische Ziege (`Goat_Idle`), angebundenes Awassi-Pessach-Lamm (`Lamb_Idle`), angebundener Gassen-Esel (`Donkey_Idle`) sowie 7 Tauben an gemauerten Taubenschlag-Nischen (*Columbarium*) & Dachbrüstungen (löst `ANIMAL_Chicken_1..3` gemäß Mischna Bava Kamma 7,7 ab) | Eigenwerk in Blender 5.3 (`blender/hof-am-brunnen_master.blend`) | Projektlizenz (MIT) | Geprüft (M2-Hist) |
 | **Aktualisierte 4-Atlas-HDR-Lightmaps, L2-SH-Sonde & Lokale Wasser-Reflection-Probes** | `lightmaps/{512,1k,2k}/lm_{ground_hero,west,east,north_south}.ktx2`, `probes/{trough,well}_reflection_probe.{ktx2,hdr}`, `lighting.json` | Eigenwerk in Blender 5.3 + Cycles (`qwantani_morning_puresky` CC0), KTX2 via Khronos `toktx` (Apache-2.0) | Projektlizenz (MIT) / HDRI **CC0 1.0** | Geprüft (M2-Hist) |
 
+## 2f. M2-Innenraum Jerusalemer Obergemach (*Aliyah*) & Fenster-Beobachtung (`DEC-017`, `public/scenes/hof-am-brunnen/`, `docs/gates/M2-innenraum/`)
+
+> 100 % Eigenwerk (MIT) unter vollständiger Wiederverwendung der bereits in §2 / §2b / §2e geprüften **Poly Haven CC0 1.0**-Materialien — **keine** neuen Fremdmodelle, **keine** neuen Fremdtexturen, **keine** NC-Assets.
+
+| Asset / Paket | Pfad / Verwendung | Quelle / Urheber | Lizenz | Status |
+|---|---|---|---|---|
+| **Begehbares Obergemach (*Aliyah*, `ENV_Aliyah_*`) & 1.-Jh.-Morgenausstattung** | Obergeschoss über dem Süd-Rundbogen (`Z = 3,05 m`), weites Rundbogen-Hoffenster + West-Hoffenster + Ost-Morgenfenster, nach innen geöffnete Bohlen-Fensterläden, verriegelte Westtür (*Beriach*) + *Mesusa*, Zypressen-Deckenbalken mit Schilflage (*Kaneh*) & Lehm-Kalk-Dach (*Ma'aziva*), 4 eingemauerte Wandnischen (*Gomcha*) mit herodianischen Öllampen, Schriftrollen-Krug, *Megillah* & *Tzitzit*-Leinentuch, zusammengerollte Schilf-Schlafmatten (*Mahatzalot*), *Keli Even*-Handwaschstation, niedriger Jerusalemer Esstisch mit Kissen, *Matzot*, Oliven, Feigen & Tonkrügen, Holztruhe, Amphoren, Palmwedel-Besen & erkaltete Kohleschale | Eigenwerk in Blender 5.3 (`blender/hof-am-brunnen_master.blend`), optimiert via `pipeline/optimize_assets.mjs` | Projektlizenz (MIT) / Texturen **CC0 1.0** | Geprüft (M2-Innenraum) |
+| **5. HDR-Lightmap-Atlas (`lm_aliyah`) & kalibrierte `08:14`-Morgen-Lightmaps** | `lightmaps/{512,1k,2k}/lm_{aliyah,ground_hero,west,east,north_south}.ktx2`, `probes/{trough,well}_reflection_probe.{ktx2,hdr}`, `lighting.json` | Eigenwerk in Blender 5.3 + Cycles (`qwantani_morning_puresky` CC0), KTX2 via Khronos `toktx` (Apache-2.0) | Projektlizenz (MIT) / HDRI **CC0 1.0** | Geprüft (M2-Innenraum) |
+
 ## 3. Legacy-3D-Umgebung, Props & Texturen (`public/scenes/hof-am-brunnen/legacy/`, `blender/innenhof_master.blend`)
 
 | Asset | Pfad | Quelle / Urheber | Lizenz | Status |
