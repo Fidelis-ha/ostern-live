@@ -872,14 +872,15 @@ async function main(): Promise<void> {
           // Warm limestone bounce fill inside deep shadows (prevents crushed pure-black shadow pockets on jaw/nostrils)
           skinMat.emissiveNode = skinAlb.mul(0.065);
           if (sMat.roughnessMap) {
-            skinMat.roughnessNode = clamp(texture(sMat.roughnessMap, uv0).g, 0.36, 0.84);
+            // Allow glossy natural keratin fingernails/toenails (0.26) on Limbs while keeping face skin 0.36..0.84!
+            skinMat.roughnessNode = clamp(texture(sMat.roughnessMap, uv0).g, isHead ? 0.36 : 0.24, 0.84);
           }
           if (sMat.normalMap) {
             // Blend sampled tangent normal safely toward neutral (0.5, 0.5, 1.0) so steep nose-bridge/UV-seam
-            // gradients never flip behind the geometric surface while preserving crisp fine skin pores & creases!
+            // gradients never flip behind the geometric surface while preserving crisp pores & anatomical limb muscles/tendons!
             const rawN = texture(sMat.normalMap, uv0).rgb;
-            const safeN = mix(vec3(0.5, 0.5, 1.0), clamp(rawN, vec3(0.15, 0.15, 0.65), vec3(0.85, 0.85, 1.0)), float(0.75));
-            const nScale = isHead ? 0.68 : 0.48;
+            const safeN = mix(vec3(0.5, 0.5, 1.0), clamp(rawN, vec3(0.15, 0.15, 0.65), vec3(0.85, 0.85, 1.0)), float(isHead ? 0.75 : 0.90));
+            const nScale = isHead ? 0.68 : 0.88;
             skinMat.normalNode = normalMap(safeN, vec2(nScale, nScale));
           }
           return skinMat;

@@ -1,6 +1,6 @@
 # Gate M3 – Hero-Charaktere (`NPC_Messenger` & `NPC_Listener`)
 
-> **Status:** BESTANDEN – Realismus- & Detail-Überarbeitung von Zähnen/Mundhöhle, 3D-Haarkarten & 3D-Vollbart, 2K-Mikroporen-Haut- & 1K-Gliedmaßen-PBR, grob handgewebter CC0-Kleidung sowie asymmetrischer Körper-/Gewand-Ausarbeitung abgeschlossen (24.12.2026)  
+> **Status:** BESTANDEN – Vollständige anatomische Überarbeitung von Händen, Armen & Beinen (un-dezimierte CC0-Multires-Hände, repariertes 30-Bone-Finger-Rig + topologisches Skinning, Cycles-Multires-Normal-/Crevice-AO-Bake, natürliche Finger-/Fußnägel, Kniescheiben/Schienbeinkante/asymmetrische Waden/Knöchel) sowie vorherige Realismus-Überarbeitung von Zähnen, Haaren, Bart, Haut & CC0-Kleidung abgeschlossen (24.12.2026)  
 > **Master-Datei (lokal, nicht in Git):** `blender/characters_master.blend`  
 > **Pipeline:** 100 % Open-Source, EU- & GitHub-kompatibel gemäß `DEC-012` / `DEC-014` (`Microsoft TRELLIS` MIT + `Marigold V2` Apache-2.0 Delighting/Normals + `Blender Studio Human Base Meshes v1.0.0` CC0 Master-Kopf-Topologie & 1:1-Körper-Mannequins, 56-Bone-Master-Skelett, 16 Bibel-§5-Shapekeys, Poly Haven CC0 Stoff-/Leder-PBR).
 
@@ -25,6 +25,11 @@ Nach dem Mini-Gate an `NPC_Messenger` und den anschließenden Detail-Reviews wur
      - Alle 7 Textilmaterialien wurden aus Poly Haven CC0 (`rough_linen`, `hessian_380`) auf realer Handweb-Fadenskala (`6×–9,5×`) mit unregelmäßigen Web-Slubs, eingestaubten Säumen (`Z < 0,48 m`) und **asymmetrischen nassen Krug-Wasserflecken** an `NPC_Listener`s rechtem Ärmel und rechter Hüfte neu synthetisiert; alle 4 Hauptgewänder erhielten frische außenhüllen-reine Cycles-Falten-AO (`>= 0.32` Floor).
      - Asymmetrische Gewand-Details: geglätteter Kopftuch-Rand, rechts tiefer fallender Schal-Cowl + rückseitig links herabhängendes Schalende (`NPC_Messenger_Headscarf`), off-center nach links verschobener Terrakotta-Gürtelknoten mit ungleichen Bändern (`NPC_Messenger_Belt`), leicht unterschiedlich geöffnete Wollmantel-Revers (`NPC_Messenger_Coat`), geglätteter V-Ausschnitt + rechts versetzter Gürtelknoten (`NPC_Listener_Tunic`/`Belt`), vollständig geschlossene 1.-Jh.-Ledersandalen auf beiden Figuren.
 
+  5. **Anatomisch realistische Hände, Arme & Beine (CC0-Multires-Basis, 30-Bone-Finger-Rigs & Cycles-Selected-to-Active-PBR):**
+     - **Neuaufbau direkt aus offiziellen Blender-Studio-CC0-Multires-Körpern (`GEO-body_female_realistic` 677k Quads / `GEO-body_male_realistic` 241k Quads):** `NPC_Messenger_Limbs` (`5.379` Tris) behält **100 % un-dezimierte reine CC0-Quads an beiden Händen, Fingern und Handgelenken** samt sauber am Handgelenk (`Z = 0,894 m`) gesäumter Leinen-Ärmelbündchen; `NPC_Listener_Limbs` (`7.801` Tris) nutzt finger-/gelenksgeschützte Reduktion mit ausgeformter **Kniescheibe (Patella)**, **vorderer Schienbeinkante (Tibia)**, **asymmetrischen Gastrocnemius-Waden (medial tiefer, lateral höher)**, **Achillessehne + Retro-Malleolar-Gruben**, **höherem Innen- und tieferem Außenknöchel**, **Bizeps-/Trizeps-Teilung**, **Ellenbogen-Olecranon**, **Brachioradialis-Unterarmverjüngung**, **Handgelenk-Ulnaköpfchen** und **Handrückensehnen/Knöcheln**.
+     - **Vollständig reparierte 30-Bone-Finger-Rigs & topologisches Skinning:** Die zuvor kollabierten/verdrehten Fingerknochen bei `NPC_Listener` sowie die fehlenden 30 Finger-Vertex-Groups bei `NPC_Messenger` wurden komplett neu aus den 5 gemessenen Finger-Zentroidketten aufgebaut (`40` aktive Limb-VGs bei Messenger, `46` bei Listener), topologisch per 5-Quellen-Geodesic-Voronoi getrennt und über 4 Laplacian-Glättungsdurchgänge an den Fingerhäuten/Daumensattel übergangsfrei geskinnt – mit natürlicher Tenodesis-Fingerkrümmung (`Index` → `Kleinfinger` zunehmend) und entspannt anliegendem Daumen.
+     - **Cycles-Multires-Normal- (1K), Crevice-AO- (512 px, `occlusionTexture` UASTC) & Nahtlos-Weltkoordinaten-PBR:** Aus den 286k/150k-Highres-Multires-Gliedmaßen wurden echte Tangent-Space-Normals und tiefe Zwischenfinger-/Handflächen-/Achilles-Crevice-AO gebacken und um natürliche, leicht glänzende **Finger- und Fußnägel (`Roughness 0.28`)**, hellere/rosigere Handinnenflächen, sonnengebräunte Unterarme/Schienbeine, dezente Handrückenvenen, Kapillar-Rötung an Knöcheln/Knien/Ellenbogen sowie leichten Kalkstaub am Knöchel ergänzt. Der WebGPU-Skin-Shader (`tools/spike-viewer/main.ts`) nutzt `0.24..0.84` Roughness-Clamp (für natürlichen Nagelglanz) und `0.88` Normal-Stärke an den Gliedmaßen.
+
 ---
 
 ## 2. GLB-Budget-, Topologie-, Rig- & KTX2/Meshopt-Audit
@@ -33,10 +38,10 @@ Alle 4 Export-GLBs wurden mit `export_apply=False` exportiert, über `pipeline/o
 
 | Datei (`public/scenes/hof-am-brunnen/chars/`) | Größe (dezimal) | Limit `< 25 MB` | Dreiecke | Budget | Bones | Shapekeys | KTX2 (UASTC / ETC1S) | Meshopt |
 |---|---:|:---:|---:|---:|---:|---:|:---:|:---:|
-| `messenger.glb` (LOD0, 2K Kopf / 1K Stoff) | `12.439.368 B` (`12,44 MB`) | PASS | `31.286` | `<= 32.000` | `56/56` | `16/16` | `19` UASTC / `15` ETC1S | PASS |
-| `messenger_lod1.glb` (LOD1, 1K) | `4.902.996 B` (`4,90 MB`) | PASS | `11.692` | `<= 12.000` | `56/56` | `16/16` | `19` UASTC / `15` ETC1S | PASS |
-| `listener.glb` (LOD0, 2K Kopf / 1K Stoff) | `11.402.708 B` (`11,40 MB`) | PASS | `31.706` | `<= 32.000` | `56/56` | `16/16` | `15` UASTC / `14` ETC1S | PASS |
-| `listener_lod1.glb` (LOD1, 1K) | `4.597.088 B` (`4,60 MB`) | PASS | `11.555` | `<= 12.000` | `56/56` | `16/16` | `15` UASTC / `14` ETC1S | PASS |
+| `messenger.glb` (LOD0, 2K Kopf / 1K Stoff & Gliedmaßen) | `12.422.648 B` (`12,42 MB`) | PASS | `31.777` | `<= 32.000` | `56/56` | `16/16` | `19` UASTC / `15` ETC1S | PASS |
+| `messenger_lod1.glb` (LOD1, 1K) | `4.898.228 B` (`4,90 MB`) | PASS | `11.706` | `<= 12.000` | `56/56` | `16/16` | `19` UASTC / `15` ETC1S | PASS |
+| `listener.glb` (LOD0, 2K Kopf / 1K Stoff & Gliedmaßen) | `11.576.136 B` (`11,58 MB`) | PASS | `31.547` | `<= 32.000` | `56/56` | `16/16` | `15` UASTC / `14` ETC1S | PASS |
+| `listener_lod1.glb` (LOD1, 1K) | `4.635.680 B` (`4,64 MB`) | PASS | `11.552` | `<= 12.000` | `56/56` | `16/16` | `15` UASTC / `14` ETC1S | PASS |
 
 - **Shapekeys (Bibel §5, 16/16 auf LOD0 & LOD1 erhalten):** `viseme_A..H`, `viseme_X`, `eyeBlink_L`, `eyeBlink_R`, `browInnerUp`, `browDown`, `mouthSmile`, `mouthFrown`, `jawOpen`. Durch das un-dezimierte 6.480-Tri-Master-Kopf-Mesh bleiben alle 16 Shapekeys auch in LOD1 vollständig erhalten.
 - **Stoff-PBR & AO:** Alle Kleidungsstücke besitzen eindeutige, nicht überlappende UV0-Inseln mit außenhüllen-reiner Cycles-Falten-AO (`occlusionTexture`), handgewebter CC0-PBR und sauberem glTF-Multiply-Tinting.
@@ -61,17 +66,17 @@ Alle Boards sowie der 3×3-Kontaktabzug des neu gerenderten Sprechtest-Videos wu
 
 Gemessen über `node tools/spike-viewer/capture_gate_m3.mjs` im historischen M2-Passah-Hof (`?scene=m2&chars=m3`) mit lokalem `1024×1024`-Echtzeit-Gesichts-Schatten-Frustum und 100 % TSL-`NodeMaterial` (vollständige Messwerte in [runtime_metrics.json](runtime_metrics.json)):
 
-- **Adapter:** `nvidia` (`pascal`), **`isFallbackAdapter: false`**, **`0` Console-/Page-Errors**, **`nodeMaterialsOnly: true`**, **`assertionsPassed: true`**.
-- **390×844 Duo neben `ENV_WaterTrough`:** [06_hof_am_trog_webgpu_390x844.png](06_hof_am_trog_webgpu_390x844.png) — `197.868` Tris (`<= 300k`), `135` Draw Calls (`<= 150`), `16/16` Morph-Targets, `1024px` lokaler Schatten, `MediaRecorder: 64.519 B`.
-- **390×844 Nahaufnahme `NPC_Messenger` (26 mm, < 1,15 m):** [06b_messenger_nah_webgpu_390x844.png](06b_messenger_nah_webgpu_390x844.png) — `106` Draw Calls, `MediaRecorder: 64.830 B`.
-- **390×844 Nahaufnahme `NPC_Listener` (26 mm, < 1,15 m):** [06c_listener_nah_webgpu_390x844.png](06c_listener_nah_webgpu_390x844.png) — `107` Draw Calls, `MediaRecorder: 105.833 B`.
-- **WebGL2-Fallback (`?backend=webgl2`, 390×844):** `WebGL2-Fallback`, `135` Draw Calls, `0` Fehler.
-- **Desktop (`1280×720`, High 2K):** `WebGPU`, `197.868` Tris, `162` Draw Calls, `0` Fehler.
+- **Adapter:** `nvidia` (`pascal`), **`isFallbackAdapter: false`**, **`0` Console-/Page-Errors**, **`nodeMaterialsOnly: true`**, **`assertionsPassed: true`**, **`aoMaterialsWired: 18`** (inkl. neu verdrahteter Limb-Crevice-AO auf beiden Hero-Figuren).
+- **390×844 Duo neben `ENV_WaterTrough`:** [06_hof_am_trog_webgpu_390x844.png](06_hof_am_trog_webgpu_390x844.png) — `207.592` Tris (`<= 300k`, davon `63.324` Hero-NPC-Tris), `137` Draw Calls (`<= 150`), `16/16` Morph-Targets, `1024px` lokaler Schatten, `MediaRecorder: 44.407 B`.
+- **390×844 Nahaufnahme `NPC_Messenger` (26 mm, < 1,15 m):** [06b_messenger_nah_webgpu_390x844.png](06b_messenger_nah_webgpu_390x844.png) — `108` Draw Calls, `MediaRecorder: 77.565 B`.
+- **390×844 Nahaufnahme `NPC_Listener` (26 mm, < 1,15 m):** [06c_listener_nah_webgpu_390x844.png](06c_listener_nah_webgpu_390x844.png) — `109` Draw Calls, `MediaRecorder: 191.950 B`.
+- **WebGL2-Fallback (`?backend=webgl2`, 390×844):** `WebGL2-Fallback`, `137` Draw Calls, `0` Fehler.
+- **Desktop (`1280×720`, High 2K):** `WebGPU`, `207.592` Tris, `164` Draw Calls, `0` Fehler.
 
 ---
 
 ## 5. Ehrliche Einschätzung der Restmängel
 
-1. **Haar- & Bart-Übergänge in Extrem-Nahaufnahmen (`< 0,7 m`):** Die neuen Hybrid-Haar-/Bart-Schalen mit Einzelhaar-Normal-Maps sind ein sehr großer Sprung gegenüber den alten Block-Karten; unter sehr harter steiler Mittagssonne im WebGPU-Mobile-Renderer bleiben einzelne überlappende Stirnsträhnen-Karten bei `NPC_Listener` und der schmale Scheitelübergang bei `NPC_Messenger` im Extrem-Close-up noch leicht als Echtzeit-Karten erkennbar.
-2. **V-Ausschnitt & Kurzärmel von `NPC_Listener_Tunic` in Extremposen:** Im normalen Stand, 3/4-Portrait und Sprechtest liegen Schulter und Ausschnitt sauber; im extremen 110°-Arm-Hoch-Test (`05`) strecken sich die kurzen Ärmel-Öffnungen bauartbedingt stärker als bei einem separat genähten Langarm-Ärmel.
+1. **Haar- & Bart-Übergänge in Extrem-Nahaufnahmen (`< 0,7 m`):** Die Hybrid-Haar-/Bart-Schalen mit Einzelhaar-Normal-Maps sind deutlich natürlicher als frühere Block-Karten; unter sehr harter steiler Mittagssonne im WebGPU-Mobile-Renderer bleiben einzelne überlappende Stirnsträhnen-Karten bei `NPC_Listener` im Extrem-Close-up noch leicht als Echtzeit-Karten erkennbar.
+2. **LOD1-Ärmel-Reduktion (`<= 12k` Budget) & Extremposen:** In LOD0 sitzen alle Ärmel, Schultern, Handgelenkbündchen und Hosen-/Tunika-Säume im normalen Stand, 3/4-Portrait und Sprechtest sauber und frei von Clipping; im extremen 110°-Arm-Hoch-Test (`05`) strecken sich die kurzen Ärmel-Öffnungen bei `NPC_Listener` bauartbedingt stärker, und auf den Distanz-LOD1-Meshes (`<= 12k` Tris bei 6.480-Tri-Kopf) zeigt die stark dezimierte Tunika-Ärmel-Geometrie im Nahvergleich leichte Ausdünnung (im regulären LOD1-Abstand `> 8 m` unauffällig).
 3. **Statische Falten-AO & Umfangsgrenze Prompt 08:** Kleidung und Falten-AO sind für die Ruhepose simuliert/gebacken (keine Echtzeit-Cloth-Sim oder dynamischen Wrinkle-Maps im Mobile-WebGPU-Budget). Die übrigen 8 Hof-Figuren + `scene.json`-Verdrahtung (Prompt 09) sowie die Veo-Mocap-Animationen aus `mocap_src/*.mp4` (Prompt 10) bleiben planmäßig den Folge-Prompts vorbehalten.
