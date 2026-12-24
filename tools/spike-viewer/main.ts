@@ -149,7 +149,7 @@ async function main(): Promise<void> {
 
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.AgXToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMappingExposure = 1.0;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   renderer.setPixelRatio(
@@ -177,7 +177,7 @@ async function main(): Promise<void> {
     120,
   );
 
-  // 3. Build TSL Clear Spring Sky Dome (matching clamped qwantani_morning_puresky_2k, no fog, no god rays)
+  // 3. Build TSL Clear Spring Sky Dome (calibrated to morning_sky.hdr under neutral AgX — crisp cerulean blue, no fog, no god rays)
   const sunDirVec = new THREE.Vector3(...lighting.sun.positionDirection).normalize();
   const sunDirNode = vec3(sunDirVec.x, sunDirVec.y, sunDirVec.z);
 
@@ -185,36 +185,57 @@ async function main(): Promise<void> {
   const skyMat = new MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false });
   const skyViewDir = positionWorld.normalize();
   const skyElev = clamp(skyViewDir.y, 0.0, 1.0);
-  const horizonCol = color(0xf0f4f8).mul(1.75);
-  const zenithCol = color(0xadc7de).mul(1.25);
-  const baseSky = mix(horizonCol, zenithCol, skyElev.pow(0.58));
-  const sunHalo = clamp(dot(skyViewDir, sunDirNode), 0.0, 1.0).pow(24.0).mul(0.35);
-  skyMat.colorNode = baseSky.add(color(0xfff8eb).mul(sunHalo));
+  const horizonCol = color(0xeaecef).mul(1.16);
+  const midSkyCol = color(0x9ec0dc).mul(0.98);
+  const zenithCol = color(0x5587b8).mul(0.86);
+  const lowSky = mix(horizonCol, midSkyCol, smoothstep(float(0.0), float(0.24), skyElev));
+  const baseSky = mix(lowSky, zenithCol, smoothstep(float(0.18), float(0.82), skyElev));
+  const sunCos = clamp(dot(skyViewDir, sunDirNode), 0.0, 1.0);
+  const sunHalo = pow(sunCos, 8.0).mul(0.22).add(pow(sunCos, 48.0).mul(0.36));
+  const horizonBand = exp(skyElev.negate().mul(7.5)).mul(0.08);
+  const cloudUV = skyViewDir.xz.div(max(skyViewDir.y, float(0.18))).mul(1.35);
+  const cloudNoise = mx_noise_float(vec3(cloudUV.x, float(0.0), cloudUV.y));
+  const cloudDetail = mx_noise_float(vec3(cloudUV.x.mul(2.4), float(1.7), cloudUV.y.mul(2.1)));
+  const cloudMask = smoothstep(float(0.36), float(0.82), cloudNoise.mul(0.72).add(cloudDetail.mul(0.28)))
+    .mul(smoothstep(float(0.08), float(0.32), skyElev))
+    .mul(0.16);
+  const skyWithSun = baseSky
+    .add(color(0xfff5e4).mul(sunHalo))
+    .add(color(0xedeae2).mul(horizonBand));
+  skyMat.colorNode = mix(skyWithSun, color(0xf7f7f5).mul(1.08), cloudMask);
   const skyMesh = new THREE.Mesh(skyGeo, skyMat);
   skyMesh.name = 'ENV_SkyDome';
   scene.add(skyMesh);
 
-  // 4. Dedicated Local 1024x1024 Real-Time Sun Shadow Frustum (centered on hero characters beside water trough!)
-  // Enables crisp real-time facial self-shadowing (headscarf rim, nose, brow, eye sockets, upper lip) & ground shadow!
+  // 4. Dedicated Local Real-Time Sun Shadow Frustum
+  // - Hero M3 close-ups: tight 1024x1024 (±1.95 m) around Messenger & Listener for crisp facial self-shadows
+  // - Pure M2 courtyard views: courtyard-wide shadow frustum so pergola/walls shade workbench & wood shavings naturally
   const npcSpawnVec = new THREE.Vector3(...(lighting.messengerSpawn ?? [-0.18, -0.012, 0.92]));
+  const isM2CourtyardWide = sceneMode === 'm2' && charsMode !== 'm3' && hideNpcInCourtyard;
   const shadowFocus =
     charsMode === 'm3'
       ? new THREE.Vector3(-0.22, 1.05, 1.38)
-      : new THREE.Vector3(npcSpawnVec.x + 0.15, npcSpawnVec.y + 1.05, npcSpawnVec.z + 0.05);
+      : isM2CourtyardWide
+        ? new THREE.Vector3(0.0, 1.0, -2.5)
+        : new THREE.Vector3(npcSpawnVec.x + 0.15, npcSpawnVec.y + 1.05, npcSpawnVec.z + 0.05);
 
-  const sunLight = new THREE.DirectionalLight(new THREE.Color(lighting.sun.color), lighting.sun.intensity * 0.72);
-  sunLight.position.copy(shadowFocus).addScaledVector(sunDirVec, 12.0);
+  const sunLight = new THREE.DirectionalLight(
+    new THREE.Color(lighting.sun.color),
+    lighting.sun.intensity * (charsMode === 'm3' ? 0.72 : 0.56),
+  );
+  sunLight.position.copy(shadowFocus).addScaledVector(sunDirVec, isM2CourtyardWide ? 18.0 : 12.0);
   sunLight.target.position.copy(shadowFocus);
   sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(1024, 1024);
-  sunLight.shadow.camera.near = 2.0;
-  sunLight.shadow.camera.far = 22.0;
-  sunLight.shadow.camera.left = charsMode === 'm3' ? -1.95 : -1.85;
-  sunLight.shadow.camera.right = charsMode === 'm3' ? 1.95 : 1.85;
-  sunLight.shadow.camera.top = 1.95;
-  sunLight.shadow.camera.bottom = -1.65;
-  sunLight.shadow.bias = -0.0014;
-  sunLight.shadow.normalBias = 0.032;
+  sunLight.shadow.mapSize.set(isM2CourtyardWide && initialTier === 'high' ? 2048 : 1024, isM2CourtyardWide && initialTier === 'high' ? 2048 : 1024);
+  sunLight.shadow.camera.near = isM2CourtyardWide ? 1.0 : 2.0;
+  sunLight.shadow.camera.far = isM2CourtyardWide ? 36.0 : 22.0;
+  const frustumHalf = isM2CourtyardWide ? 8.5 : charsMode === 'm3' ? 1.95 : 1.85;
+  sunLight.shadow.camera.left = -frustumHalf;
+  sunLight.shadow.camera.right = frustumHalf;
+  sunLight.shadow.camera.top = isM2CourtyardWide ? 8.5 : 1.95;
+  sunLight.shadow.camera.bottom = isM2CourtyardWide ? -8.5 : -1.65;
+  sunLight.shadow.bias = isM2CourtyardWide ? -0.0008 : -0.0014;
+  sunLight.shadow.normalBias = isM2CourtyardWide ? 0.025 : 0.032;
   scene.add(sunLight);
   scene.add(sunLight.target);
 
@@ -227,7 +248,7 @@ async function main(): Promise<void> {
     const [r, g, b] = lighting.lightProbeSH[i];
     lightProbe.sh.coefficients[i].set(r, g, b);
   }
-  lightProbe.intensity = 0.96;
+  lightProbe.intensity = charsMode === 'm3' ? 0.88 : 0.64;
   scene.add(lightProbe);
 
   // 5. Setup KTX2 + Meshopt + GLTF Loaders
@@ -392,16 +413,18 @@ async function main(): Promise<void> {
       return;
     }
 
-    // 5b. Trough & Well Water Surfaces -> Pure TSL Local Reflection Probes + Mineral-Dark Depth + Animated Ripples!
+    // 5b. Trough, Well & Mikveh Water Surfaces -> Pure TSL Local Reflection Probes + Mineral-Dark Depth + Animated Ripples!
     if (
       matName.includes('TroughWater') ||
       matName.includes('WellWater') ||
       child.name.includes('WaterTrough_Surface') ||
       child.name.includes('WaterSurface') ||
       child.name.includes('CourtyardWell_Water') ||
-      child.name.includes('Well_Water')
+      child.name.includes('Well_Water') ||
+      child.name.includes('Mikveh_Water')
     ) {
       const isWellWater = child.name.includes('Well_Water') || child.name.includes('CourtyardWell_Water');
+      const isMikvehWater = child.name.includes('Mikveh_Water');
       const waterMat = new MeshStandardNodeMaterial({
         roughness: 0.025,
         metalness: 0.0,
@@ -409,34 +432,34 @@ async function main(): Promise<void> {
       const organicDist = length(positionWorld.xz.sub(rippleCenterXZ)).add(
         mx_noise_float(positionWorld.mul(4.5).add(vec3(time.mul(0.25), 0.0, 0.0))).sub(0.5).mul(0.035),
       );
-      const ringWave = isWellWater
+      const ringWave = isWellWater || isMikvehWater
         ? float(0.0)
-        : sin(organicDist.mul(48.0).sub(time.mul(4.8))).mul(exp(organicDist.negate().mul(3.8)));
+        : sin(organicDist.mul(46.0).sub(time.mul(4.6))).mul(exp(organicDist.negate().mul(3.8)));
       const microWave = mx_noise_float(
         positionWorld.mul(11.5).add(vec3(time.mul(0.38), 0.0, time.mul(-0.28))),
       ).sub(0.5);
       const dirToCenter = positionWorld.xz.sub(rippleCenterXZ).normalize();
-      const waveNx = dirToCenter.x.mul(ringWave.mul(0.032)).add(microWave.mul(0.026));
-      const waveNz = dirToCenter.y.mul(ringWave.mul(0.032)).add(microWave.mul(0.026));
+      const waveNx = dirToCenter.x.mul(ringWave.mul(0.032)).add(microWave.mul(0.022));
+      const waveNz = dirToCenter.y.mul(ringWave.mul(0.032)).add(microWave.mul(0.022));
       const waveN = vec3(waveNx, float(1.0), waveNz).normalize();
       waterMat.normalNode = waveN;
 
       const viewI = positionWorld.sub(cameraPosition).normalize();
       const reflDir = reflect(viewI, waveN);
-      const probeReflect = (isWellWater ? sampleWellProbe(reflDir) : sampleLocalProbe(reflDir)).mul(1.22);
+      const probeReflect = (isWellWater || isMikvehWater ? sampleWellProbe(reflDir) : sampleLocalProbe(reflDir)).mul(1.24);
 
       // Schlick Fresnel (water IOR 1.333) with bright morning sky reflection
       const ndv = clamp(max(dot(viewI.negate(), waveN), 0.0), 0.0, 1.0);
-      const fresnel = clamp(float(0.14).add(float(0.86).mul(pow(float(1.0).sub(ndv), 3.4))), 0.14, 0.94);
+      const fresnel = clamp(float(0.14).add(float(0.86).mul(pow(float(1.0).sub(ndv), 3.0))), 0.14, 0.96);
 
-      const deepWater = isWellWater ? color(0x121c1d) : color(0x1a2626);
-      const impactFoam = isWellWater ? float(0.0) : exp(organicDist.negate().mul(26.0)).mul(0.42);
-      const sunGlint = pow(clamp(dot(reflect(sunDirNode.negate(), waveN), viewI.negate()), 0.0, 1.0), 96.0).mul(1.25);
+      const deepWater = isMikvehWater ? color(0x162426) : isWellWater ? color(0x0f1819) : color(0x182728);
+      const impactFoam = isWellWater || isMikvehWater ? float(0.0) : exp(organicDist.negate().mul(30.0)).mul(0.30);
+      const sunGlint = pow(clamp(dot(reflect(sunDirNode.negate(), waveN), viewI.negate()), 0.0, 1.0), 150.0).mul(1.50);
 
       waterMat.colorNode = deepWater;
-      waterMat.emissiveNode = mix(deepWater.mul(0.48), probeReflect, fresnel.mul(0.94))
-        .add(color(0xe4ecf2).mul(impactFoam))
-        .add(color(0xfffaf0).mul(sunGlint));
+      waterMat.emissiveNode = mix(deepWater.mul(0.54), probeReflect, fresnel.mul(0.95))
+        .add(color(0xe4edf2).mul(impactFoam))
+        .add(color(0xfff7ea).mul(sunGlint));
       waterMat.roughnessNode = float(0.024);
       child.material = waterMat;
       return;
@@ -453,7 +476,11 @@ async function main(): Promise<void> {
       const uv0 = uv(0);
       const uv1 = uv(1);
 
-      let baseCol = srcMat.map ? texture(srcMat.map, uv0).rgb : color(srcMat.color ?? 0xc4bcae);
+      let baseCol = srcMat.map
+        ? child.name.startsWith('ENV_Aliyah_') && srcMat.color
+          ? texture(srcMat.map, uv0).rgb.mul(color(srcMat.color))
+          : texture(srcMat.map, uv0).rgb
+        : color(srcMat.color ?? 0xc4bcae);
 
       const macroNoise = mx_noise_float(positionWorld.mul(0.85));
       const vCol = hasVertexColor ? attribute('color', 'vec3') : vec3(0.5, 0.0, 0.4);
@@ -475,8 +502,11 @@ async function main(): Promise<void> {
       }
 
       const isDimInterior = matName.includes('DimInterior') || child.name.includes('DimInterior') || child.name.includes('Interior');
-      const bounceFloor = isDimInterior ? vec3(0.028, 0.026, 0.024) : vec3(0.15, 0.145, 0.138);
-      const lmIrr = texture(atlasTex, uv1).rgb.mul(lmScaleNode).add(bounceFloor);
+      // Restored Cycles shadow depth: keep sunlit & mid-shadow contrast 100% crisp via max() toe,
+      // gently lifting only dead-zero UV1-overlap quoin faces to cool sky-lit limestone shade!
+      const lmRaw = texture(atlasTex, uv1).rgb.mul(lmScaleNode);
+      const safeSkyToe = isDimInterior ? vec3(0.012, 0.012, 0.014) : vec3(0.072, 0.08, 0.092);
+      const lmIrr = max(lmRaw, safeSkyToe);
 
       const nDotLDetail = clamp(dot(transformedNormalWorld, sunDirNode), 0.12, 1.35);
       const nDotLGeom = clamp(dot(normalWorld, sunDirNode), 0.24, 1.05);
@@ -512,24 +542,44 @@ async function main(): Promise<void> {
       envNodeMat.colorNode = color(0x000000);
       envNodeMat.emissiveNode = emissiveOut;
       child.material = envNodeMat;
+      if (isM2CourtyardWide && !isEarth && !child.name.includes('GroundStones') && !isDimInterior) {
+        child.castShadow =
+          child.name.includes('ENV_East_') ||
+          child.name.includes('ENV_West_') ||
+          child.name.includes('ENV_NorthSouth_ClayPlaster');
+      }
       return;
     }
 
-    // 5d. Dynamic / Foreground PROPS & ANIMALS -> TSL + Baked Object-AO + Real-Time Shadow!
+    // 5d. Dynamic / Foreground PROPS & ANIMALS -> TSL + Baked Object-AO + Cloth Sheen + Backlit Foliage!
     const convertPropMat = (sMat: THREE.MeshStandardMaterial): THREE.Material => {
       const mNm = sMat?.name ?? '';
+      const isFoliage =
+        mNm.includes('Leaf') ||
+        mNm.includes('Foliage') ||
+        mNm.includes('Blossom') ||
+        mNm.includes('Herb') ||
+        mNm.includes('Grass') ||
+        mNm.includes('Chamomile') ||
+        mNm.includes('Mustard');
+      const isFabric = mNm.includes('Cloth_') || child.name.includes('Cloth') || mNm.includes('GoatHair');
       const isDouble =
+        isFoliage ||
+        isFabric ||
         child.name.includes('Basket') ||
         child.name.includes('Straw') ||
         child.name.includes('Tuft') ||
         child.name.includes('Cloth') ||
         child.name.includes('Canopy') ||
+        child.name.includes('Pergola') ||
         child.name.includes('Foliage') ||
         child.name.includes('Shavings') ||
         sMat.side === THREE.DoubleSide;
-      const propMat = new MeshStandardNodeMaterial({
-        roughness: sMat.roughness ?? 0.84,
+      const propMat = new MeshPhysicalNodeMaterial({
+        roughness: isFoliage ? 0.68 : (sMat.roughness ?? 0.84),
         metalness: sMat.metalness ?? 0.0,
+        sheen: isFabric ? 0.28 : 0.0,
+        sheenRoughness: 0.82,
         side: isDouble ? THREE.DoubleSide : THREE.FrontSide,
       });
       const uv0 = uv(0);
@@ -563,6 +613,11 @@ async function main(): Promise<void> {
       if (sMat.normalMap) {
         propMat.normalNode = normalMap(texture(sMat.normalMap, uv0), vec2(0.85, 0.85));
       }
+      if (isFoliage) {
+        const viewDir = cameraPosition.sub(positionWorld).normalize();
+        const backDot = pow(clamp(dot(viewDir, sunDirNode.negate()), 0.0, 1.0), 2.8);
+        propMat.emissiveNode = pCol.mul(color(0xf4ead0)).mul(backDot.mul(0.45).add(0.05));
+      }
       return propMat;
     };
 
@@ -570,9 +625,20 @@ async function main(): Promise<void> {
       child.name.includes('Pitcher') ||
       child.name.includes('Basket') ||
       child.name.includes('WaterSpout') ||
-      child.name.includes('ANIMAL_')
+      child.name.includes('ANIMAL_') ||
+      (isM2CourtyardWide &&
+        (child.name.includes('Pergola') ||
+          child.name.includes('Canopy') ||
+          child.name.includes('Workbench') ||
+          child.name.includes('Tabun') ||
+          child.name.includes('Amphora') ||
+          child.name.includes('SideTable') ||
+          child.name.includes('Stool') ||
+          child.name.includes('Cloth')))
     ) {
       child.castShadow = true;
+      child.receiveShadow = true;
+    } else if (isM2CourtyardWide && child.name.includes('Shavings')) {
       child.receiveShadow = true;
     }
     if (Array.isArray(child.material)) {
@@ -724,15 +790,16 @@ async function main(): Promise<void> {
           return capMat;
         }
 
-        // 6d. Feathered Alpha Hair / Beard / Eyebrow / Eyelash Cards (matte espresso, zero grey glare!)
+        // 6d. Feathered Alpha Hair / Beard / Eyebrow / Eyelash Cards & Hybrid Shells (+ cylindrical strand NormalMap!)
         if (mName.includes('Lashes') || mName.includes('Brows') || mName.includes('Hair') || mName.includes('Beard')) {
           const isHair = mName.includes('Hair') || mName.includes('Beard');
+          const isBeard = mName.includes('Beard');
           const hairMat = new MeshStandardNodeMaterial({
             transparent: true,
-            depthWrite: isHair && !mName.includes('Beard'),
-            alphaTest: mName.includes('Beard') ? 0.06 : isHair ? 0.12 : 0.08,
+            depthWrite: isHair && !isBeard,
+            alphaTest: isBeard ? 0.08 : isHair ? 0.14 : 0.08,
             side: THREE.DoubleSide,
-            roughness: isHair ? 0.84 : 0.72,
+            roughness: isBeard ? 0.82 : isHair ? 0.79 : 0.76,
             metalness: 0.0,
           });
           if (sMat.map) {
@@ -740,24 +807,22 @@ async function main(): Promise<void> {
             let hCol = sample.rgb;
             if (hasColorTint) {
               hCol = hCol.mul(color(sMat.color));
-              if (mName.includes('MessengerHair')) {
-                hCol = hCol.mul(0.58);
-              }
-            } else if (isHair) {
-              hCol = hCol.mul(0.72);
             }
             hairMat.colorNode = hCol;
             hairMat.opacityNode = sample.a;
           } else {
             hairMat.colorNode = color(sMat.color ?? 0x1a130f);
           }
+          if (sMat.normalMap) {
+            hairMat.normalNode = normalMap(texture(sMat.normalMap, uv0), vec2(0.45, 0.45));
+          }
           return hairMat;
         }
 
-        // 6e. Warm Darkened Oral Cavity & Natural Warm-Ivory Teeth (NO blue-grey!)
+        // 6e. Deep Matte Oral Cavity & Sculpted Warm-Ivory Teeth + Coral Gums + Matte Tongue
         if (mName.includes('OralCavity') || child.name.includes('OralCavity')) {
-          const cavMat = new MeshStandardNodeMaterial({ roughness: 0.55, metalness: 0.0, side: THREE.DoubleSide });
-          cavMat.colorNode = color(0x170908);
+          const cavMat = new MeshStandardNodeMaterial({ roughness: 0.94, metalness: 0.0, side: THREE.FrontSide });
+          cavMat.colorNode = color(0x160707);
           return cavMat;
         }
         if (mName.includes('Teeth') || child.name.includes('Teeth')) {
@@ -768,9 +833,13 @@ async function main(): Promise<void> {
             tCol = mix(tCol, color(0x6e2f29), clamp(vc.x, 0.0, 1.0));
             tCol = tCol.mul(clamp(vc.z.mul(0.62), 0.12, 0.65));
           } else {
-            tCol = tCol.mul(0.45);
+            // human_teeth_gums_512.png already bakes realistic front-to-back oral depth shading & warm ivory!
+            tCol = tCol.mul(0.86);
           }
           teethMat.colorNode = tCol;
+          if (sMat.roughnessMap) {
+            teethMat.roughnessNode = clamp(texture(sMat.roughnessMap, uv0).g, 0.16, 0.80);
+          }
           return teethMat;
         }
 
@@ -807,10 +876,11 @@ async function main(): Promise<void> {
           }
           if (sMat.normalMap) {
             // Blend sampled tangent normal safely toward neutral (0.5, 0.5, 1.0) so steep nose-bridge/UV-seam
-            // gradients never flip behind the geometric surface at grazing angles (zero black nose speckles!).
+            // gradients never flip behind the geometric surface while preserving crisp fine skin pores & creases!
             const rawN = texture(sMat.normalMap, uv0).rgb;
-            const safeN = mix(vec3(0.5, 0.5, 1.0), clamp(rawN, vec3(0.15, 0.15, 0.65), vec3(0.85, 0.85, 1.0)), float(0.55));
-            skinMat.normalNode = normalMap(safeN, vec2(0.52, 0.52));
+            const safeN = mix(vec3(0.5, 0.5, 1.0), clamp(rawN, vec3(0.15, 0.15, 0.65), vec3(0.85, 0.85, 1.0)), float(0.75));
+            const nScale = isHead ? 0.68 : 0.48;
+            skinMat.normalNode = normalMap(safeN, vec2(nScale, nScale));
           }
           return skinMat;
         }
@@ -848,7 +918,7 @@ async function main(): Promise<void> {
         clothMat.colorNode = cCol;
         if (sMat.roughnessMap) clothMat.roughnessNode = texture(sMat.roughnessMap, uv0).g;
         if (sMat.normalMap) {
-          const nStr = isBelt ? 0.22 : isCoat ? 0.65 : 0.90;
+          const nStr = isBelt ? 0.55 : isCoat ? 1.05 : 1.12;
           clothMat.normalNode = normalMap(texture(sMat.normalMap, uv0), vec2(nStr, nStr));
         }
         return clothMat;

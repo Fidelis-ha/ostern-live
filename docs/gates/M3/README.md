@@ -1,20 +1,29 @@
 # Gate M3 – Hero-Charaktere (`NPC_Messenger` & `NPC_Listener`)
 
-> **Status:** BESTANDEN – Grundlegende Überarbeitung von Kleidung (echte Blender-Cloth-Sim), anatomischer 16-Shapekey-Mimik & geerdeten Contrapposto-Posen abgeschlossen (18.12.2026)  
+> **Status:** BESTANDEN – Realismus- & Detail-Überarbeitung von Zähnen/Mundhöhle, 3D-Haarkarten & 3D-Vollbart, 2K-Mikroporen-Haut- & 1K-Gliedmaßen-PBR, grob handgewebter CC0-Kleidung sowie asymmetrischer Körper-/Gewand-Ausarbeitung abgeschlossen (24.12.2026)  
 > **Master-Datei (lokal, nicht in Git):** `blender/characters_master.blend`  
-> **Pipeline:** 100 % Open-Source, EU- & GitHub-kompatibel gemäß `DEC-012` / `DEC-014` (`Microsoft TRELLIS` MIT + `Marigold V2` Apache-2.0 Delighting/Normals + `Blender Studio Human Base Meshes v1.0.0` CC0 Master-Kopf-Topologie & 1:1-Körper-Mannequins, 56-Bone-Master-Skelett, 16 Bibel-§5-Shapekeys).
+> **Pipeline:** 100 % Open-Source, EU- & GitHub-kompatibel gemäß `DEC-012` / `DEC-014` (`Microsoft TRELLIS` MIT + `Marigold V2` Apache-2.0 Delighting/Normals + `Blender Studio Human Base Meshes v1.0.0` CC0 Master-Kopf-Topologie & 1:1-Körper-Mannequins, 56-Bone-Master-Skelett, 16 Bibel-§5-Shapekeys, Poly Haven CC0 Stoff-/Leder-PBR).
 
 ---
 
-## 1. Stage-1 Mini-Gate & Korrektur-Überarbeitung (Kleidung, Mimik, Körperposen)
+## 1. Stage-1 Mini-Gate & Realismus-Überarbeitung (Zähne, Haare, Bart, Haut, Kleidung, Asymmetrie)
 
-Nach dem Mini-Gate an `NPC_Messenger` und dem anschließenden Nutzer-Review zu Kleidungs-Sitz, Mimik und Körperposen wurden alle drei Kernbereiche von Grund auf neu aufgebaut (strikt im Umfang von Prompt 08 – ohne Vorgriff auf Prompt 09/10):
+Nach dem Mini-Gate an `NPC_Messenger` und den anschließenden Detail-Reviews wurden Anatomie, Zähne, Haare, Bart, Haut-/Stoff-PBR und asymmetrische Gewanddrapierung gezielt überarbeitet (strikt im Umfang von Prompt 08 – ohne Vorgriff auf Prompt 09/10):
 
 - **Mini-Gate-Vergleichsboard `NPC_Messenger`:** [00_minigate_messenger_vs_m05_vs_ref.png](00_minigate_messenger_vs_m05_vs_ref.png)
-- **Zentrale Korrekturen im finalen Durchlauf:**
-  1. **Anatomischer Neuaufbau aller 16 Bibel-§5-Shapekeys:** Fehlerhaft invertierte Kieferrotation (`+Z` nach oben statt `-Z` nach unten) vollständig behoben. Exakte topologische Lippen-Separation (Oberlippe vs. Unterlippe via Graph-Distanz), echte abwärts rotierende Kiefergelenk-Kinematik (`TMJ`, `-24,1 mm` Botin / `-25,6 mm` Zuhörer), gekoppelte Unterkiefer-Zähne (`Teeth`), hermetisch schließende Oberlider (`eyeBlink_L/R` ohne Sklera-Spalt), symmetrisches `mouthSmile` sowie natürlich warmes Elfenbein-Zahnmaterial.
-  2. **Körpernahe Gewänder per echter Blender-Cloth-Sim, einheitliche Hautfarbe & geschlossene Sandalen:** Alle 4 Hauptgewänder (`NPC_Messenger_Tunic`, `NPC_Messenger_Coat`, `NPC_Messenger_Headscarf`, `NPC_Listener_Tunic`) wurden direkt aus den 1:1 ausgerichteten CC0-Körper-Mannequins (`GEO-body_female_realistic` / `GEO-body_male_realistic`) geschneidert und mit echter `CLOTH`+`COLLISION`-Simulation drapiert (inkl. außenhüllen-exklusiver Cycles-Falten-AO ohne `Solidify`-Innenwand-Flecken in WebGPU). Die Körper-Meshes beider Helden (`NPC_Listener_Limbs`, `NPC_Messenger_Limbs`) nutzen exakt vom Hals der 2K-Kopftexturen gesampelte sRGB-Hauttexturen (einheitlicher Hautton ohne Farbschnitt am Schlüsselbein/Hals). Beide Personen tragen vollständig geschlossene, per `KDTree` an Fuß und Knöchel angepasste 1.-Jh.-Ledersandalen (konturierte Sohle, geschlossener Vorderfuß-/Spannriemen, Mittelsteg, geschlossene Fersenkappe, doppelter 360°-Knöchelriemen).
-  3. **Natürliche geerdete Contrapposto-Posen & 30-Bone-Handhaltung:** Beide Figuren stehen in natürlicher Gewichtsverlagerung (`Contrapposto`) mit flach auf `Z = 0,000 m` geerdeten Sandalen, sanft gebeugtem Spielbein, entspannt außerhalb der Hüfte hängenden Armen (korrigierte lokale Bone-Achsen, keine zurückgebogenen Ellbogen, keine T-Rex-Unterarme) und individuell leicht gekrümmten 30-Bone-Fingern. Auch der Extremposen-Audit (`05`) und das 8,4-s-Eevee-Sprechtest-Video (`07`) nutzen nun anatomisch verifizierte Gelenkwinkel und sanft überblendete Rhubarb-Viseme ohne doppeltes Kiefer-Stacking.
+- **Zentrale Verbesserungen im finalen Stand:**
+  1. **Anatomische Zähne, Zahnfleisch, matte Zunge & lichtdichte Mundhöhle (`16/16` Shapekeys):** Das frühere dezimierte `Jaw - Realistic`-Mesh (spitze Stachelzähne) wurde durch je **24 einzeln geformte, abgerundete menschliche Zähne** (12 Oberkiefer + 12 Unterkiefer mit natürlichem menschlichem Lachbogen: etwas breitere/längere mittlere Schneidezähne, weichere seitliche Schneidezähne, sanfte Eckzähne, leichte organische Asymmetrie), korallenfarbene Zahnfleischbögen und eine anatomische Zunge mit getrennter Rauheitskarte (`Enamel 0.18`, `Gums 0.42`, `Tongue 0.74` gegen Blaustich) ersetzt. Eine tief-matte, nach innen gerichtete Hufeisen-Mundhöhle (`OralCavity`) schließt seitliche Mundwinkel-Lichtlecks und öffnet synchron über alle 16 Bibel-§5-Shapekeys.
+  2. **Hybrid-3D-Haare & 3D-Vollbart mit 1K-Einzelsträhnen-Normal-Maps:**
+     - `NPC_Listener_HairCards`: Vollständiger Neuaufbau statt glattem „Helm“-Block – asymmetrisch aufgelockerte, leicht nach links geschwungene levantinische Wellenkrone + sauber gestufte **Salz-und-Pfeffer-Schläfen/Koteletten** ohne Ohren-Überlappung, unterlegt mit weich geglättetem Haarwurzel-Verlauf.
+     - `NPC_Listener_Beard`: Topologie-identische 3D-Vollbart-Schale direkt aus `NPC_Listener_Head` (3,6× gekachelte 1K-Einzelhaar-Textur mit ~6 % feinen Silberhaaren und weichem Wangen-Auslauf) plus überlagerte lockige Kinn-, Kiefer- und Oberlippen-Silhouettenkarten. Durch **1:1-Vertex-Kopie** bzw. zonen-partitionierte Übertragung (Oberlippe strikt getrennt vom Unterkiefer) folgen Schnurrbart und Vollbart jedem Visem (`viseme_A..H`, `jawOpen`, `mouthSmile`) ohne Mund-Überdehnung.
+     - `NPC_Messenger_HairCards`: Beseitigung der breiten Mittelscheitel-Lücke und Schläfenschatten; feiner, leicht versetzter natürlicher Scheitel (`+3,2 mm`) mit dunklen Espresso-Strähnen und Babyhaar-Fransen sauber innerhalb von Innenhaube und Kopftuch.
+  3. **2K-Mikroporen-Haut-PBR, neue 1K-Gliedmaßen-PBR & asymmetrischer Körperbau:**
+     - Beide 2K-Kopftexturen wurden um feine, maßstäbliche Mikroporen, asymmetrische Stirn-/Lachfältchen, sonnengebräunte Nasenrücken-/Wangen-Sommersprossen, dezentes Muttermal/Hautcharakter sowie physiologische T-Zonen-Rauheit (`0.39` T-Zone vs. `0.56` matte Wange/Kiefer, `0.35` Lippen) erweitert.
+     - `NPC_Messenger_Limbs` & `NPC_Listener_Limbs` erhielten erstmals vollwertige **1K-Albedo-, 1K-Normal- (Mikroporen/Unterarmsehnen) und 512px-Rauheitskarten** in exakt hals-abgestimmtem sRGB-Hautton ohne Farbschnitt am Hals.
+     - Organische Gesichts-Mikroasymmetrie (Brauenbogen, Nasenrücken, Wangen/Mundwinkel) über alle 16 Shapekeys propagiert; ausgeprägtere, leicht rechts-dominante Arbeiter-Unterarme/-Waden bei `NPC_Listener` und anmutige Proportionen bei `NPC_Messenger`.
+  4. **Grob handgewebte CC0-Stoff-PBR, asymmetrische Drapierung & geschlossene Sandalen:**
+     - Alle 7 Textilmaterialien wurden aus Poly Haven CC0 (`rough_linen`, `hessian_380`) auf realer Handweb-Fadenskala (`6×–9,5×`) mit unregelmäßigen Web-Slubs, eingestaubten Säumen (`Z < 0,48 m`) und **asymmetrischen nassen Krug-Wasserflecken** an `NPC_Listener`s rechtem Ärmel und rechter Hüfte neu synthetisiert; alle 4 Hauptgewänder erhielten frische außenhüllen-reine Cycles-Falten-AO (`>= 0.32` Floor).
+     - Asymmetrische Gewand-Details: geglätteter Kopftuch-Rand, rechts tiefer fallender Schal-Cowl + rückseitig links herabhängendes Schalende (`NPC_Messenger_Headscarf`), off-center nach links verschobener Terrakotta-Gürtelknoten mit ungleichen Bändern (`NPC_Messenger_Belt`), leicht unterschiedlich geöffnete Wollmantel-Revers (`NPC_Messenger_Coat`), geglätteter V-Ausschnitt + rechts versetzter Gürtelknoten (`NPC_Listener_Tunic`/`Belt`), vollständig geschlossene 1.-Jh.-Ledersandalen auf beiden Figuren.
 
 ---
 
@@ -24,19 +33,19 @@ Alle 4 Export-GLBs wurden mit `export_apply=False` exportiert, über `pipeline/o
 
 | Datei (`public/scenes/hof-am-brunnen/chars/`) | Größe (dezimal) | Limit `< 25 MB` | Dreiecke | Budget | Bones | Shapekeys | KTX2 (UASTC / ETC1S) | Meshopt |
 |---|---:|:---:|---:|---:|---:|---:|:---:|:---:|
-| `messenger.glb` (LOD0, 2K Kopf / 1K Stoff) | `8.655.404 B` (`8,66 MB`) | PASS | `31.500` | `<= 32.000` | `56/56` | `16/16` | `13` UASTC / `13` ETC1S | PASS |
-| `messenger_lod1.glb` (LOD1, 1K) | `3.544.576 B` (`3,54 MB`) | PASS | `11.702` | `<= 12.000` | `56/56` | `16/16` | `13` UASTC / `13` ETC1S | PASS |
-| `listener.glb` (LOD0, 2K Kopf / 1K Stoff) | `7.747.924 B` (`7,75 MB`) | PASS | `31.500` | `<= 32.000` | `56/56` | `16/16` | `9` UASTC / `12` ETC1S | PASS |
-| `listener_lod1.glb` (LOD1, 1K) | `3.138.968 B` (`3,14 MB`) | PASS | `11.591` | `<= 12.000` | `56/56` | `16/16` | `9` UASTC / `12` ETC1S | PASS |
+| `messenger.glb` (LOD0, 2K Kopf / 1K Stoff) | `12.439.368 B` (`12,44 MB`) | PASS | `31.286` | `<= 32.000` | `56/56` | `16/16` | `19` UASTC / `15` ETC1S | PASS |
+| `messenger_lod1.glb` (LOD1, 1K) | `4.902.996 B` (`4,90 MB`) | PASS | `11.692` | `<= 12.000` | `56/56` | `16/16` | `19` UASTC / `15` ETC1S | PASS |
+| `listener.glb` (LOD0, 2K Kopf / 1K Stoff) | `11.402.708 B` (`11,40 MB`) | PASS | `31.706` | `<= 32.000` | `56/56` | `16/16` | `15` UASTC / `14` ETC1S | PASS |
+| `listener_lod1.glb` (LOD1, 1K) | `4.597.088 B` (`4,60 MB`) | PASS | `11.555` | `<= 12.000` | `56/56` | `16/16` | `15` UASTC / `14` ETC1S | PASS |
 
-- **Shapekeys (Bibel §5, 16/16 auf LOD0 & LOD1 erhalten):** `viseme_A..H`, `viseme_X`, `eyeBlink_L`, `eyeBlink_R`, `browInnerUp`, `browDown`, `mouthSmile`, `mouthFrown`, `jawOpen`. Durch das un-dezimierte 6.480-Tri-Master-Kopf-Mesh bleiben alle 16 Shapekeys inklusive synchronisierter Unterkiefer-Zähne auch in LOD1 erhalten.
-- **Stoff-PBR & AO:** Alle Kleidungsstücke besitzen eindeutige, nicht überlappende `[0.02..0.98]`-UV0-Inseln mit außenhüllen-reiner Cycles-Falten-AO (`occlusionTexture`), streifenfreien Poly-Haven-CC0-Gewebekarten und sauberem glTF-`baseColorFactor`-Multiply-Tinting (10 distinkte Tints je Figur).
+- **Shapekeys (Bibel §5, 16/16 auf LOD0 & LOD1 erhalten):** `viseme_A..H`, `viseme_X`, `eyeBlink_L`, `eyeBlink_R`, `browInnerUp`, `browDown`, `mouthSmile`, `mouthFrown`, `jawOpen`. Durch das un-dezimierte 6.480-Tri-Master-Kopf-Mesh bleiben alle 16 Shapekeys auch in LOD1 vollständig erhalten.
+- **Stoff-PBR & AO:** Alle Kleidungsstücke besitzen eindeutige, nicht überlappende UV0-Inseln mit außenhüllen-reiner Cycles-Falten-AO (`occlusionTexture`), handgewebter CC0-PBR und sauberem glTF-Multiply-Tinting.
 
 ---
 
 ## 3. Visuelle Audit-Boards & Eevee-Sprechtest
 
-Alle Boards sowie Kontaktabzüge des Sprechtest-Videos wurden vor Commit visuell geprüft:
+Alle Boards sowie der 3×3-Kontaktabzug des neu gerenderten Sprechtest-Videos wurden vor Commit visuell geprüft:
 
 1. **Mini-Gate `NPC_Messenger` (Nahaufnahme < 1,2 m vs. M0.5 & Referenz):** [00_minigate_messenger_vs_m05_vs_ref.png](00_minigate_messenger_vs_m05_vs_ref.png)
 2. **Nahaufnahme `NPC_Listener` (< 1,1 m vs. Referenz Front & 3/4):** [01_nahaufnahme_listener_vs_ref.png](01_nahaufnahme_listener_vs_ref.png)
@@ -50,19 +59,19 @@ Alle Boards sowie Kontaktabzüge des Sprechtest-Videos wurden vor Commit visuell
 
 ## 4. Echte Hardware-WebGPU-Prüfung neben dem Wassertrog (`tools/spike-viewer`)
 
-Gemessen über `node tools/spike-viewer/capture_gate_m3.mjs` im M2-Hof (`?scene=m2&chars=m3`) mit lokalem `1024×1024`-Echtzeit-Gesichts-Schatten-Frustum und 100 % TSL-`NodeMaterial` (vollständige Messwerte in [runtime_metrics.json](runtime_metrics.json)):
+Gemessen über `node tools/spike-viewer/capture_gate_m3.mjs` im historischen M2-Passah-Hof (`?scene=m2&chars=m3`) mit lokalem `1024×1024`-Echtzeit-Gesichts-Schatten-Frustum und 100 % TSL-`NodeMaterial` (vollständige Messwerte in [runtime_metrics.json](runtime_metrics.json)):
 
 - **Adapter:** `nvidia` (`pascal`), **`isFallbackAdapter: false`**, **`0` Console-/Page-Errors**, **`nodeMaterialsOnly: true`**, **`assertionsPassed: true`**.
-- **390×844 Duo neben `ENV_WaterTrough`:** [06_hof_am_trog_webgpu_390x844.png](06_hof_am_trog_webgpu_390x844.png) — `181.723` Tris (`<= 300k`), `135` Draw Calls (`<= 150`), `16/16` Morph-Targets, `1024px` lokaler Schatten, `MediaRecorder: 21.760 B`.
-- **390×844 Nahaufnahme `NPC_Messenger` (26 mm, < 1,15 m):** [06b_messenger_nah_webgpu_390x844.png](06b_messenger_nah_webgpu_390x844.png) — `104` Draw Calls, `MediaRecorder: 16.757 B`.
-- **390×844 Nahaufnahme `NPC_Listener` (26 mm, < 1,15 m):** [06c_listener_nah_webgpu_390x844.png](06c_listener_nah_webgpu_390x844.png) — `100` Draw Calls, `MediaRecorder: 85.570 B`.
+- **390×844 Duo neben `ENV_WaterTrough`:** [06_hof_am_trog_webgpu_390x844.png](06_hof_am_trog_webgpu_390x844.png) — `197.868` Tris (`<= 300k`), `135` Draw Calls (`<= 150`), `16/16` Morph-Targets, `1024px` lokaler Schatten, `MediaRecorder: 64.519 B`.
+- **390×844 Nahaufnahme `NPC_Messenger` (26 mm, < 1,15 m):** [06b_messenger_nah_webgpu_390x844.png](06b_messenger_nah_webgpu_390x844.png) — `106` Draw Calls, `MediaRecorder: 64.830 B`.
+- **390×844 Nahaufnahme `NPC_Listener` (26 mm, < 1,15 m):** [06c_listener_nah_webgpu_390x844.png](06c_listener_nah_webgpu_390x844.png) — `107` Draw Calls, `MediaRecorder: 105.833 B`.
 - **WebGL2-Fallback (`?backend=webgl2`, 390×844):** `WebGL2-Fallback`, `135` Draw Calls, `0` Fehler.
-- **Desktop (`1280×720`, High 2K):** `WebGPU`, `181.723` Tris, `155` Draw Calls, `0` Fehler.
+- **Desktop (`1280×720`, High 2K):** `WebGPU`, `197.868` Tris, `162` Draw Calls, `0` Fehler.
 
 ---
 
 ## 5. Ehrliche Einschätzung der Restmängel
 
-1. **Haar- & Bartkarten in extremen Nahaufnahmen (`< 0,7 m`):** Innerhalb des 32k-Mobile-WebGPU-Budgets bleiben `NPC_Listener`-Fransenhaare und der Mittelscheitel-Haaransatz von `NPC_Messenger` sehr nah als Karten-/Mesh-Übergang lesbar; ab normalem Gesprächsabstand (`1,0–1,4 m`) und neben dem Wassertrog wirken beide stimmig und natürlich.
-2. **Kragenkante `NPC_Listener_Tunic` in extremen Armhebungen:** Im normalen Stand und Sprechtest liegt der V-Ausschnitt nun bündig auf Trapezmuskel und Schlüsselbein auf; im extremen 110°-Arm-Hoch-Test entstehen bauartbedingt leichte Schulter-Faltkanten am Übergang zum Kurzärmel (ohne Clipping oder Spikes).
-3. **Statische Falten-AO & Umfangsgrenze Prompt 08:** Kleidung und Falten-AO sind für die Ruhepose simuliert/gebacken (keine dynamischen Echtzeit-Cloth- oder Wrinkle-Maps im Mobile-WebGPU-Budget). Die übrigen 8 Hof-Figuren (Prompt 09) sowie die 12 vollen Veo-Mocap-Animationen (Prompt 10) bleiben planmäßig den Folge-Prompts vorbehalten.
+1. **Haar- & Bart-Übergänge in Extrem-Nahaufnahmen (`< 0,7 m`):** Die neuen Hybrid-Haar-/Bart-Schalen mit Einzelhaar-Normal-Maps sind ein sehr großer Sprung gegenüber den alten Block-Karten; unter sehr harter steiler Mittagssonne im WebGPU-Mobile-Renderer bleiben einzelne überlappende Stirnsträhnen-Karten bei `NPC_Listener` und der schmale Scheitelübergang bei `NPC_Messenger` im Extrem-Close-up noch leicht als Echtzeit-Karten erkennbar.
+2. **V-Ausschnitt & Kurzärmel von `NPC_Listener_Tunic` in Extremposen:** Im normalen Stand, 3/4-Portrait und Sprechtest liegen Schulter und Ausschnitt sauber; im extremen 110°-Arm-Hoch-Test (`05`) strecken sich die kurzen Ärmel-Öffnungen bauartbedingt stärker als bei einem separat genähten Langarm-Ärmel.
+3. **Statische Falten-AO & Umfangsgrenze Prompt 08:** Kleidung und Falten-AO sind für die Ruhepose simuliert/gebacken (keine Echtzeit-Cloth-Sim oder dynamischen Wrinkle-Maps im Mobile-WebGPU-Budget). Die übrigen 8 Hof-Figuren + `scene.json`-Verdrahtung (Prompt 09) sowie die Veo-Mocap-Animationen aus `mocap_src/*.mp4` (Prompt 10) bleiben planmäßig den Folge-Prompts vorbehalten.
