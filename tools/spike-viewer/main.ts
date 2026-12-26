@@ -98,7 +98,8 @@ declare global {
 
 const params = new URLSearchParams(window.location.search);
 const sceneMode = params.get('scene') === 'm2' ? 'm2' : 'spike';
-const charsMode = params.get('chars') === 'm3' ? 'm3' : '';
+const charsMode = params.get('chars') === 'm3_all' ? 'm3_all' : params.get('chars') === 'm3' ? 'm3' : '';
+const isM3Mode = charsMode === 'm3' || charsMode === 'm3_all';
 const camParam = params.get('cam') ?? '';
 const initialView = (params.get('view') === 'closeup' ? 'closeup' : 'courtyard') as 'courtyard' | 'closeup';
 const initialTier = (
@@ -111,7 +112,7 @@ const initialTier = (
 const forceWebGL = params.get('backend') === 'webgl2';
 const hideHud = params.get('hud') === '0';
 const hideNpcInCourtyard =
-  charsMode === 'm3'
+  isM3Mode
     ? false
     : params.get('hideNpc') === '1' || (sceneMode === 'm2' && params.get('showNpc') !== '1');
 
@@ -211,9 +212,9 @@ async function main(): Promise<void> {
   // - Hero M3 close-ups: tight 1024x1024 (±1.95 m) around Messenger & Listener for crisp facial self-shadows
   // - Pure M2 courtyard views: courtyard-wide shadow frustum so pergola/walls shade workbench & wood shavings naturally
   const npcSpawnVec = new THREE.Vector3(...(lighting.messengerSpawn ?? [-0.18, -0.012, 0.92]));
-  const isM2CourtyardWide = sceneMode === 'm2' && charsMode !== 'm3' && hideNpcInCourtyard;
+  const isM2CourtyardWide = sceneMode === 'm2' && !isM3Mode && hideNpcInCourtyard;
   const shadowFocus =
-    charsMode === 'm3'
+    isM3Mode
       ? new THREE.Vector3(-0.22, 1.05, 1.38)
       : isM2CourtyardWide
         ? new THREE.Vector3(0.0, 1.0, -2.5)
@@ -221,7 +222,7 @@ async function main(): Promise<void> {
 
   const sunLight = new THREE.DirectionalLight(
     new THREE.Color(lighting.sun.color),
-    lighting.sun.intensity * (charsMode === 'm3' ? 0.72 : 0.56),
+    lighting.sun.intensity * (isM3Mode ? 0.72 : 0.56),
   );
   sunLight.position.copy(shadowFocus).addScaledVector(sunDirVec, isM2CourtyardWide ? 18.0 : 12.0);
   sunLight.target.position.copy(shadowFocus);
@@ -229,7 +230,7 @@ async function main(): Promise<void> {
   sunLight.shadow.mapSize.set(isM2CourtyardWide && initialTier === 'high' ? 2048 : 1024, isM2CourtyardWide && initialTier === 'high' ? 2048 : 1024);
   sunLight.shadow.camera.near = isM2CourtyardWide ? 1.0 : 2.0;
   sunLight.shadow.camera.far = isM2CourtyardWide ? 36.0 : 22.0;
-  const frustumHalf = isM2CourtyardWide ? 8.5 : charsMode === 'm3' ? 1.95 : 1.85;
+  const frustumHalf = isM2CourtyardWide ? 8.5 : isM3Mode ? 1.95 : 1.85;
   sunLight.shadow.camera.left = -frustumHalf;
   sunLight.shadow.camera.right = frustumHalf;
   sunLight.shadow.camera.top = isM2CourtyardWide ? 8.5 : 1.95;
@@ -248,7 +249,7 @@ async function main(): Promise<void> {
     const [r, g, b] = lighting.lightProbeSH[i];
     lightProbe.sh.coefficients[i].set(r, g, b);
   }
-  lightProbe.intensity = charsMode === 'm3' ? 0.88 : 0.64;
+  lightProbe.intensity = isM3Mode ? 0.88 : 0.64;
   scene.add(lightProbe);
 
   // 5. Setup KTX2 + Meshopt + GLTF Loaders
@@ -283,12 +284,12 @@ async function main(): Promise<void> {
     gltfLoader.loadAsync(`${sceneBase}/env_${tierCfg.suffix}.glb`),
     hideNpcInCourtyard
       ? Promise.resolve(null)
-      : charsMode === 'm3'
+      : isM3Mode
         ? gltfLoader.loadAsync(
             `/scenes/hof-am-brunnen/chars/${initialTier === 'low' ? 'messenger_lod1.glb' : 'messenger.glb'}`,
           )
         : gltfLoader.loadAsync(`/scenes/hof-am-brunnen/spike/${npcAssetBase}_${tierCfg.suffix}.glb`),
-    charsMode === 'm3'
+    isM3Mode
       ? gltfLoader.loadAsync(
           `/scenes/hof-am-brunnen/chars/${initialTier === 'low' ? 'listener_lod1.glb' : 'listener.glb'}`,
         )
@@ -930,8 +931,10 @@ async function main(): Promise<void> {
           return skinMat;
         }
 
-        // 6g. Coarse Woven Linen Headscarf, Inner Cap, Tunic, Dusty Wool Coat, Belt & Leather Sandals (+ glTF Multiply Tint + Baked Fold AO!)
+        // 6g. Coarse Woven Linen Headscarf, Inner Cap, Tunic, Dusty Wool Coat, Belt & Leather Sandals (+ glTF Multiply Tint + Vertex Color Fold-AO/Dust!)
+        const isSharedCloth = mName.includes('SharedJudeanCloth');
         const isFabric =
+          isSharedCloth ||
           mName.includes('Headscarf') ||
           mName.includes('InnerCap') ||
           mName.includes('Tunic') ||
@@ -942,13 +945,16 @@ async function main(): Promise<void> {
         const clothMat = new MeshPhysicalNodeMaterial({
           roughness: sMat.roughness ?? 0.88,
           metalness: 0.0,
-          sheen: isFabric ? 0.28 : 0.0,
-          sheenRoughness: 0.80,
-          side: mName.includes('Headscarf') || isCoat ? THREE.DoubleSide : THREE.FrontSide,
+          sheen: isFabric ? 0.24 : 0.0,
+          sheenRoughness: 0.82,
+          side: isSharedCloth || mName.includes('Headscarf') || isCoat ? THREE.DoubleSide : THREE.FrontSide,
         });
         let cCol = sMat.map ? texture(sMat.map, uv0).rgb : color(sMat.color ?? 0xa8a093);
         if (sMat.map && hasColorTint) {
           cCol = cCol.mul(color(sMat.color));
+        }
+        if (hasVCol && isSharedCloth) {
+          cCol = cCol.mul(attribute('color', 'vec3'));
         }
         if (sMat.aoMap) {
           const aoVal = texture(sMat.aoMap, uv0).r;
@@ -981,20 +987,69 @@ async function main(): Promise<void> {
   }
 
   if (npcGltf) {
-    mountCharacter(
-      npcGltf,
-      charsMode === 'm3' ? new THREE.Vector3(0.18, 0.0, 1.18) : npcSpawnVec,
-      charsMode === 'm3' ? -26.0 : (lighting.messengerRotYDeg ?? -24.0),
-      { browInnerUp: 0.14, mouthSmile: 0.06, jawOpen: 0.05 },
-    );
+    const pMsg = charsMode === 'm3_all' ? envGltf.scene.getObjectByName('POI_Messenger') : null;
+    if (pMsg) {
+      const wp = new THREE.Vector3();
+      pMsg.getWorldPosition(wp);
+      const eul = new THREE.Euler().setFromQuaternion(pMsg.quaternion, 'YXZ');
+      mountCharacter(npcGltf, wp, THREE.MathUtils.radToDeg(eul.y), { browInnerUp: 0.14, mouthSmile: 0.06, jawOpen: 0.05 });
+    } else {
+      mountCharacter(
+        npcGltf,
+        charsMode === 'm3' ? new THREE.Vector3(0.18, 0.0, 1.18) : npcSpawnVec,
+        charsMode === 'm3' ? -26.0 : (lighting.messengerRotYDeg ?? -24.0),
+        { browInnerUp: 0.14, mouthSmile: 0.06, jawOpen: 0.05 },
+      );
+    }
   }
   if (listenerGltf) {
-    mountCharacter(
-      listenerGltf,
-      new THREE.Vector3(-0.56, 0.0, 1.50),
-      30.0,
-      { browDown: 0.14, jawOpen: 0.02 },
-    );
+    const pLst = charsMode === 'm3_all' ? envGltf.scene.getObjectByName('POI_Listener') : null;
+    if (pLst) {
+      const wp = new THREE.Vector3();
+      pLst.getWorldPosition(wp);
+      const eul = new THREE.Euler().setFromQuaternion(pLst.quaternion, 'YXZ');
+      mountCharacter(listenerGltf, wp, THREE.MathUtils.radToDeg(eul.y), { browDown: 0.14, jawOpen: 0.02 });
+    } else {
+      mountCharacter(
+        listenerGltf,
+        new THREE.Vector3(-0.56, 0.0, 1.50),
+        30.0,
+        { browDown: 0.14, jawOpen: 0.02 },
+      );
+    }
+  }
+
+  // Mount all 8 secondary NPCs at their exact 3/4 courtyard-open POIs when ?chars=m3_all
+  if (charsMode === 'm3_all') {
+    const useLod2Far = initialTier !== 'high';
+    const secondarySpecs: Array<{ poi: string; url: string; castLocalShadow: boolean }> = [
+      { poi: 'POI_Well_1', url: `/scenes/hof-am-brunnen/chars/${useLod2Far ? 'well_1_lod1.glb' : 'well_1.glb'}`, castLocalShadow: false },
+      { poi: 'POI_Well_2', url: `/scenes/hof-am-brunnen/chars/${useLod2Far ? 'well_2_lod1.glb' : 'well_2.glb'}`, castLocalShadow: false },
+      { poi: 'POI_Well_3', url: `/scenes/hof-am-brunnen/chars/${useLod2Far ? 'well_3_lod2.glb' : 'well_3_lod1.glb'}`, castLocalShadow: false },
+      { poi: 'POI_Carpenter', url: `/scenes/hof-am-brunnen/chars/${useLod2Far ? 'carpenter_lod1.glb' : 'carpenter.glb'}`, castLocalShadow: false },
+      { poi: 'POI_Grain', url: `/scenes/hof-am-brunnen/chars/${useLod2Far ? 'grain_lod1.glb' : 'grain.glb'}`, castLocalShadow: false },
+      { poi: 'POI_Passerby_1', url: `/shared/characters/${useLod2Far ? 'passerby_1_lod2.glb' : 'passerby_1_lod1.glb'}`, castLocalShadow: false },
+      { poi: 'POI_Passerby_2', url: `/shared/characters/${useLod2Far ? 'passerby_2_lod2.glb' : 'passerby_2_lod1.glb'}`, castLocalShadow: false },
+      { poi: 'POI_Passerby_3', url: `/shared/characters/${useLod2Far ? 'passerby_3_lod2.glb' : 'passerby_3_lod1.glb'}`, castLocalShadow: false },
+    ];
+    const secGltfs = await Promise.all(secondarySpecs.map((s) => gltfLoader.loadAsync(s.url)));
+    secGltfs.forEach((gltf, idx) => {
+      const spec = secondarySpecs[idx];
+      const poiObj = envGltf.scene.getObjectByName(spec.poi);
+      const wp = new THREE.Vector3();
+      let rotDeg = 0;
+      if (poiObj) {
+        poiObj.getWorldPosition(wp);
+        const eul = new THREE.Euler().setFromQuaternion(poiObj.quaternion, 'YXZ');
+        rotDeg = THREE.MathUtils.radToDeg(eul.y);
+      }
+      mountCharacter(gltf, wp, rotDeg, { mouthSmile: 0.05 });
+      if (!spec.castLocalShadow) {
+        gltf.scene.traverse((c) => {
+          if (c instanceof THREE.Mesh) c.castShadow = false;
+        });
+      }
+    });
   }
 
   // Verify 100% NodeMaterial compliance on all visible meshes (zero GLSL ShaderMaterial anywhere in scene!)
@@ -1035,6 +1090,36 @@ async function main(): Promise<void> {
       fovVerticalDeg: 43,
       eyeHeight: 1.62,
     },
+    m3_courtyard_all: {
+      position: [-0.28, 1.72, 5.45],
+      target: [0.05, 1.05, -4.2],
+      fovVerticalDeg: 64,
+      eyeHeight: 1.62,
+    },
+    m3_well_group: {
+      position: [-0.25, 1.62, -1.65],
+      target: [-0.15, 1.15, -5.85],
+      fovVerticalDeg: 58,
+      eyeHeight: 1.62,
+    },
+    m3_carpenter_grain: {
+      position: [1.45, 1.56, -4.65],
+      target: [3.95, 1.15, -6.45],
+      fovVerticalDeg: 58,
+      eyeHeight: 1.62,
+    },
+    m3_grain_close: {
+      position: [-0.55, 1.58, 0.72],
+      target: [-2.52, 1.05, -1.18],
+      fovVerticalDeg: 56,
+      eyeHeight: 1.62,
+    },
+    m3_aliyah_window: {
+      position: [0.48, 4.67, 7.80],
+      target: [0.0, 1.10, -3.50],
+      fovVerticalDeg: 64,
+      eyeHeight: 1.62,
+    },
   };
 
   function applyViewPreset(viewMode: 'courtyard' | 'closeup'): void {
@@ -1043,10 +1128,10 @@ async function main(): Promise<void> {
     pitchOffset = 0;
 
     const preset =
-      charsMode === 'm3' && camParam && m3Cameras[camParam]
+      isM3Mode && camParam && m3Cameras[camParam]
         ? m3Cameras[camParam]
-        : charsMode === 'm3' && !camParam
-          ? m3Cameras.m3_trough_duo
+        : isM3Mode && !camParam
+          ? (charsMode === 'm3_all' ? m3Cameras.m3_courtyard_all : m3Cameras.m3_trough_duo)
           : camParam && lighting.cameras && lighting.cameras[camParam]
             ? lighting.cameras[camParam]
             : viewMode === 'closeup' && lighting.headCloseupCamera

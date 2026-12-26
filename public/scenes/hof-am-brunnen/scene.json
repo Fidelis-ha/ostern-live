@@ -60,79 +60,132 @@
   "characters": [
     {
       "id": "NPC_Messenger",
-      "asset": "legacy/legacy_npcs.glb",
+      "asset": "chars/messenger.glb",
+      "tierAssets": {
+        "low": "chars/messenger_lod1.glb",
+        "medium": "chars/messenger.glb",
+        "high": "chars/messenger.glb"
+      },
       "spawn": "POI_Messenger",
-      "defaultClip": "Talk_Urgent",
+      "defaultClip": "Messenger_Talk_Urgent_01",
       "voiceSet": "messenger",
       "role": "hero"
     },
     {
       "id": "NPC_Listener",
-      "asset": "legacy/legacy_npcs.glb",
+      "asset": "chars/listener.glb",
+      "tierAssets": {
+        "low": "chars/listener_lod1.glb",
+        "medium": "chars/listener.glb",
+        "high": "chars/listener.glb"
+      },
       "spawn": "POI_Listener",
-      "defaultClip": "Idle_Still",
+      "defaultClip": "Listener_Frozen_Breath",
       "voiceSet": "listener",
       "role": "hero"
     },
     {
       "id": "NPC_Well_1",
-      "asset": "legacy/legacy_npcs.glb",
+      "asset": "chars/well_1.glb",
+      "tierAssets": {
+        "low": "chars/well_1_lod2.glb",
+        "medium": "chars/well_1_lod1.glb",
+        "high": "chars/well_1.glb"
+      },
       "spawn": "POI_Well_1",
-      "defaultClip": "Chat_Well_1",
+      "defaultClip": "Well_Chat_Laugh",
       "voiceSet": "well",
       "role": "npc"
     },
     {
       "id": "NPC_Well_2",
-      "asset": "legacy/legacy_npcs.glb",
+      "asset": "chars/well_2.glb",
+      "tierAssets": {
+        "low": "chars/well_2_lod2.glb",
+        "medium": "chars/well_2_lod1.glb",
+        "high": "chars/well_2.glb"
+      },
       "spawn": "POI_Well_2",
-      "defaultClip": "Chat_Well_2",
+      "defaultClip": "Well_Draw_Water",
       "voiceSet": "well",
       "role": "npc"
     },
     {
       "id": "NPC_Well_3",
-      "asset": "legacy/legacy_npcs.glb",
+      "asset": "chars/well_3.glb",
+      "tierAssets": {
+        "low": "chars/well_3_lod2.glb",
+        "medium": "chars/well_3_lod1.glb",
+        "high": "chars/well_3.glb"
+      },
       "spawn": "POI_Well_3",
-      "defaultClip": "Chat_Well_3",
+      "defaultClip": "Well_Draw_Water",
       "voiceSet": "well",
       "role": "npc"
     },
     {
       "id": "NPC_Carpenter",
-      "asset": "legacy/legacy_npcs.glb",
+      "asset": "chars/carpenter.glb",
+      "tierAssets": {
+        "low": "chars/carpenter_lod2.glb",
+        "medium": "chars/carpenter_lod1.glb",
+        "high": "chars/carpenter.glb"
+      },
       "spawn": "POI_Carpenter",
-      "defaultClip": "Work_Carpenter",
+      "defaultClip": "Carpenter_Plane_Loop",
       "voiceSet": "carpenter",
       "role": "npc"
     },
     {
       "id": "NPC_Grain",
-      "asset": "legacy/legacy_npcs.glb",
+      "asset": "chars/grain.glb",
+      "tierAssets": {
+        "low": "chars/grain_lod2.glb",
+        "medium": "chars/grain_lod1.glb",
+        "high": "chars/grain.glb"
+      },
       "spawn": "POI_Grain",
-      "defaultClip": "Sort_Grain",
+      "defaultClip": "Grain_Sort_Loop",
       "voiceSet": "grain",
       "role": "npc"
     },
     {
-      "id": "NPC_Helper",
-      "asset": "legacy/legacy_npcs.glb",
-      "spawn": "POI_GrainCorner",
-      "defaultClip": "Idle_Helper",
-      "role": "npc"
-    },
-    {
       "id": "NPC_Passerby_1",
-      "asset": "legacy/legacy_npcs.glb",
+      "asset": "../../shared/characters/passerby_1.glb",
+      "tierAssets": {
+        "low": "../../shared/characters/passerby_1_lod2.glb",
+        "medium": "../../shared/characters/passerby_1_lod1.glb",
+        "high": "../../shared/characters/passerby_1.glb"
+      },
       "spawn": "POI_Passerby_1",
-      "defaultClip": "Walk_Passerby_1",
+      "defaultClip": "Passerby_Walk",
+      "voiceSet": "passerby1",
       "role": "passerby"
     },
     {
       "id": "NPC_Passerby_2",
-      "asset": "legacy/legacy_npcs.glb",
+      "asset": "../../shared/characters/passerby_2.glb",
+      "tierAssets": {
+        "low": "../../shared/characters/passerby_2_lod2.glb",
+        "medium": "../../shared/characters/passerby_2_lod1.glb",
+        "high": "../../shared/characters/passerby_2.glb"
+      },
       "spawn": "POI_Passerby_2",
-      "defaultClip": "Walk_Passerby_2",
+      "defaultClip": "Passerby_Walk",
+      "voiceSet": "passerby2",
+      "role": "passerby"
+    },
+    {
+      "id": "NPC_Passerby_3",
+      "asset": "../../shared/characters/passerby_3.glb",
+      "tierAssets": {
+        "low": "../../shared/characters/passerby_3_lod2.glb",
+        "medium": "../../shared/characters/passerby_3_lod1.glb",
+        "high": "../../shared/characters/passerby_3.glb"
+      },
+      "spawn": "POI_Passerby_3",
+      "defaultClip": "Passerby_Walk",
+      "voiceSet": "passerby3",
       "role": "passerby"
     },
     {
