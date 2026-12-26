@@ -375,6 +375,34 @@
       ],
       "fovVerticalDeg": 64.0,
       "eyeHeight": 1.62
+    },
+    "CAM_VorDemFest_Table": {
+      "position": [
+        -1.55,
+        4.05,
+        8.55
+      ],
+      "target": [
+        -2.22,
+        3.45,
+        9.25
+      ],
+      "fovVerticalDeg": 44.0,
+      "eyeHeight": 1.0
+    },
+    "CAM_VorDemFest_Limewash": {
+      "position": [
+        0.75,
+        1.65,
+        -1.35
+      ],
+      "target": [
+        3.65,
+        0.72,
+        -3.35
+      ],
+      "fovVerticalDeg": 48.0,
+      "eyeHeight": 1.65
     }
   },
   "messengerSpawn": [

@@ -148,18 +148,6 @@
       "role": "animal"
     },
     {
-      "id": "ANIMAL_PassoverLamb",
-      "asset": "env_med.glb",
-      "tierAssets": {
-        "low": "env_low.glb",
-        "medium": "env_med.glb",
-        "high": "env_high.glb"
-      },
-      "spawn": "POI_PassoverLamb",
-      "defaultClip": "Lamb_Idle",
-      "role": "animal"
-    },
-    {
       "id": "ANIMAL_Donkey",
       "asset": "env_med.glb",
       "tierAssets": {

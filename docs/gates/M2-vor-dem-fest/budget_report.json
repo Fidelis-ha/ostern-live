@@ -1,0 +1,102 @@
+﻿{
+  "budgets": {
+    "maxTrianglesTotal": 300000,
+    "maxTrianglesEnv": 150000,
+    "maxDrawCalls": 150,
+    "maxTextureMemoryMB": 180,
+    "maxPlayableBaseMB": 15,
+    "maxMediumTotalMB": 45
+  },
+  "files": [
+    {
+      "file": "public/scenes/hof-am-brunnen/env_low.glb",
+      "fileSizeMB": 9.96,
+      "triangles": 123290,
+      "drawCalls": 138,
+      "meshes": 117,
+      "nodes": 188,
+      "images": 68,
+      "ktx2Images": 68,
+      "gpuInstancedNodes": 13,
+      "textureMemoryMB": 17.41,
+      "extensions": [
+        "EXT_mesh_gpu_instancing",
+        "EXT_meshopt_compression",
+        "KHR_materials_clearcoat",
+        "KHR_materials_ior",
+        "KHR_materials_specular",
+        "KHR_materials_transmission",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu",
+        "KHR_texture_transform"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": true,
+        "drawCallsMedium": true,
+        "textureMemoryMedium": true,
+        "playableBaseSize": true
+      }
+    },
+    {
+      "file": "public/scenes/hof-am-brunnen/env_med.glb",
+      "fileSizeMB": 13.08,
+      "triangles": 123290,
+      "drawCalls": 138,
+      "meshes": 117,
+      "nodes": 188,
+      "images": 68,
+      "ktx2Images": 68,
+      "gpuInstancedNodes": 13,
+      "textureMemoryMB": 32.91,
+      "extensions": [
+        "EXT_mesh_gpu_instancing",
+        "EXT_meshopt_compression",
+        "KHR_materials_clearcoat",
+        "KHR_materials_ior",
+        "KHR_materials_specular",
+        "KHR_materials_transmission",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu",
+        "KHR_texture_transform"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": true,
+        "drawCallsMedium": true,
+        "textureMemoryMedium": true,
+        "playableBaseSize": true
+      }
+    },
+    {
+      "file": "public/scenes/hof-am-brunnen/env_high.glb",
+      "fileSizeMB": 22.93,
+      "triangles": 123290,
+      "drawCalls": 138,
+      "meshes": 117,
+      "nodes": 188,
+      "images": 68,
+      "ktx2Images": 68,
+      "gpuInstancedNodes": 13,
+      "textureMemoryMB": 60.9,
+      "extensions": [
+        "EXT_mesh_gpu_instancing",
+        "EXT_meshopt_compression",
+        "KHR_materials_clearcoat",
+        "KHR_materials_ior",
+        "KHR_materials_specular",
+        "KHR_materials_transmission",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu",
+        "KHR_texture_transform"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": true,
+        "drawCallsMedium": true,
+        "textureMemoryMedium": true,
+        "playableBaseSize": false
+      }
+    }
+  ]
+}
