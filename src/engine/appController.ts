@@ -168,7 +168,7 @@ export class EngineAppController {
       this.baseFov,
       window.innerWidth / Math.max(1, window.innerHeight),
       0.1,
-      120,
+      260,
     );
 
     this.runtime = new SceneRuntime(this.renderer, this.clock, this.rng);

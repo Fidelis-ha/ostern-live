@@ -78,9 +78,28 @@ export class SceneRuntime {
   private dustMotes: THREE.Points | null = null;
   private airMotes: THREE.Points | null = null;
   private aliyahSunMotes: THREE.Points | null = null;
+  private tamidAltarSmoke: THREE.Points | null = null;
+  private jerusalemSwifts: THREE.InstancedMesh | null = null;
+  private swiftOrbits: Array<{
+    cx: number;
+    cy: number;
+    cz: number;
+    rx: number;
+    rz: number;
+    speed: number;
+    phase: number;
+    scale: number;
+  }> = [];
+  private readonly swiftDummy = new THREE.Object3D();
   private clothMeshes: Array<{ mesh: THREE.Mesh; baseRotX: number; baseRotZ: number; ampScale: number }> = [];
   private foliageMeshes: Array<{ mesh: THREE.Object3D; baseRotZ: number }> = [];
-  private perchedDoves: Array<{ obj: THREE.Object3D; baseRotY: number; baseRotX: number; baseY: number }> = [];
+  private perchedDoves: Array<{
+    obj: THREE.Object3D;
+    kind: 'dove' | 'sparrow' | 'lizard';
+    baseRotY: number;
+    baseRotX: number;
+    baseY: number;
+  }> = [];
   private currentTier: QualityTier = 'medium';
   private particleRng: SeededRng;
 
@@ -332,6 +351,44 @@ export class SceneRuntime {
       sAttr.needsUpdate = true;
     }
 
+    // Slender rising white smoke column from the 08:14 morning Tamid sacrifice at the distant Temple altar
+    if (this.tamidAltarSmoke) {
+      const tAttr = this.tamidAltarSmoke.geometry.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < tAttr.count; i++) {
+        let y = tAttr.getY(i) + dt * 0.42;
+        if (y > 35.5) {
+          y = 19.6 + (i / tAttr.count) * 1.2;
+        }
+        const hNorm = Math.max(0, (y - 19.6) / 15.9);
+        const driftX = 3.8 - hNorm * 1.85 + Math.sin(t * 0.35 + i * 0.9) * (0.25 + hNorm * 0.65);
+        const driftZ = -63.8 + Math.cos(t * 0.28 + i * 1.1) * (0.18 + hNorm * 0.45);
+        tAttr.setXYZ(i, driftX, y, driftZ);
+      }
+      tAttr.needsUpdate = true;
+    }
+
+    // 8 wheeling April Common Swifts (Deror / Sus, Ps 84:4) soaring over Jerusalem rooftops & Temple Mount
+    if (this.jerusalemSwifts && this.swiftOrbits.length > 0) {
+      for (let i = 0; i < this.swiftOrbits.length; i++) {
+        const o = this.swiftOrbits[i];
+        const ang = t * o.speed + o.phase;
+        const x = o.cx + Math.cos(ang) * o.rx;
+        const z = o.cz + Math.sin(ang) * o.rz;
+        const y = o.cy + Math.sin(ang * 2.0 + i) * 0.65;
+        const dx = -Math.sin(ang) * o.rx * o.speed;
+        const dz = Math.cos(ang) * o.rz * o.speed;
+        const yaw = Math.atan2(dx, dz);
+        const bank = Math.sin(ang) * 0.32 + Math.cos(t * 7.5 + i * 2.3) * 0.08;
+        const pitch = -Math.cos(ang * 2.0 + i) * 0.12;
+        this.swiftDummy.position.set(x, y, z);
+        this.swiftDummy.rotation.set(pitch, yaw, bank, 'YXZ');
+        this.swiftDummy.scale.setScalar(o.scale);
+        this.swiftDummy.updateMatrix();
+        this.jerusalemSwifts.setMatrixAt(i, this.swiftDummy.matrix);
+      }
+      this.jerusalemSwifts.instanceMatrix.needsUpdate = true;
+    }
+
     // Gently swaying laundry cloths & indoor hanging curtains/textiles in the April morning draft
     for (let idx = 0; idx < this.clothMeshes.length; idx++) {
       const entry = this.clothMeshes[idx];
@@ -341,14 +398,29 @@ export class SceneRuntime {
       entry.mesh.rotation.z = entry.baseRotZ + Math.cos(phase * 0.72) * 0.011 * a;
     }
 
-    // Lifelike subtle perched dove breathing & head-glance outside the East morning window
+    // Lifelike subtle motion for perched doves, hopping/pecking sparrows & sun-basking Hardun lizard
     for (let idx = 0; idx < this.perchedDoves.length; idx++) {
       const d = this.perchedDoves[idx];
-      const turn = Math.sin(t * 0.55 + idx * 2.1) * 0.22 + Math.sin(t * 1.35 + idx) * 0.08;
-      const bob = Math.max(0, Math.sin(t * 1.85 + idx * 1.3)) ** 4 * 0.07;
-      d.obj.rotation.y = d.baseRotY + turn;
-      d.obj.rotation.x = d.baseRotX + bob;
-      d.obj.position.y = d.baseY + Math.sin(t * 2.4 + idx) * 0.003;
+      if (d.kind === 'sparrow') {
+        const hopPulse = Math.max(0, Math.sin(t * 2.6 + idx * 1.9)) ** 6;
+        const peck = Math.max(0, Math.sin(t * 4.2 + idx * 2.7)) ** 8 * 0.32;
+        const glance = Math.sin(t * 1.45 + idx * 1.7) * 0.38;
+        d.obj.rotation.y = d.baseRotY + glance;
+        d.obj.rotation.x = d.baseRotX + peck;
+        d.obj.position.y = d.baseY + hopPulse * 0.035;
+      } else if (d.kind === 'lizard') {
+        // Jerusalem Hardun (Stellagama stellio): mostly still in morning sun, occasional brief push-up bob
+        const bobWindow = Math.max(0, Math.sin(t * 0.45 + idx)) ** 10;
+        const bob = bobWindow * Math.sin(t * 11.0) * 0.12;
+        d.obj.rotation.x = d.baseRotX + bob;
+        d.obj.position.y = d.baseY + Math.max(0, bob) * 0.012;
+      } else {
+        const turn = Math.sin(t * 0.55 + idx * 2.1) * 0.22 + Math.sin(t * 1.35 + idx) * 0.08;
+        const bob = Math.max(0, Math.sin(t * 1.85 + idx * 1.3)) ** 4 * 0.07;
+        d.obj.rotation.y = d.baseRotY + turn;
+        d.obj.rotation.x = d.baseRotX + bob;
+        d.obj.position.y = d.baseY + Math.sin(t * 2.4 + idx) * 0.003;
+      }
     }
 
     // Soft April morning breeze across olive/fig/pomegranate foliage
@@ -679,9 +751,26 @@ export class SceneRuntime {
           ampScale: name.includes('Curtain') ? 0.68 : 0.42,
         });
       }
-      if (name === 'ANIMAL_Dove_Aliyah') {
+      if (name === 'ANIMAL_Dove_Aliyah' || name === 'ANIMAL_Dove_Roof') {
         this.perchedDoves.push({
           obj: m,
+          kind: 'dove',
+          baseRotY: m.rotation.y,
+          baseRotX: m.rotation.x,
+          baseY: m.position.y,
+        });
+      } else if (name === 'ANIMAL_Sparrow_Sill' || name === 'ANIMAL_Sparrow_Yard') {
+        this.perchedDoves.push({
+          obj: m,
+          kind: 'sparrow',
+          baseRotY: m.rotation.y,
+          baseRotX: m.rotation.x,
+          baseY: m.position.y,
+        });
+      } else if (name === 'ANIMAL_Lizard_Parapet') {
+        this.perchedDoves.push({
+          obj: m,
+          kind: 'lizard',
           baseRotY: m.rotation.y,
           baseRotX: m.rotation.x,
           baseY: m.position.y,
@@ -706,6 +795,8 @@ export class SceneRuntime {
     this.createSawdustMotes();
     this.createMorningAirMotes();
     this.createAliyahSunbeamMotes();
+    this.createTamidAltarSmoke();
+    this.createJerusalemSwifts();
     const streamObj =
       root.getObjectByName('PROP_Water_Stream') ?? root.getObjectByName('SpilledWaterStream');
     if (!rippleCenterWorld && streamObj) {
@@ -851,6 +942,8 @@ export class SceneRuntime {
         const oldDust = this.dustMotes;
         const oldAir = this.airMotes;
         const oldAliyahMotes = this.aliyahSunMotes;
+        const oldTamidSmoke = this.tamidAltarSmoke;
+        const oldSwifts = this.jerusalemSwifts;
         const oldEnvMixer = this.environmentMixer;
         const oldLightMaps = new Set(this.activeLightmapTextures);
 
@@ -868,12 +961,17 @@ export class SceneRuntime {
         if (oldDust) this.scene.remove(oldDust);
         if (oldAir) this.scene.remove(oldAir);
         if (oldAliyahMotes) this.scene.remove(oldAliyahMotes);
+        if (oldTamidSmoke) this.scene.remove(oldTamidSmoke);
+        if (oldSwifts) this.scene.remove(oldSwifts);
 
         this.waterHandles = [];
         this.waterDroplets = null;
         this.dustMotes = null;
         this.airMotes = null;
         this.aliyahSunMotes = null;
+        this.tamidAltarSmoke = null;
+        this.jerusalemSwifts = null;
+        this.swiftOrbits = [];
         this.clothMeshes = [];
         this.foliageMeshes = [];
         this.perchedDoves = [];
@@ -942,6 +1040,11 @@ export class SceneRuntime {
         this.disposePoints(oldDust);
         this.disposePoints(oldAir);
         this.disposePoints(oldAliyahMotes);
+        this.disposePoints(oldTamidSmoke);
+        if (oldSwifts) {
+          oldSwifts.geometry.dispose();
+          (oldSwifts.material as THREE.Material).dispose();
+        }
         const disposeOldEnv = () => {
           if (oldEnvRoot) {
             try {
@@ -1082,6 +1185,75 @@ export class SceneRuntime {
     this.scene.add(this.aliyahSunMotes);
   }
 
+  private createTamidAltarSmoke(): void {
+    // Subtle slender column of rising white morning Tamid burnt-offering smoke over the distant Herodian Temple Mount
+    const count = 28;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const hNorm = i / count;
+      positions[i * 3 + 0] = 3.8 - hNorm * 1.8 + (this.particleRng.next() - 0.5) * 0.55;
+      positions[i * 3 + 1] = 19.6 + hNorm * 15.6;
+      positions[i * 3 + 2] = -63.8 + (this.particleRng.next() - 0.5) * 0.45;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({
+      color: 0xf4efe6,
+      size: 1.85,
+      map: createSoftParticleSprite(),
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false,
+    });
+    this.tamidAltarSmoke = new THREE.Points(geo, mat);
+    this.tamidAltarSmoke.name = 'FX_TamidAltarSmoke';
+    this.scene.add(this.tamidAltarSmoke);
+  }
+
+  private createJerusalemSwifts(): void {
+    // Single InstancedMesh (1 draw call!) of 8 crescent-winged April Common Swifts (Apus apus) wheeling over Jerusalem
+    const positions = new Float32Array([
+      // Slender aerodynamic body (nose -> tail)
+      0.0, 0.0, 0.14,  -0.025, 0.0, -0.10,   0.025, 0.0, -0.10,
+      // Swept-back crescent left wing
+      -0.015, 0.0, 0.06,  -0.24, 0.02, -0.05,  -0.02, 0.0, -0.05,
+      -0.24, 0.02, -0.05, -0.34, -0.01, -0.14, -0.11, 0.0, -0.05,
+      // Swept-back crescent right wing
+      0.015, 0.0, 0.06,   0.02, 0.0, -0.05,    0.24, 0.02, -0.05,
+      0.24, 0.02, -0.05,  0.11, 0.0, -0.05,    0.34, -0.01, -0.14,
+      // Forked swift tail
+      0.0, 0.0, -0.08,   -0.045, 0.0, -0.18,   0.0, 0.0, -0.13,
+      0.0, 0.0, -0.08,    0.0, 0.0, -0.13,     0.045, 0.0, -0.18,
+    ]);
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshBasicMaterial({
+      color: 0x2d2824,
+      side: THREE.DoubleSide,
+    });
+    const count = 8;
+    const mesh = new THREE.InstancedMesh(geo, mat, count);
+    mesh.name = 'FX_JerusalemSwifts';
+    mesh.frustumCulled = false;
+
+    this.swiftOrbits = [];
+    for (let i = 0; i < count; i++) {
+      this.swiftOrbits.push({
+        cx: (this.particleRng.next() - 0.5) * 8.0,
+        cy: 9.8 + this.particleRng.next() * 7.2,
+        cz: -14.0 - this.particleRng.next() * 24.0,
+        rx: 5.5 + this.particleRng.next() * 6.5,
+        rz: 4.5 + this.particleRng.next() * 6.0,
+        speed: (0.28 + this.particleRng.next() * 0.22) * (i % 2 === 0 ? 1 : -1),
+        phase: this.particleRng.next() * Math.PI * 2.0,
+        scale: 0.95 + this.particleRng.next() * 0.42,
+      });
+    }
+    this.jerusalemSwifts = mesh;
+    this.scene.add(mesh);
+  }
+
   private createWaterSplashParticles(origin: THREE.Vector3): void {
     const count = 38;
     const positions = new Float32Array(count * 3);
@@ -1171,6 +1343,18 @@ export class SceneRuntime {
       this.disposePoints(this.aliyahSunMotes);
       this.aliyahSunMotes = null;
     }
+    if (this.tamidAltarSmoke) {
+      this.scene.remove(this.tamidAltarSmoke);
+      this.disposePoints(this.tamidAltarSmoke);
+      this.tamidAltarSmoke = null;
+    }
+    if (this.jerusalemSwifts) {
+      this.scene.remove(this.jerusalemSwifts);
+      this.jerusalemSwifts.geometry.dispose();
+      (this.jerusalemSwifts.material as THREE.Material).dispose();
+      this.jerusalemSwifts = null;
+    }
+    this.swiftOrbits = [];
 
     for (const lmTex of this.activeLightmapTextures) {
       if (!skipTextures.has(lmTex)) {

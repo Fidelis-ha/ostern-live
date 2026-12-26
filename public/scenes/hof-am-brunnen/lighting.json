@@ -19,17 +19,13 @@
   ],
   "atlases": {
     "lm_aliyah": [
-      "ENV_Aliyah_DarkAccents",
       "ENV_Aliyah_Flatbread",
       "ENV_Aliyah_FloorGir",
-      "ENV_Aliyah_Glass",
       "ENV_Aliyah_KeliEven",
-      "ENV_Aliyah_Leather",
       "ENV_Aliyah_Limestone",
       "ENV_Aliyah_OliveWood",
       "ENV_Aliyah_Olives",
       "ENV_Aliyah_Reed",
-      "ENV_Aliyah_Straw",
       "ENV_Aliyah_Terracotta",
       "ENV_Aliyah_TerracottaDark",
       "ENV_Aliyah_Textile",
@@ -60,9 +56,14 @@
     "lm_north_south": [
       "ENV_NorthSouth_ClayPlaster",
       "ENV_NorthSouth_DimInterior",
+      "ENV_NorthSouth_Herodian_TempleGold",
+      "ENV_NorthSouth_Judean_Terracotta",
+      "ENV_NorthSouth_KeliEven_Stone",
       "ENV_NorthSouth_LimeMortar",
       "ENV_NorthSouth_Limestone",
+      "ENV_NorthSouth_Mediterranean_Cypress",
       "ENV_NorthSouth_Ritzpah",
+      "ENV_NorthSouth_Temple_Parochet",
       "ENV_NorthSouth_WeatheredTimber"
     ]
   },
@@ -124,14 +125,14 @@
   ],
   "camera": {
     "position": [
-      -0.2,
+      0.28,
       4.67,
-      10.22
+      10.18
     ],
     "target": [
-      -0.2,
-      3.55,
-      3.0
+      0.15,
+      3.65,
+      2.5
     ],
     "fovVerticalDeg": 64.0,
     "eyeHeight": 1.62
@@ -293,26 +294,26 @@
     },
     "CAM_Interior_Start": {
       "position": [
-        -0.2,
+        0.28,
         4.67,
-        10.22
+        10.18
       ],
       "target": [
-        -0.2,
-        3.55,
-        3.0
+        0.15,
+        3.65,
+        2.5
       ],
       "fovVerticalDeg": 64.0,
       "eyeHeight": 1.62
     },
     "CAM_Interior_Window_Main": {
       "position": [
-        -0.2,
+        0.48,
         4.67,
         7.8
       ],
       "target": [
-        0.1,
+        0.15,
         1.05,
         0.8
       ],
@@ -321,14 +322,14 @@
     },
     "CAM_Interior_Window_Wide": {
       "position": [
-        0.35,
+        -0.82,
         4.67,
         7.8
       ],
       "target": [
-        -0.25,
-        1.8,
-        -4.8
+        0.35,
+        7.6,
+        -18.0
       ],
       "fovVerticalDeg": 62.0,
       "eyeHeight": 1.62
@@ -354,23 +355,23 @@
         8.35
       ],
       "target": [
-        -2.5,
-        3.72,
-        9.6
+        -2.48,
+        4.18,
+        9.62
       ],
       "fovVerticalDeg": 64.0,
       "eyeHeight": 1.62
     },
     "CAM_Interior_MorningSun": {
       "position": [
-        -2.35,
+        -2.25,
         4.61,
         8.15
       ],
       "target": [
-        1.3,
+        1.35,
         3.92,
-        10.15
+        10.1
       ],
       "fovVerticalDeg": 64.0,
       "eyeHeight": 1.62

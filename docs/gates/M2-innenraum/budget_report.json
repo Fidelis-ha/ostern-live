@@ -9,12 +9,143 @@
   },
   "files": [
     {
+      "file": "public/scenes/hof-am-brunnen/chars/listener.glb",
+      "fileSizeMB": 9.95,
+      "triangles": 30141,
+      "drawCalls": 17,
+      "meshes": 15,
+      "nodes": 72,
+      "images": 29,
+      "ktx2Images": 29,
+      "gpuInstancedNodes": 0,
+      "textureMemoryMB": 35.49,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_materials_ior",
+        "KHR_materials_specular",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": true,
+        "drawCallsMedium": true,
+        "textureMemoryMedium": true,
+        "playableBaseSize": true
+      }
+    },
+    {
+      "file": "public/scenes/hof-am-brunnen/chars/listener_lod1.glb",
+      "fileSizeMB": 4.17,
+      "triangles": 11545,
+      "drawCalls": 17,
+      "meshes": 15,
+      "nodes": 72,
+      "images": 29,
+      "ktx2Images": 29,
+      "gpuInstancedNodes": 0,
+      "textureMemoryMB": 18.5,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_materials_ior",
+        "KHR_materials_specular",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": true,
+        "drawCallsMedium": true,
+        "textureMemoryMedium": true,
+        "playableBaseSize": true
+      }
+    },
+    {
+      "file": "public/scenes/hof-am-brunnen/chars/messenger.glb",
+      "fileSizeMB": 9.75,
+      "triangles": 31356,
+      "drawCalls": 18,
+      "meshes": 17,
+      "nodes": 74,
+      "images": 33,
+      "ktx2Images": 33,
+      "gpuInstancedNodes": 0,
+      "textureMemoryMB": 37.07,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_materials_ior",
+        "KHR_materials_specular",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": true,
+        "drawCallsMedium": true,
+        "textureMemoryMedium": true,
+        "playableBaseSize": true
+      }
+    },
+    {
+      "file": "public/scenes/hof-am-brunnen/chars/messenger_lod1.glb",
+      "fileSizeMB": 4.21,
+      "triangles": 11543,
+      "drawCalls": 18,
+      "meshes": 17,
+      "nodes": 74,
+      "images": 33,
+      "ktx2Images": 33,
+      "gpuInstancedNodes": 0,
+      "textureMemoryMB": 20.08,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_materials_ior",
+        "KHR_materials_specular",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": true,
+        "drawCallsMedium": true,
+        "textureMemoryMedium": true,
+        "playableBaseSize": true
+      }
+    },
+    {
+      "file": "public/scenes/hof-am-brunnen/env_greybox.glb",
+      "fileSizeMB": 1.13,
+      "triangles": 31494,
+      "drawCalls": 68,
+      "meshes": 68,
+      "nodes": 103,
+      "images": 10,
+      "ktx2Images": 0,
+      "gpuInstancedNodes": 0,
+      "textureMemoryMB": 13.33,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_materials_clearcoat",
+        "KHR_materials_ior",
+        "KHR_materials_specular",
+        "KHR_materials_transmission",
+        "KHR_mesh_quantization"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": true,
+        "drawCallsMedium": true,
+        "textureMemoryMedium": true,
+        "playableBaseSize": true
+      }
+    },
+    {
       "file": "public/scenes/hof-am-brunnen/env_high.glb",
-      "fileSizeMB": 23.02,
-      "triangles": 124422,
-      "drawCalls": 137,
-      "meshes": 123,
-      "nodes": 209,
+      "fileSizeMB": 22.96,
+      "triangles": 119934,
+      "drawCalls": 132,
+      "meshes": 118,
+      "nodes": 208,
       "images": 68,
       "ktx2Images": 68,
       "gpuInstancedNodes": 13,
@@ -40,11 +171,11 @@
     },
     {
       "file": "public/scenes/hof-am-brunnen/env_low.glb",
-      "fileSizeMB": 10.04,
-      "triangles": 124422,
-      "drawCalls": 137,
-      "meshes": 123,
-      "nodes": 209,
+      "fileSizeMB": 9.98,
+      "triangles": 119934,
+      "drawCalls": 132,
+      "meshes": 118,
+      "nodes": 208,
       "images": 68,
       "ktx2Images": 68,
       "gpuInstancedNodes": 13,
@@ -70,11 +201,11 @@
     },
     {
       "file": "public/scenes/hof-am-brunnen/env_med.glb",
-      "fileSizeMB": 13.17,
-      "triangles": 124422,
-      "drawCalls": 137,
-      "meshes": 123,
-      "nodes": 209,
+      "fileSizeMB": 13.11,
+      "triangles": 119934,
+      "drawCalls": 132,
+      "meshes": 118,
+      "nodes": 208,
       "images": 68,
       "ktx2Images": 68,
       "gpuInstancedNodes": 13,
@@ -89,6 +220,304 @@
         "KHR_mesh_quantization",
         "KHR_texture_basisu",
         "KHR_texture_transform"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": true,
+        "drawCallsMedium": true,
+        "textureMemoryMedium": true,
+        "playableBaseSize": true
+      }
+    },
+    {
+      "file": "public/scenes/hof-am-brunnen/legacy/innenhof.glb",
+      "fileSizeMB": 9.63,
+      "triangles": 209955,
+      "drawCalls": 170,
+      "meshes": 63,
+      "nodes": 272,
+      "images": 105,
+      "ktx2Images": 0,
+      "gpuInstancedNodes": 0,
+      "textureMemoryMB": 611.92,
+      "extensions": [
+        "KHR_draco_mesh_compression",
+        "KHR_materials_specular",
+        "KHR_materials_ior",
+        "EXT_texture_webp",
+        "KHR_texture_transform",
+        "KHR_materials_sheen"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": false,
+        "drawCallsMedium": false,
+        "textureMemoryMedium": false,
+        "playableBaseSize": true
+      }
+    },
+    {
+      "file": "public/scenes/hof-am-brunnen/legacy/legacy_npcs.glb",
+      "fileSizeMB": 2.91,
+      "triangles": 110074,
+      "drawCalls": 82,
+      "meshes": 13,
+      "nodes": 189,
+      "images": 35,
+      "ktx2Images": 0,
+      "gpuInstancedNodes": 0,
+      "textureMemoryMB": 266.69,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "EXT_texture_webp",
+        "KHR_materials_ior",
+        "KHR_materials_sheen",
+        "KHR_materials_specular",
+        "KHR_mesh_quantization",
+        "KHR_texture_transform"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": true,
+        "drawCallsMedium": true,
+        "textureMemoryMedium": false,
+        "playableBaseSize": true
+      }
+    },
+    {
+      "file": "public/scenes/hof-am-brunnen/spike/env_high.glb",
+      "fileSizeMB": 22.43,
+      "triangles": 86762,
+      "drawCalls": 24,
+      "meshes": 22,
+      "nodes": 22,
+      "images": 17,
+      "ktx2Images": 17,
+      "gpuInstancedNodes": 0,
+      "textureMemoryMB": 54.32,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_materials_clearcoat",
+        "KHR_materials_ior",
+        "KHR_materials_specular",
+        "KHR_materials_transmission",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": true,
+        "drawCallsMedium": true,
+        "textureMemoryMedium": true,
+        "playableBaseSize": false
+      }
+    },
+    {
+      "file": "public/scenes/hof-am-brunnen/spike/env_low.glb",
+      "fileSizeMB": 4.75,
+      "triangles": 86762,
+      "drawCalls": 24,
+      "meshes": 22,
+      "nodes": 22,
+      "images": 17,
+      "ktx2Images": 17,
+      "gpuInstancedNodes": 0,
+      "textureMemoryMB": 5.33,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_materials_clearcoat",
+        "KHR_materials_ior",
+        "KHR_materials_specular",
+        "KHR_materials_transmission",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": true,
+        "drawCallsMedium": true,
+        "textureMemoryMedium": true,
+        "playableBaseSize": true
+      }
+    },
+    {
+      "file": "public/scenes/hof-am-brunnen/spike/env_med.glb",
+      "fileSizeMB": 11.27,
+      "triangles": 86762,
+      "drawCalls": 24,
+      "meshes": 22,
+      "nodes": 22,
+      "images": 17,
+      "ktx2Images": 17,
+      "gpuInstancedNodes": 0,
+      "textureMemoryMB": 18.33,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_materials_clearcoat",
+        "KHR_materials_ior",
+        "KHR_materials_specular",
+        "KHR_materials_transmission",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": true,
+        "drawCallsMedium": true,
+        "textureMemoryMedium": true,
+        "playableBaseSize": true
+      }
+    },
+    {
+      "file": "public/scenes/hof-am-brunnen/spike/messenger_bust_high.glb",
+      "fileSizeMB": 6.99,
+      "triangles": 28222,
+      "drawCalls": 10,
+      "meshes": 9,
+      "nodes": 173,
+      "images": 12,
+      "ktx2Images": 12,
+      "gpuInstancedNodes": 0,
+      "textureMemoryMB": 33.99,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_materials_clearcoat",
+        "KHR_materials_sheen",
+        "KHR_materials_specular",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": true,
+        "drawCallsMedium": true,
+        "textureMemoryMedium": true,
+        "playableBaseSize": true
+      }
+    },
+    {
+      "file": "public/scenes/hof-am-brunnen/spike/messenger_bust_low.glb",
+      "fileSizeMB": 1.3,
+      "triangles": 28222,
+      "drawCalls": 10,
+      "meshes": 9,
+      "nodes": 173,
+      "images": 12,
+      "ktx2Images": 12,
+      "gpuInstancedNodes": 0,
+      "textureMemoryMB": 4,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_materials_clearcoat",
+        "KHR_materials_sheen",
+        "KHR_materials_specular",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": true,
+        "drawCallsMedium": true,
+        "textureMemoryMedium": true,
+        "playableBaseSize": true
+      }
+    },
+    {
+      "file": "public/scenes/hof-am-brunnen/spike/messenger_bust_med.glb",
+      "fileSizeMB": 3.17,
+      "triangles": 28222,
+      "drawCalls": 10,
+      "meshes": 9,
+      "nodes": 173,
+      "images": 12,
+      "ktx2Images": 12,
+      "gpuInstancedNodes": 0,
+      "textureMemoryMB": 14,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_materials_clearcoat",
+        "KHR_materials_sheen",
+        "KHR_materials_specular",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": true,
+        "drawCallsMedium": true,
+        "textureMemoryMedium": true,
+        "playableBaseSize": true
+      }
+    },
+    {
+      "file": "public/scenes/hof-am-brunnen/spike/messenger_master_high.glb",
+      "fileSizeMB": 8.14,
+      "triangles": 27352,
+      "drawCalls": 17,
+      "meshes": 17,
+      "nodes": 74,
+      "images": 25,
+      "ktx2Images": 25,
+      "gpuInstancedNodes": 0,
+      "textureMemoryMB": 34.32,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_materials_clearcoat",
+        "KHR_materials_sheen",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": true,
+        "drawCallsMedium": true,
+        "textureMemoryMedium": true,
+        "playableBaseSize": true
+      }
+    },
+    {
+      "file": "public/scenes/hof-am-brunnen/spike/messenger_master_low.glb",
+      "fileSizeMB": 2.48,
+      "triangles": 27352,
+      "drawCalls": 17,
+      "meshes": 17,
+      "nodes": 74,
+      "images": 25,
+      "ktx2Images": 25,
+      "gpuInstancedNodes": 0,
+      "textureMemoryMB": 8.33,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_materials_clearcoat",
+        "KHR_materials_sheen",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
+      ],
+      "checks": {
+        "trianglesMediumTotal": true,
+        "trianglesEnvMedium": true,
+        "drawCallsMedium": true,
+        "textureMemoryMedium": true,
+        "playableBaseSize": true
+      }
+    },
+    {
+      "file": "public/scenes/hof-am-brunnen/spike/messenger_master_med.glb",
+      "fileSizeMB": 5.47,
+      "triangles": 27352,
+      "drawCalls": 17,
+      "meshes": 17,
+      "nodes": 74,
+      "images": 25,
+      "ktx2Images": 25,
+      "gpuInstancedNodes": 0,
+      "textureMemoryMB": 22.33,
+      "extensions": [
+        "EXT_meshopt_compression",
+        "KHR_materials_clearcoat",
+        "KHR_materials_sheen",
+        "KHR_mesh_quantization",
+        "KHR_texture_basisu"
       ],
       "checks": {
         "trianglesMediumTotal": true,

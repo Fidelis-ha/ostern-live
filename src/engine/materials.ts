@@ -87,7 +87,7 @@ export function createSpringSkyDome(
   useNodeMaterials: boolean,
   sunDirection?: THREE.Vector3,
 ): THREE.Mesh {
-  const skyGeo = new THREE.SphereGeometry(85, 32, 20);
+  const skyGeo = new THREE.SphereGeometry(195, 32, 20);
   const sunDirVec = (sunDirection ?? new THREE.Vector3(0.34, 0.8511, 0.4)).clone().normalize();
 
   if (useNodeMaterials) {
@@ -749,8 +749,8 @@ export function upgradeDynamicPropMaterial(
     const nSun = clamp(dot(normalWorld, vec3(sunDirection.x, sunDirection.y, sunDirection.z)).mul(0.5).add(0.5), float(0.0), float(1.0));
     const isWindowCurtain = meshName.includes('Curtain');
     const indoorIrr = isWindowCurtain
-      ? mix(vec3(0.24, 0.21, 0.18), vec3(0.62, 0.56, 0.48), nSun.mul(0.75).add(nUp.mul(0.25)))
-      : mix(vec3(0.11, 0.098, 0.084), vec3(0.24, 0.215, 0.182), nUp.mul(0.65).add(nSun.mul(0.35)));
+      ? mix(vec3(0.22, 0.195, 0.168), vec3(0.58, 0.525, 0.455), nSun.mul(0.75).add(nUp.mul(0.25)))
+      : mix(vec3(0.068, 0.061, 0.052), vec3(0.155, 0.140, 0.118), nUp.mul(0.65).add(nSun.mul(0.35)));
     indoorMat.colorNode = color(0x000000);
     indoorMat.emissiveNode = pCol.mul(indoorIrr);
     return indoorMat;

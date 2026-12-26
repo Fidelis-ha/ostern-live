@@ -174,14 +174,14 @@ async function main(): Promise<void> {
     lighting.camera.fovVerticalDeg,
     window.innerWidth / Math.max(1, window.innerHeight),
     0.05,
-    120,
+    260,
   );
 
   // 3. Build TSL Clear Spring Sky Dome (calibrated to morning_sky.hdr under neutral AgX — crisp cerulean blue, no fog, no god rays)
   const sunDirVec = new THREE.Vector3(...lighting.sun.positionDirection).normalize();
   const sunDirNode = vec3(sunDirVec.x, sunDirVec.y, sunDirVec.z);
 
-  const skyGeo = new THREE.SphereGeometry(65, 32, 20);
+  const skyGeo = new THREE.SphereGeometry(195, 32, 20);
   const skyMat = new MeshBasicNodeMaterial({ side: THREE.BackSide, depthWrite: false });
   const skyViewDir = positionWorld.normalize();
   const skyElev = clamp(skyViewDir.y, 0.0, 1.0);
@@ -549,8 +549,14 @@ async function main(): Promise<void> {
           .add(color(0xfffaf0).mul(wetSun.mul(wetMask).mul(0.20)));
       }
 
+      const isMetalTrim = matName.includes('TempleGold') || child.name.includes('TempleGold');
+      if (isMetalTrim) {
+        envNodeMat.metalness = 0.55;
+        envNodeMat.roughness = 0.36;
+      }
+
       envNodeMat.colorNode = color(0x000000);
-      envNodeMat.emissiveNode = emissiveOut;
+      envNodeMat.emissiveNode = isMetalTrim ? emissiveOut.mul(1.18) : emissiveOut;
       child.material = envNodeMat;
       if (isM2CourtyardWide && !isEarth && !child.name.includes('GroundStones') && !isDimInterior) {
         child.castShadow =
@@ -627,8 +633,8 @@ async function main(): Promise<void> {
         const nSun = clamp(dot(normalWorld, sunDirNode).mul(0.5).add(0.5), 0.0, 1.0);
         const isWindowCurtain = child.name.includes('Curtain');
         const indoorIrr = isWindowCurtain
-          ? mix(vec3(0.24, 0.21, 0.18), vec3(0.62, 0.56, 0.48), nSun.mul(0.75).add(nUp.mul(0.25)))
-          : mix(vec3(0.11, 0.098, 0.084), vec3(0.24, 0.215, 0.182), nUp.mul(0.65).add(nSun.mul(0.35)));
+          ? mix(vec3(0.22, 0.195, 0.168), vec3(0.58, 0.525, 0.455), nSun.mul(0.75).add(nUp.mul(0.25)))
+          : mix(vec3(0.068, 0.061, 0.052), vec3(0.155, 0.140, 0.118), nUp.mul(0.65).add(nSun.mul(0.35)));
         indoorMat.colorNode = color(0x000000);
         indoorMat.emissiveNode = pCol.mul(indoorIrr);
         return indoorMat;
