@@ -546,19 +546,24 @@ export function applyStaticEnvLightmap(
 
     const isEarth = matName.includes('Earth') || matName.includes('Paving') || meshName.includes('Ground');
     const isTrough = meshName.includes('WaterTrough') || matName.includes('Trough');
-    const isTimber = matName.includes('Timber') || meshName.includes('Timber') || meshName.includes('Doorway');
+    const isTimber = matName.includes('Timber') || matName.includes('OliveWood') || meshName.includes('Timber') || meshName.includes('Doorway');
+    const isAliyah = meshName.startsWith('ENV_Aliyah_');
     const isDimInterior =
       matName.includes('DimInterior') || meshName.includes('DimInterior') || meshName.includes('Interior');
 
-    const wearStrength = isEarth ? 0.035 : 0.14;
+    const wearStrength = isEarth ? 0.035 : isAliyah ? 0.06 : 0.14;
     const wearCol = isTimber ? color(0x6b6154) : color(0xbcb5a8);
     baseCol = mix(baseCol, wearCol, clamp(vCol.z.mul(wearStrength), float(0.0), float(0.32)));
 
-    const dirtCol = isEarth || isTrough ? color(0x3a2f27) : color(0x4a4239);
+    const dirtCol = isAliyah
+      ? color(0x2d241c)
+      : isEarth || isTrough
+        ? color(0x3a2f27)
+        : color(0x4a4239);
     baseCol = mix(
       baseCol,
       dirtCol,
-      clamp(vCol.y.mul(isTrough || isEarth ? 0.56 : 0.34), float(0.0), float(0.66)),
+      clamp(vCol.y.mul(isTrough || isEarth ? 0.56 : isAliyah ? 0.52 : 0.34), float(0.0), float(0.68)),
     );
 
     if (std.normalMap && uv0) {
@@ -570,9 +575,14 @@ export function applyStaticEnvLightmap(
 
     // Preserve 100% of Cycles dynamic range & cool-shadow contrast above the toe while
     // lifting zeroed UV1-overlap quoin faces gently to cool sky-bounce limestone shade (zero black blocks!).
+    // Inside the Aliyah living room, keep a tiny WARM lime-bounce toe so shaded walls never turn cold blue-grey!
     const lmRaw = (uv1 ? texture(lightmapTex, uv1).rgb : vec3(0.45, 0.45, 0.45))
       .mul(float(lightmapIntensity));
-    const safeSkyToe = isDimInterior ? vec3(0.012, 0.012, 0.014) : vec3(0.072, 0.08, 0.092);
+    const safeSkyToe = isDimInterior
+      ? vec3(0.012, 0.012, 0.014)
+      : isAliyah
+        ? vec3(0.022, 0.019, 0.015)
+        : vec3(0.072, 0.08, 0.092);
     const lmIrr = max(lmRaw, safeSkyToe);
 
     // Subtle grazing morning sun relief modulation driven by normal map inside sunlit zones only
@@ -672,8 +682,12 @@ export function upgradeDynamicPropMaterial(
     matName.includes('Mustard');
   const isFabric =
     matName.includes('Cloth_') ||
+    matName.includes('Textile') ||
     meshName.includes('Cloth') ||
+    meshName.includes('Curtain') ||
+    meshName.includes('Cloak') ||
     matName.includes('GoatHair');
+  const isAliyahProp = meshName.startsWith('PROP_Aliyah_');
   const isDouble =
     isFoliage ||
     isFabric ||
@@ -717,8 +731,33 @@ export function upgradeDynamicPropMaterial(
     pCol = pCol.mul(mix(float(0.48), float(1.0), aoVal));
   }
 
-  // Cavity AO & moisture sheen from COLOR_0 on sculpted props (skip animals)
-  if (hasVertexColor && !meshName.includes('ANIMAL_')) {
+  // Dynamic indoor Aliyah hanging props (curtains, hung cloak, hanging basket, herb bundle):
+  // Disable outdoor real-time sunLight piercing the roof and shade with warm calibrated indoor bounce
+  // so they blend 1:1 with the baked Cycles room while still swaying gently in the morning breeze!
+  if (isAliyahProp) {
+    const indoorMat = new THREE_WEBGPU.MeshStandardNodeMaterial({
+      roughness: 0.92,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    });
+    indoorMat.name = `${matName || meshName}_TSLAliyahIndoor`;
+    indoorMat.lightsNode = lights([]);
+    if (std.normalMap && uv0) {
+      indoorMat.normalNode = normalMap(texture(std.normalMap, uv0), vec2(0.85, 0.85));
+    }
+    const nUp = clamp(normalWorld.y.mul(0.5).add(0.5), float(0.0), float(1.0));
+    const nSun = clamp(dot(normalWorld, vec3(sunDirection.x, sunDirection.y, sunDirection.z)).mul(0.5).add(0.5), float(0.0), float(1.0));
+    const isWindowCurtain = meshName.includes('Curtain');
+    const indoorIrr = isWindowCurtain
+      ? mix(vec3(0.24, 0.21, 0.18), vec3(0.62, 0.56, 0.48), nSun.mul(0.75).add(nUp.mul(0.25)))
+      : mix(vec3(0.11, 0.098, 0.084), vec3(0.24, 0.215, 0.182), nUp.mul(0.65).add(nSun.mul(0.35)));
+    indoorMat.colorNode = color(0x000000);
+    indoorMat.emissiveNode = pCol.mul(indoorIrr);
+    return indoorMat;
+  }
+
+  // Cavity AO & moisture sheen from COLOR_0 on sculpted props (skip animals & indoor hanging props)
+  if (hasVertexColor && !meshName.includes('ANIMAL_') && !isAliyahProp) {
     const vc = attribute('color', 'vec3');
     const cavityAO = mix(float(0.36), float(1.0), smoothstep(float(0.08), float(0.65), vc.z));
     pCol = pCol.mul(cavityAO);

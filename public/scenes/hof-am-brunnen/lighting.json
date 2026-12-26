@@ -19,20 +19,21 @@
   ],
   "atlases": {
     "lm_aliyah": [
-      "ENV_Aliyah_ClayPlaster",
-      "ENV_Aliyah_ClothIndigo",
-      "ENV_Aliyah_ClothLinen",
-      "ENV_Aliyah_ClothRust",
-      "ENV_Aliyah_ClothUmber",
       "ENV_Aliyah_DarkAccents",
       "ENV_Aliyah_Flatbread",
+      "ENV_Aliyah_FloorGir",
+      "ENV_Aliyah_Glass",
       "ENV_Aliyah_KeliEven",
+      "ENV_Aliyah_Leather",
       "ENV_Aliyah_Limestone",
+      "ENV_Aliyah_OliveWood",
+      "ENV_Aliyah_Olives",
       "ENV_Aliyah_Reed",
-      "ENV_Aliyah_Ritzpah",
+      "ENV_Aliyah_Straw",
       "ENV_Aliyah_Terracotta",
       "ENV_Aliyah_TerracottaDark",
-      "ENV_Aliyah_WeatheredTimber"
+      "ENV_Aliyah_Textile",
+      "ENV_Aliyah_WallTich"
     ],
     "lm_ground_hero": [
       "ENV_Ground",

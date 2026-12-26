@@ -77,8 +77,10 @@ export class SceneRuntime {
   private dropletOrigin = new THREE.Vector3(1.0674, 0.4629, 1.3501);
   private dustMotes: THREE.Points | null = null;
   private airMotes: THREE.Points | null = null;
-  private clothMeshes: Array<{ mesh: THREE.Mesh; baseRotX: number; baseRotZ: number }> = [];
+  private aliyahSunMotes: THREE.Points | null = null;
+  private clothMeshes: Array<{ mesh: THREE.Mesh; baseRotX: number; baseRotZ: number; ampScale: number }> = [];
   private foliageMeshes: Array<{ mesh: THREE.Object3D; baseRotZ: number }> = [];
+  private perchedDoves: Array<{ obj: THREE.Object3D; baseRotY: number; baseRotX: number; baseY: number }> = [];
   private currentTier: QualityTier = 'medium';
   private particleRng: SeededRng;
 
@@ -312,12 +314,41 @@ export class SceneRuntime {
       aAttr.needsUpdate = true;
     }
 
-    // Gently swaying laundry cloths with organic per-cloth phase & secondary twist
+    // Warm golden morning dust motes drifting lazily inside the 08:14 Aliyah East-window sunbeam
+    if (this.aliyahSunMotes) {
+      const sAttr = this.aliyahSunMotes.geometry.getAttribute('position') as THREE.BufferAttribute;
+      for (let i = 0; i < sAttr.count; i++) {
+        let x = sAttr.getX(i) + Math.sin(t * 0.28 + i * 1.43) * dt * 0.022;
+        let y = sAttr.getY(i) + Math.cos(t * 0.24 + i * 1.91) * dt * 0.018;
+        let z = sAttr.getZ(i) + Math.sin(t * 0.21 + i * 0.87) * dt * 0.018;
+        if (x < 0.05) x = 2.35;
+        if (x > 2.40) x = 0.15;
+        if (y < 3.12) y = 5.10;
+        if (y > 5.20) y = 3.20;
+        if (z < 8.10) z = 10.35;
+        if (z > 10.45) z = 8.20;
+        sAttr.setXYZ(i, x, y, z);
+      }
+      sAttr.needsUpdate = true;
+    }
+
+    // Gently swaying laundry cloths & indoor hanging curtains/textiles in the April morning draft
     for (let idx = 0; idx < this.clothMeshes.length; idx++) {
       const entry = this.clothMeshes[idx];
-      const phase = t * (1.28 + (idx % 3) * 0.14) + idx * 1.07;
-      entry.mesh.rotation.x = entry.baseRotX + Math.sin(phase) * 0.032 + Math.sin(phase * 2.13) * 0.009;
-      entry.mesh.rotation.z = entry.baseRotZ + Math.cos(phase * 0.72) * 0.011;
+      const a = entry.ampScale;
+      const phase = t * (1.15 + (idx % 3) * 0.14) + idx * 1.07;
+      entry.mesh.rotation.x = entry.baseRotX + (Math.sin(phase) * 0.032 + Math.sin(phase * 2.13) * 0.009) * a;
+      entry.mesh.rotation.z = entry.baseRotZ + Math.cos(phase * 0.72) * 0.011 * a;
+    }
+
+    // Lifelike subtle perched dove breathing & head-glance outside the East morning window
+    for (let idx = 0; idx < this.perchedDoves.length; idx++) {
+      const d = this.perchedDoves[idx];
+      const turn = Math.sin(t * 0.55 + idx * 2.1) * 0.22 + Math.sin(t * 1.35 + idx) * 0.08;
+      const bob = Math.max(0, Math.sin(t * 1.85 + idx * 1.3)) ** 4 * 0.07;
+      d.obj.rotation.y = d.baseRotY + turn;
+      d.obj.rotation.x = d.baseRotX + bob;
+      d.obj.position.y = d.baseY + Math.sin(t * 2.4 + idx) * 0.003;
     }
 
     // Soft April morning breeze across olive/fig/pomegranate foliage
@@ -633,6 +664,27 @@ export class SceneRuntime {
           mesh: m,
           baseRotX: m.rotation.x,
           baseRotZ: m.rotation.z,
+          ampScale: 1.0,
+        });
+      } else if (
+        name.startsWith('PROP_Aliyah_Curtain') ||
+        name.startsWith('PROP_Aliyah_HungCloak') ||
+        name.startsWith('PROP_Aliyah_HangingBasket') ||
+        name.startsWith('PROP_Aliyah_HerbBraid')
+      ) {
+        this.clothMeshes.push({
+          mesh: m,
+          baseRotX: m.rotation.x,
+          baseRotZ: m.rotation.z,
+          ampScale: name.includes('Curtain') ? 0.68 : 0.42,
+        });
+      }
+      if (name === 'ANIMAL_Dove_Aliyah') {
+        this.perchedDoves.push({
+          obj: m,
+          baseRotY: m.rotation.y,
+          baseRotX: m.rotation.x,
+          baseY: m.position.y,
         });
       }
       if (name.includes('CourtyardFoliage')) {
@@ -650,9 +702,10 @@ export class SceneRuntime {
       this.mixers.push(mixer);
     }
 
-    // Courtyard micro-life (deterministic SeededRng, real physical particles — ZERO fog/god rays!)
+    // Courtyard & Aliyah micro-life (deterministic SeededRng, real physical particles — ZERO fog/god rays!)
     this.createSawdustMotes();
     this.createMorningAirMotes();
+    this.createAliyahSunbeamMotes();
     const streamObj =
       root.getObjectByName('PROP_Water_Stream') ?? root.getObjectByName('SpilledWaterStream');
     if (!rippleCenterWorld && streamObj) {
@@ -797,6 +850,7 @@ export class SceneRuntime {
         const oldDroplets = this.waterDroplets;
         const oldDust = this.dustMotes;
         const oldAir = this.airMotes;
+        const oldAliyahMotes = this.aliyahSunMotes;
         const oldEnvMixer = this.environmentMixer;
         const oldLightMaps = new Set(this.activeLightmapTextures);
 
@@ -813,13 +867,16 @@ export class SceneRuntime {
         if (oldDroplets) this.scene.remove(oldDroplets);
         if (oldDust) this.scene.remove(oldDust);
         if (oldAir) this.scene.remove(oldAir);
+        if (oldAliyahMotes) this.scene.remove(oldAliyahMotes);
 
         this.waterHandles = [];
         this.waterDroplets = null;
         this.dustMotes = null;
         this.airMotes = null;
+        this.aliyahSunMotes = null;
         this.clothMeshes = [];
         this.foliageMeshes = [];
+        this.perchedDoves = [];
         this.activeLightmapTextures = new Set();
         this.nodes = this.createEmptyIndex();
 
@@ -884,6 +941,7 @@ export class SceneRuntime {
         this.disposePoints(oldDroplets);
         this.disposePoints(oldDust);
         this.disposePoints(oldAir);
+        this.disposePoints(oldAliyahMotes);
         const disposeOldEnv = () => {
           if (oldEnvRoot) {
             try {
@@ -996,6 +1054,34 @@ export class SceneRuntime {
     this.scene.add(this.airMotes);
   }
 
+  private createAliyahSunbeamMotes(): void {
+    // 64 ultra-subtle warm dust specks drifting across the 08:14 East-window sunbeam inside the Aliyah
+    const count = 64;
+    const positions = new Float32Array(count * 3);
+    for (let i = 0; i < count; i++) {
+      const s = this.particleRng.next();
+      const spreadX = (this.particleRng.next() - 0.5) * 0.55;
+      const spreadY = (this.particleRng.next() - 0.5) * 0.72;
+      const spreadZ = (this.particleRng.next() - 0.5) * 1.55;
+      positions[i * 3 + 0] = 2.28 - s * 1.95 + spreadX;
+      positions[i * 3 + 1] = 4.95 - s * 1.65 + spreadY;
+      positions[i * 3 + 2] = 9.45 - s * 0.65 + spreadZ;
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    const mat = new THREE.PointsMaterial({
+      color: 0xfff3d8,
+      size: 0.014,
+      map: createSoftParticleSprite(),
+      transparent: true,
+      opacity: 0.34,
+      depthWrite: false,
+    });
+    this.aliyahSunMotes = new THREE.Points(geo, mat);
+    this.aliyahSunMotes.name = 'FX_AliyahSunbeamMotes';
+    this.scene.add(this.aliyahSunMotes);
+  }
+
   private createWaterSplashParticles(origin: THREE.Vector3): void {
     const count = 38;
     const positions = new Float32Array(count * 3);
@@ -1080,6 +1166,11 @@ export class SceneRuntime {
       this.disposePoints(this.airMotes);
       this.airMotes = null;
     }
+    if (this.aliyahSunMotes) {
+      this.scene.remove(this.aliyahSunMotes);
+      this.disposePoints(this.aliyahSunMotes);
+      this.aliyahSunMotes = null;
+    }
 
     for (const lmTex of this.activeLightmapTextures) {
       if (!skipTextures.has(lmTex)) {
@@ -1098,6 +1189,7 @@ export class SceneRuntime {
     this.groundAoTex = null;
     this.clothMeshes = [];
     this.foliageMeshes = [];
+    this.perchedDoves = [];
     this.lodManager.clear();
     this.nodes = this.createEmptyIndex();
   }

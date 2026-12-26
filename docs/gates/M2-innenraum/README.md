@@ -27,17 +27,18 @@
 
 ---
 
-## 2. Kernfunktionen & archäologische Umsetzung (`DEC-017`)
+## 2. Kernfunktionen, archäologische Prüfung & gelebter Alltag (`DEC-017`, Rev. 26.12.2026)
 
-- **Strikter Innenraum (kein Zugang zum Hof):** `SPAWN_Player`, `NAV_Courtyard` (253 begehbare Quads auf `Z = 3,05 m`), `navigation.bounds` in `scene.json` und 7 geschlossene `COL_Interior_*`-Kollider begrenzen die Bewegung vollständig auf das Obergemach (`X ∈ [-3,72, +2,04]`, `Z ∈ [7,76, 10,78]`); die Westtür ist sichtbar mit einem schweren Holzriegel (*Beriach*) verschlossen.
-- **Unverstellter Hofblick durch echte 1.-Jh.-Fenster (keine Notlösung Dachterrasse nötig):** Weites, unvergittertes Rundbogen-Hauptfenster (`2,60 m` breit, `POI_Window_Main`) + zweites Westfenster (`1,20 m` breit, `POI_Window_West`) mit tiefen Kalkstein-Laibungen, Fensterbank und nach innen geklappten Holzläden geben freien Blick auf Wassertrog, Botin & Mann, Zisterne (*Chulia*), *Tabun*, Basaltmühle, *Tekton*-Pergola, Tiere und Jerusalem-Horizont.
-- **Realistische Tageszeit (`08:14` Uhr, April/Nisan) & indirektes Alltagswissen:**
-  - Schräger `08:14`-Morgensonnenstrahl durch das Ostfenster quer über den Kalksteinboden Richtung Hoffenster (natürliche Blickführung ohne künstliche Pfeile).
-  - Zusammengerollte Schilf-Schlafmatten (*Mahatzalot*, vgl. Mk 2,9) & gefaltete Wollmäntel (Morgenroutine).
-  - Weiße Kalksteingefäße (*Keli Even*, Joh 2,6: *Qalal*, Handwaschbecher, Schale) neben der verriegelten Tür mit **Mesusa** am rechten Pfosten.
-  - Niedriger herodianischer Steintisch auf einer Schilfmatte mit Bodenkissen, ungesäuertem Pessach-Fladenbrot (*Matzot*), Oliven, Feigen, Kräutern & Tonkrügen.
-  - Sichtbare handbehauene Zypressen-Deckenbalken mit gebundener Schilflage (*Kaneh*) & Kalk-Lehm-Dach (*Ma'aziva*).
-  - 4 echte eingemauerte Wandnischen (*Gomcha*) mit gelöschten, rußgeschwärzten herodianischen Öllampen (Tageszeit-Realismus am Morgen!), Ölkännchen, hoher Nische mit Schriftrollen-Krug, *Megillah* & *Tzitzit*-Leinentuch sowie Holztruhe, Vorratsamphoren, Palmwedel-Besen und erkalteter Kohleschale.
+- **Strikter Innenraum (kein Zugang zum Hof):** `SPAWN_Player`, `NAV_Courtyard` (221 begehbare Quads auf `Z = 3,05 m`, um Möbel & Handarbeits-Ecke ausgeschnitten), `navigation.bounds` in `scene.json` und 8 geschlossene `COL_Interior_*`-Kollider begrenzen die Bewegung vollständig auf das Obergemach (`X ∈ [-3,72, +2,04]`, `Z ∈ [7,76, 10,78]`); die Westtür ist sichtbar mit einem schweren Holzriegel (*Beriach*) verschlossen.
+- **Historisch korrigierte Bausubstanz (gegen zu sauberen/CG-haften Eindruck):**
+  - **Boden:** Authentischer handverstrichener Kalk-Kreide-Estrich (*Gir* / *Ma'aziva*) mit leichter Handwellung und Staubpatina entlang der Wände (statt schwerer Außen-Hofpflasterplatten auf einer Holzdecke).
+  - **Wände & Nischen:** Warmer creme-elfenbeinfarbener Innen-Kalkputz (*Tich*) mit abgerundeten Putz-Raumecken, sanft bogenförmigen Wandnischen (*Gomcha*), dezentem Sockel-Abrieb und authentischer leichter Öllampen-Rußpatina direkt über den Lampennischen.
+  - **Holz & Decke:** Warmes, trockenes Oliven-/Zypressenholz (krumme handbehauene Deckenbalken mit goldener Schilflage *Kaneh*, Bohlen-Tür, Fensterläden, Holztruhe *Tevah*, Wandregal & Holznägel *Yetedot*).
+- **Gelebtes 1.-Jh.-Alltagsleben & Tageszeit `08:14` (April / Pessach-Woche):**
+  - **Textilien nach *Masada* & *Cave of Letters*:** Geschichtete große Schilfmatte + krapp-rot/ocker/indigo gestreifter Woll-Kilim mit Fransen, 4 eingesessene Bodenkissen + gemütliche Fensterbank-Kissen & überhängende Wolldecke, weich gefaltete Wolldecken neben 3 verschnürten Schlafmatten (*Mahatzalot*, Mk 2,9) und abgestreiften Ledersandalen.
+  - **Häusliche Arbeit & Vorräte:** Schräger `08:14`-Sonnenstrahl durch das Ostfenster auf Olivenholz-Hocker, überquellenden Woll-Spinnkorb mit Handspindel und aufrechten Handwebstuhl (*Nol*) mit Ton-Webgewichten; hängender Vorratskorb an der Decke (Schutz vor Mäusen), Trockenkräuterbund & Lederschlauch (*Nod*) sowie indigogestreifter Mantel an Holznägeln, Wandregal mit Keramik, Truhe mit Basaltmörser & überhängendem Kilim, Vorratsamphoren in Strohringen, Besen & erkaltete Kohleschale.
+  - **Jüdischer Morgenalltag:** Weiße *Keli Even*-Handwaschstation (Joh 2,6) mit überhängendem Leinentuch neben Tür & *Mesusa*; Bogennischen mit erloschenen rußigen Öllampen, frühem judäischem geblasenem Glas-*Unguentarium*, Schriftrollen-Krug, *Megillah* & *Tzitzit*; Frühstückstisch mit angebrochenen *Matzot*, Krümeln, Oliven, Feigen, Kräutern & Leinen-Serviette.
+  - **Belebtes Ost-Nachbardach & reale Mikrobewegung:** Kalkstein-Dachwalze (*Ma'agilah*), Trockentabletts, Amphoren, Olivenzweige, warme Nachbarfassade und ruhende Felsentaube (`ANIMAL_Dove_Aliyah`); in Echtzeit-WebGPU treiben feine Sonnenstrahl-Staubpartikel (`FX_AliyahSunbeamMotes`), geraffte Leinenvorhänge, Mantel, Hängekorb und Kräuter wiegen sich sanft im Morgenluftzug.
 - **Automatischer Fenster-Blick-Trigger (`src/game/windowObservation.ts`):** Solange der Spieler das Zimmer erkundet, bleiben Hofgeräusche dezent gedämpft am offenen Fenster und `NPC_Messenger` wartet im Nordwest-Bogen (`POI_Messenger_Entrance`). Sobald der Spieler aus dem Fenster blickt, eilt `NPC_Messenger` automatisch zum erstarrten `NPC_Listener` an den Wassertrog und das vollständige Hofgespräch (`overhear_WaterTrough`) startet von selbst mit voller Fenster-Klarheit und Live-Untertiteln.
 
 ---
@@ -46,8 +47,8 @@
 
 | Tier-Datei | Bytes (dezimal) | MiB | `< 25 MB` Limit | Dreiecke (GLB) | Draw-Calls (GLB) | VRAM (Texturen) | KTX2 |
 |---|---:|---:|:---:|---:|---:|---:|:---:|
-| `env_low.glb` | `9.176.932` B | 8,75 | PASS | 119.080 | 129 | 14,75 MB | 60 / 60 |
-| `env_med.glb` | `12.111.584` B | 11,55 | PASS | 119.080 | 129 | 28,24 MB | 60 / 60 |
-| `env_high.glb` | `24.890.800` B | 23,74 | PASS | 119.080 | 129 | 62,23 MB | 60 / 60 |
+| `env_low.glb` | `10.529.592` B | 10,04 | PASS | 124.422 | 137 | 17,41 MB | 68 / 68 |
+| `env_med.glb` | `13.807.804` B | 13,17 | PASS | 124.422 | 137 | 32,91 MB | 68 / 68 |
+| `env_high.glb` | `24.138.888` B | 23,02 | PASS | 124.422 | 137 | 60,90 MB | 68 / 68 |
 
-- **Hardware-WebGPU ([`runtime_metrics.json`](runtime_metrics.json)):** `vendor: nvidia`, `architecture: pascal`, `isFallbackAdapter: false`, `consoleErrors: 0`, `nodeMaterialsOnly: true`, `envTriangles: 144.268 <= 150.000`, `drawCalls: 74–150 <= 150`, `mediaRecorderBytes: 64.320–171.310 > 0` in allen 8 Läufen (inkl. `?backend=webgl2`-Fallback).
+- **Hardware-WebGPU ([`runtime_metrics.json`](runtime_metrics.json)):** `vendor: nvidia`, `architecture: pascal`, `isFallbackAdapter: false`, `consoleErrors: 0`, `nodeMaterialsOnly: true`, `envTriangles: 149.662 <= 150.000`, `drawCalls: 112–149 <= 150`, `mediaRecorderBytes: 62.987–217.894 > 0` in allen 8 Läufen (inkl. `?backend=webgl2`-Fallback).

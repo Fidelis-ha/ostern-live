@@ -489,13 +489,18 @@ async function main(): Promise<void> {
 
       const isEarth = matName.includes('Earth') || child.name.includes('Ground');
       const isTrough = child.name.includes('WaterTrough') || matName.includes('Trough');
-      const isTimber = matName.includes('Timber') || child.name.includes('Timber') || child.name.includes('Doorway');
-      const wearStrength = isEarth ? 0.03 : 0.16;
+      const isTimber = matName.includes('Timber') || matName.includes('OliveWood') || child.name.includes('Timber') || child.name.includes('Doorway');
+      const isAliyah = child.name.startsWith('ENV_Aliyah_');
+      const wearStrength = isEarth ? 0.03 : isAliyah ? 0.06 : 0.16;
       const wearCol = isTimber ? color(0x6b6154) : color(0xbab2a4);
       baseCol = mix(baseCol, wearCol, clamp(vCol.z.mul(wearStrength), 0.0, 0.35));
 
-      const dirtCol = isEarth || isTrough ? color(0x3a2f27) : color(0x453d34);
-      baseCol = mix(baseCol, dirtCol, clamp(vCol.y.mul(isTrough || isEarth ? 0.56 : 0.40), 0.0, 0.68));
+      const dirtCol = isAliyah
+        ? color(0x2d241c)
+        : isEarth || isTrough
+          ? color(0x3a2f27)
+          : color(0x453d34);
+      baseCol = mix(baseCol, dirtCol, clamp(vCol.y.mul(isTrough || isEarth ? 0.56 : isAliyah ? 0.52 : 0.40), 0.0, 0.68));
 
       if (srcMat.normalMap) {
         envNodeMat.normalNode = normalMap(texture(srcMat.normalMap, uv0), vec2(1.05, 1.05));
@@ -504,8 +509,13 @@ async function main(): Promise<void> {
       const isDimInterior = matName.includes('DimInterior') || child.name.includes('DimInterior') || child.name.includes('Interior');
       // Restored Cycles shadow depth: keep sunlit & mid-shadow contrast 100% crisp via max() toe,
       // gently lifting only dead-zero UV1-overlap quoin faces to cool sky-lit limestone shade!
+      // Inside Aliyah, preserve warm indoor bounce with a tiny warm toe (never cold blue-grey!).
       const lmRaw = texture(atlasTex, uv1).rgb.mul(lmScaleNode);
-      const safeSkyToe = isDimInterior ? vec3(0.012, 0.012, 0.014) : vec3(0.072, 0.08, 0.092);
+      const safeSkyToe = isDimInterior
+        ? vec3(0.012, 0.012, 0.014)
+        : isAliyah
+          ? vec3(0.022, 0.019, 0.015)
+          : vec3(0.072, 0.08, 0.092);
       const lmIrr = max(lmRaw, safeSkyToe);
 
       const nDotLDetail = clamp(dot(transformedNormalWorld, sunDirNode), 0.12, 1.35);
@@ -562,7 +572,14 @@ async function main(): Promise<void> {
         mNm.includes('Grass') ||
         mNm.includes('Chamomile') ||
         mNm.includes('Mustard');
-      const isFabric = mNm.includes('Cloth_') || child.name.includes('Cloth') || mNm.includes('GoatHair');
+      const isFabric =
+        mNm.includes('Cloth_') ||
+        mNm.includes('Textile') ||
+        child.name.includes('Cloth') ||
+        child.name.includes('Curtain') ||
+        child.name.includes('Cloak') ||
+        mNm.includes('GoatHair');
+      const isAliyahProp = child.name.startsWith('PROP_Aliyah_');
       const isDouble =
         isFoliage ||
         isFabric ||
@@ -596,7 +613,28 @@ async function main(): Promise<void> {
         aoMaterialsWired++;
       }
 
-      if (hasVertexColor && !child.name.includes('ANIMAL_')) {
+      if (isAliyahProp) {
+        const indoorMat = new MeshStandardNodeMaterial({
+          roughness: 0.92,
+          metalness: 0.0,
+          side: THREE.DoubleSide,
+        });
+        indoorMat.lightsNode = noLightsNode;
+        if (sMat.normalMap) {
+          indoorMat.normalNode = normalMap(texture(sMat.normalMap, uv0), vec2(0.85, 0.85));
+        }
+        const nUp = clamp(normalWorld.y.mul(0.5).add(0.5), 0.0, 1.0);
+        const nSun = clamp(dot(normalWorld, sunDirNode).mul(0.5).add(0.5), 0.0, 1.0);
+        const isWindowCurtain = child.name.includes('Curtain');
+        const indoorIrr = isWindowCurtain
+          ? mix(vec3(0.24, 0.21, 0.18), vec3(0.62, 0.56, 0.48), nSun.mul(0.75).add(nUp.mul(0.25)))
+          : mix(vec3(0.11, 0.098, 0.084), vec3(0.24, 0.215, 0.182), nUp.mul(0.65).add(nSun.mul(0.35)));
+        indoorMat.colorNode = color(0x000000);
+        indoorMat.emissiveNode = pCol.mul(indoorIrr);
+        return indoorMat;
+      }
+
+      if (hasVertexColor && !child.name.includes('ANIMAL_') && !isAliyahProp) {
         const vc = attribute('color', 'vec3');
         const cavityAO = mix(float(0.32), float(1.0), smoothstep(float(0.08), float(0.65), vc.z));
         pCol = pCol.mul(cavityAO);
