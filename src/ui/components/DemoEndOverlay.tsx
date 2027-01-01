@@ -49,7 +49,7 @@ export const DemoEndOverlay: React.FC<DemoEndOverlayProps> = ({
             className="inline-flex w-full items-center justify-center gap-2 rounded-2xl bg-stone-100 px-4 py-3 text-sm font-semibold text-stone-950 transition-colors hover:bg-white cursor-pointer whitespace-nowrap"
           >
             <Smartphone className="h-4 w-4 shrink-0" />
-            Selbst im Hof erkunden
+            Selbst erkunden &amp; filmen
           </button>
 
           <button

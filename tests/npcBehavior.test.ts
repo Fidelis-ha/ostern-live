@@ -27,6 +27,7 @@ describe('NPC Behavior State Machines & Tempo-Kontrastprinzip', () => {
     expect(classifyNpcArchetype('NPC_Grain')).toBe('grain_woman');
     expect(classifyNpcArchetype('NPC_Passerby_2')).toBe('passerby');
     expect(classifyNpcArchetype('ANIMAL_Goat')).toBe('goat');
+    expect(classifyNpcArchetype('ANIMAL_Donkey')).toBe('donkey');
     expect(classifyNpcArchetype('ANIMAL_Chicken_1')).toBe('chicken');
   });
 
@@ -222,5 +223,87 @@ describe('NPC Behavior State Machines & Tempo-Kontrastprinzip', () => {
     expect(sawAct2Messenger).toBe(true);
     expect(sawAct3Listener).toBe(true);
     expect(completed).toBe(true);
+  });
+
+  it('cycles Goat and Donkey through calm lifelike states with zero root-scale stretching', () => {
+    const clock = new EngineClock({ mode: 'fixed-step', fixedStepSec: 0.25 });
+    const rng = new SeededRng(0x3003).fork('animals-test');
+    const system = new NpcBehaviorSystem(clock, rng);
+
+    const goat = makeActorNode('ANIMAL_Goat', -2.15, 0, -3.62);
+    const donkey = makeActorNode('ANIMAL_Donkey', -1.28, 0, 8.85);
+    system.bindActors(
+      new Map<string, THREE.Object3D>([
+        ['ANIMAL_Goat', goat],
+        ['ANIMAL_Donkey', donkey],
+      ]),
+    );
+
+    const playerPos = new THREE.Vector3(0.28, 4.67, 10.18);
+    const goatStates = new Set<string>();
+    const donkeyStates = new Set<string>();
+
+    for (let i = 0; i < 160; i++) {
+      clock.step(0.25);
+      system.update({
+        playerPos,
+        activeDialogueNpcId: null,
+        activeDialogueZone: null,
+        isDemoRunning: false,
+      });
+      const g = system.getDirective('ANIMAL_Goat')!;
+      const d = system.getDirective('ANIMAL_Donkey')!;
+      expect(g.desiredClip).toBe('Goat_Idle');
+      expect(d.desiredClip).toBe('Donkey_Idle');
+      expect(g.breathOffset).toBe(0);
+      expect(d.breathOffset).toBe(0);
+      expect(g.isMoving).toBe(false);
+      expect(d.isMoving).toBe(false);
+      goatStates.add(g.state);
+      donkeyStates.add(d.state);
+    }
+
+    expect(goatStates.size).toBeGreaterThanOrEqual(2);
+    expect(donkeyStates.size).toBeGreaterThanOrEqual(2);
+  });
+
+  it('keeps courtyard passersby (y=0) in the courtyard when NavigationSystem uses upstairs Aliyah bounds (DEC-017)', () => {
+    const clock = new EngineClock({ mode: 'fixed-step', fixedStepSec: 0.1 });
+    const rng = new SeededRng(0x4004).fork('aliyah-passerby-isolation');
+    const nav = new NavigationSystem();
+    nav.floorY = 3.05;
+    nav.bounds = { minX: -3.72, maxX: 2.04, minZ: 7.76, maxZ: 10.78 };
+    nav.obstacles = [];
+
+    const system = new NpcBehaviorSystem(clock, rng, nav);
+
+    const p1 = makeActorNode('NPC_Passerby_1', -2.6, 0, -2.5);
+    const p2 = makeActorNode('NPC_Passerby_2', 2.4, 0, -3.5);
+    system.bindActors(
+      new Map<string, THREE.Object3D>([
+        ['NPC_Passerby_1', p1],
+        ['NPC_Passerby_2', p2],
+      ]),
+    );
+
+    const playerPos = new THREE.Vector3(0.28, 4.67, 10.18);
+    let maxMoved = 0;
+    const startP1 = p1.position.clone();
+    for (let i = 0; i < 120; i++) {
+      clock.step(0.1);
+      system.update({
+        playerPos,
+        activeDialogueNpcId: null,
+        activeDialogueZone: null,
+        isDemoRunning: false,
+      });
+      // Must never get clamped/teleported to upstairs Aliyah Z [7.76..10.78] or Y=3.05
+      expect(p1.position.y).toBe(0);
+      expect(p2.position.y).toBe(0);
+      expect(p1.position.z).toBeLessThan(6.0);
+      expect(p2.position.z).toBeLessThan(6.0);
+      maxMoved = Math.max(maxMoved, p1.position.distanceTo(startP1));
+    }
+    expect(maxMoved).toBeGreaterThan(1.0);
   });
 });

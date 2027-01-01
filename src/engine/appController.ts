@@ -34,6 +34,7 @@ import {
   InteractionController,
   type ActiveDialogueState,
 } from '../game/interaction';
+import type { LipsyncData } from '../game/lipsync';
 import { CourtyardSoundscape } from '../game/soundscape';
 import { DemoDirector } from '../game/demoDirector';
 import {
@@ -128,6 +129,7 @@ export class EngineAppController {
 
   private debugEnabled = false;
   private headlessCaptureMode = false;
+  private demoLipsyncMap = new Map<string, LipsyncData>();
   private loopHandle: number | null = null;
   private disposed = false;
   private lastTelemetryPushSec = -1;
@@ -236,6 +238,7 @@ export class EngineAppController {
     );
 
     this.demo = new DemoDirector(this.camera, this.soundscape, this.clock, () => {
+      this.runtime.setBackgroundUpgradeDeferred(false);
       this.bridge.onDemoVisualsChange(null, null, 0);
       this.bridge.onSubtitleChange(null, null);
       this.bridge.onDemoComplete();
@@ -261,10 +264,12 @@ export class EngineAppController {
     this.recorder.setCallbacks(
       (elapsed, ratio) => this.bridge.onRecordingProgress(elapsed, ratio),
       (res) => {
+        this.runtime.setBackgroundUpgradeDeferred(false);
         this.soundscape.setRecordingState(false);
         this.bridge.onRecordingFinished(res);
       },
       (err) => {
+        this.runtime.setBackgroundUpgradeDeferred(false);
         this.soundscape.setRecordingState(false);
         this.bridge.onRecordingError?.(err.message);
       },
@@ -308,21 +313,38 @@ export class EngineAppController {
       await this.renderer.init();
       if (this.disposed) return;
 
+      const urlParams = new URLSearchParams(window.location.search);
+      const isDemoCapture = urlParams.get('captureDemo') === '1';
+      const forcedTierParam = urlParams.get('tier');
       const tierDecision = await detectDeviceQualityTier(this.renderer.isSoftwareGl);
       if (this.disposed) return;
 
+      const effectiveTier: QualityTier =
+        forcedTierParam === 'low' || forcedTierParam === 'medium' || forcedTierParam === 'high'
+          ? forcedTierParam
+          : isDemoCapture
+            ? 'high'
+            : tierDecision.tier;
+
       this.fpsRegulator = new RuntimeFpsRegulator(
-        tierDecision.tier,
+        effectiveTier,
         window.devicePixelRatio || 1,
       );
       const regState = this.fpsRegulator.getState();
-      this.renderer.setPixelRatio(regState.dpr);
+      this.renderer.setPixelRatio(isDemoCapture ? 1 : regState.dpr);
       this.onResize();
+
+      // Defer heavy background High-tier GLB/KTX2 decode while user is on the Start screen
+      // so launching the 22 s live Demo-Clip never stalls mid-playback on low-end / 4x-throttled CPUs.
+      // Released immediately upon entering Free Play (`startFreePlay`) or completing the Demo-Clip.
+      if (!isDemoCapture && urlParams.get('autostart') !== '1') {
+        this.runtime.setBackgroundUpgradeDeferred(true);
+      }
 
       // 2. Load scene strictly via scene.json
       const manifest = await this.runtime.loadScene(
         this.currentSceneId,
-        tierDecision.tier,
+        effectiveTier,
         (prog) => {
           if (!this.disposed) this.bridge.onLoadProgress(prog);
         },
@@ -347,6 +369,7 @@ export class EngineAppController {
 
       const [inkLoaded] = await Promise.all([
         this.dialogRuntime.loadFromManifest(manifest),
+        this.demo.loadFromManifest(manifest),
         this.soundscape
           .preloadManifest(manifest, {
             audioNodes: this.runtime.nodes.audioNodes,
@@ -358,6 +381,12 @@ export class EngineAppController {
           }),
       ]);
       if (this.disposed) return;
+
+      this.demo.bindSceneMarkers({
+        cams: this.runtime.nodes.cams,
+        pois: this.runtime.nodes.pois,
+        scene: this.runtime.environmentRoot,
+      });
 
       if (inkLoaded) {
         for (const z of manifest.zones) {
@@ -374,7 +403,7 @@ export class EngineAppController {
 
       const params = new URLSearchParams(window.location.search);
       if (params.get('captureDemo') === '1') {
-        this.enterHeadlessDemoCaptureMode();
+        await this.enterHeadlessDemoCaptureMode();
         return;
       }
 
@@ -395,6 +424,7 @@ export class EngineAppController {
 
   public startFreePlay(): void {
     this.demo.stopLive();
+    this.runtime.setBackgroundUpgradeDeferred(false);
     this.bridge.onDemoVisualsChange(null, null, 0);
     this.camera.fov = this.zoomLevel === 2 ? 34 : this.baseFov;
     this.camera.updateProjectionMatrix();
@@ -408,6 +438,7 @@ export class EngineAppController {
   public pauseForMenu(): void {
     this.player.exitPointerLock();
     this.demo.stopLive();
+    this.runtime.setBackgroundUpgradeDeferred(false);
     this.interaction.closeDialogue();
     this.bridge.onDemoVisualsChange(null, null, 0);
     this.player.controlsLocked = true;
@@ -417,8 +448,22 @@ export class EngineAppController {
     this.player.exitPointerLock();
     this.interaction.closeDialogue();
     this.player.controlsLocked = true;
+    this.runtime.setBackgroundUpgradeDeferred(true);
+    this.snapMessengerToWaterTroughForDemo();
     this.demo.startLive();
     void this.soundscape.unlockAndStartAmbient(this.runtime.scene).catch(() => {});
+  }
+
+  private snapMessengerToWaterTroughForDemo(): void {
+    const messengerNode = this.runtime.nodes.characters.get('NPC_Messenger');
+    const messengerPoi = this.runtime.nodes.pois.get('POI_Messenger');
+    if (messengerNode && messengerPoi) {
+      const wp = new THREE.Vector3();
+      messengerPoi.getWorldPosition(wp);
+      messengerNode.position.copy(wp);
+      messengerNode.quaternion.copy(messengerPoi.quaternion);
+      this.runtime.lighting.updateBlobShadowPosition('NPC_Messenger', wp.x, wp.z);
+    }
   }
 
   public setZoom(level: 1 | 2): void {
@@ -509,11 +554,13 @@ export class EngineAppController {
       this.recorder.stop();
       return false;
     }
+    this.runtime.setBackgroundUpgradeDeferred(true);
     this.soundscape.setRecordingState(true);
     try {
       this.recorder.start();
       return true;
     } catch (err) {
+      this.runtime.setBackgroundUpgradeDeferred(false);
       this.soundscape.setRecordingState(false);
       throw err;
     }
@@ -628,14 +675,21 @@ export class EngineAppController {
     this.renderer.dispose();
   }
 
+  private lastAppliedShadowMode: string | null = null;
+
   private applyRegulatorState(state: ReturnType<RuntimeFpsRegulator['getState']>): void {
     this.renderer.setPixelRatio(state.dpr);
     const preset = QUALITY_PRESETS[state.tier];
-    this.runtime.applyQualityPreset({
-      ...preset,
-      shadowMode: state.shadowMode,
-      postMode: state.postMode,
-    });
+    if (this.lastAppliedShadowMode !== state.shadowMode) {
+      this.lastAppliedShadowMode = state.shadowMode;
+      this.runtime.applyQualityPreset({
+        ...preset,
+        shadowMode: state.shadowMode,
+        postMode: state.postMode,
+      });
+    } else {
+      this.runtime.lodManager.setTier(preset.tier);
+    }
   }
 
   private onResize(): void {
@@ -675,11 +729,14 @@ export class EngineAppController {
     const dt = this.clock.delta();
     const nowSec = this.clock.now();
 
-    // Feed runtime FPS regulator (scales DPR first, then shadows/post)
-    const fpsAdj = this.fpsRegulator.sampleFrame(dt);
-    if (fpsAdj.changed) {
-      this.applyRegulatorState(fpsAdj.state);
-      this.bridge.onQualityTierChange(fpsAdj.state.tier, fpsAdj.state.manualOverride);
+    // Feed runtime FPS regulator during free play only (never trigger mid-demo or
+    // mid-recording shadow-mode toggles that force WebGPU WGSL shader pipeline recompiles)
+    if (!this.demo.isRunning && !this.recorder.isRecording) {
+      const fpsAdj = this.fpsRegulator.sampleFrame(dt);
+      if (fpsAdj.changed) {
+        this.applyRegulatorState(fpsAdj.state);
+        this.bridge.onQualityTierChange(fpsAdj.state.tier, fpsAdj.state.manualOverride);
+      }
     }
 
     let demoMessengerBlend = 0;
@@ -691,6 +748,9 @@ export class EngineAppController {
       if (st) {
         demoMessengerBlend = st.messengerLookAtCam;
         demoListenerBlend = st.listenerLookAtCam;
+        if (st.activeCue?.speakerId && st.activeCue.animClip) {
+          this.runtime.playCharacterClip(st.activeCue.speakerId, st.activeCue.animClip);
+        }
         this.bridge.onDemoVisualsChange(st.stickerTop, st.endCardText, st.progress);
         if (
           this.currentSub.speaker !== (st.subtitle?.speaker ?? null) ||
@@ -749,7 +809,7 @@ export class EngineAppController {
               _messengerArrivePos.z,
             );
             if (pose.isRunning) {
-              this.runtime.playCharacterClip('NPC_Messenger', 'Talk_Urgent');
+              this.runtime.playCharacterClip('NPC_Messenger', 'Messenger_Rush_In');
             }
           } else if (winObs.justTriggeredHeroScene) {
             const tp = this.windowDirector.getMessengerTargetPosition();
@@ -762,7 +822,7 @@ export class EngineAppController {
               );
             }
             this.runtime.lighting.updateBlobShadowPosition('NPC_Messenger', tp.x, tp.z);
-            this.runtime.playCharacterClip('NPC_Messenger', 'Talk_Urgent');
+            this.runtime.playCharacterClip('NPC_Messenger', 'Messenger_Talk_Urgent_01');
           }
         }
       }
@@ -884,33 +944,98 @@ export class EngineAppController {
     }
   }
 
-  private enterHeadlessDemoCaptureMode(): void {
+  private async enterHeadlessDemoCaptureMode(): Promise<void> {
     this.headlessCaptureMode = true;
     this.clock.setMode('fixed-step', 1 / 30);
     this.clock.reset(0);
+    this.snapMessengerToWaterTroughForDemo();
+
+    // Preload real Rhubarb lipsync JSONs for every Demo voice cue so offline MP4 capture has true viseme lip-sync
+    this.demoLipsyncMap.clear();
+    const manifest = this.runtime.manifest;
+    const voiceLines = this.soundscape.manifest?.lines;
+    if (manifest && voiceLines) {
+      await Promise.all(
+        this.demo.getVoiceCues().map(async (cue) => {
+          const entry = voiceLines[cue.id];
+          if (!entry?.file) return;
+          try {
+            const audioUrl = `/scenes/${manifest.id}/${entry.file.replace(/^\/+/, '')}`;
+            const data = await this.soundscape.lipsyncCache.loadForAudioFile(cue.id, audioUrl);
+            if (data) this.demoLipsyncMap.set(cue.id, data);
+          } catch {
+            // fallback handled gracefully
+          }
+        }),
+      );
+    }
 
     const win = window as unknown as Record<string, unknown>;
     win.__osternDemoStep = (tSec: number) => {
       this.clock.advanceTo(tSec);
       const st = this.demo.evaluateAt(tSec);
       this.demo.applyCameraState(st);
-      const synthSpeaker =
-        tSec >= 7.3 && tSec <= 14.7
-          ? 'NPC_Messenger'
-          : tSec >= 15.0 && tSec <= 21.5
-            ? 'NPC_Listener'
-            : null;
-      const synthLevel = synthSpeaker
+
+      // Keep background courtyard NPCs & animals alive deterministically during demo capture
+      this.npcBehavior.update({
+        playerPos: st.camPos,
+        activeDialogueNpcId: null,
+        activeDialogueZone: null,
+        isDemoRunning: true,
+      });
+      this.behaviorDirectiveMap.clear();
+      for (const dir of this.npcBehavior.getAllDirectives()) {
+        this.behaviorDirectiveMap.set(dir.id, dir);
+        if (dir.desiredClip && st.activeCue?.speakerId !== dir.id) {
+          this.runtime.playCharacterClip(dir.id, dir.desiredClip, 0.15);
+        }
+      }
+      if (st.activeCue?.speakerId && st.activeCue.animClip) {
+        this.runtime.playCharacterClip(st.activeCue.speakerId, st.activeCue.animClip, 0.15);
+      }
+
+      const activeCue = st.activeCue;
+      const lipsyncData = activeCue ? (this.demoLipsyncMap.get(activeCue.audioId) ?? null) : null;
+      const synthLevel = activeCue
         ? 0.45 + 0.45 * Math.abs(Math.sin(tSec * 13.5) * Math.cos(tSec * 7.2))
         : 0;
+
       this.camera.getWorldPosition(_camWorldPos);
       this.npcSystem.getShadowFocusPosition(_camWorldPos, null, _shadowFocusPos);
       this.runtime.update(_camWorldPos, _shadowFocusPos);
       this.npcSystem.applyPostAnimationOverrides({
         camera: this.camera,
-        activeTalkingSpeaker: synthSpeaker,
+        activeTalkingSpeaker: activeCue?.speakerId ?? null,
         speechLevel: synthLevel,
+        activeLipsync:
+          activeCue && lipsyncData
+            ? {
+                speakerId: activeCue.speakerId,
+                timeSec: activeCue.elapsedInCueSec,
+                data: lipsyncData,
+              }
+            : null,
+        activeLineDirective: activeCue
+          ? {
+              text: activeCue.text,
+              speakerId: activeCue.speakerId,
+              speakerLabel: activeCue.speakerLabel,
+              audioId: activeCue.audioId,
+              animClip: activeCue.animClip,
+              lookTarget: activeCue.lookTarget,
+              emotion: activeCue.emotion,
+              tags: {
+                speaker: activeCue.speakerId,
+                audio: activeCue.audioId,
+                anim: activeCue.animClip,
+                look: activeCue.lookTarget,
+                emotion: activeCue.emotion,
+                rawTags: [],
+              },
+            }
+          : null,
         activeDialogueNpc: null,
+        behaviorDirectives: this.behaviorDirectiveMap,
         isDemoRunning: true,
         demoMessengerBlend: st.messengerLookAtCam,
         demoListenerBlend: st.listenerLookAtCam,

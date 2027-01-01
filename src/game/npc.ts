@@ -206,7 +206,25 @@ export class NpcSystem {
           ? { ...DEFAULT_LOOK_AT_LIMITS, headLambda: 1.8, eyeLambda: 6.5 }
           : id === 'NPC_Messenger'
             ? { ...DEFAULT_LOOK_AT_LIMITS, headLambda: 5.2, eyeLambda: 15.0 }
-            : DEFAULT_LOOK_AT_LIMITS;
+            : id.startsWith('ANIMAL_Donkey')
+              ? {
+                  ...DEFAULT_LOOK_AT_LIMITS,
+                  headMaxYawRad: THREE.MathUtils.degToRad(30),
+                  headMinPitchRad: THREE.MathUtils.degToRad(-18),
+                  headMaxPitchRad: THREE.MathUtils.degToRad(14),
+                  headLambda: 1.9,
+                  eyeLambda: 6.0,
+                }
+              : id.startsWith('ANIMAL_Goat')
+                ? {
+                    ...DEFAULT_LOOK_AT_LIMITS,
+                    headMaxYawRad: THREE.MathUtils.degToRad(38),
+                    headMinPitchRad: THREE.MathUtils.degToRad(-24),
+                    headMaxPitchRad: THREE.MathUtils.degToRad(18),
+                    headLambda: 3.6,
+                    eyeLambda: 10.0,
+                  }
+                : DEFAULT_LOOK_AT_LIMITS;
 
       this.runtimes.set(id, {
         id,
@@ -282,8 +300,8 @@ export class NpcSystem {
     for (const [npcId, rt] of this.runtimes.entries()) {
       const behavior = behaviorDirectives?.get(npcId);
 
-      // 1. Subtle physical breathing (especially tangible at the still WaterTrough)
-      if (behavior) {
+      // 1. Subtle physical breathing for human NPCs (animals use their baked skeletal Chest bone so hooves stay planted!)
+      if (behavior && !npcId.startsWith('ANIMAL_')) {
         rt.root.scale.y = rt.baseScaleY * (1 + behavior.breathOffset);
       }
 
@@ -347,6 +365,9 @@ export class NpcSystem {
       );
 
       // Apply all morph weights to character meshes
+      // Note: M3 characters embed full Rhubarb viseme shapekeys (`viseme_A..H`) that already
+      // open the jaw anatomically. Never stack `jawOpen` on top of `viseme_*` or the mouth opens 2x!
+      const VISEME_AMPLITUDE_SCALE = 0.72;
       for (const mm of rt.morphMeshes) {
         const inf = mm.mesh.morphTargetInfluences;
         if (!inf) continue;
@@ -354,15 +375,19 @@ export class NpcSystem {
         for (const bIdx of mm.blinkIndices) {
           inf[bIdx] = blinkVal;
         }
+        const hasNativeVisemes = Object.keys(mm.visemeIndices).length > 0;
         for (const v of RHUBARB_VISEMES) {
           const key = `viseme_${v}` as VisemeShapekeyName;
           const idx = mm.visemeIndices[key];
           if (idx !== undefined) {
-            inf[idx] = rt.currentVisemes[key];
+            inf[idx] =
+              v === 'X'
+                ? rt.currentVisemes[key]
+                : rt.currentVisemes[key] * VISEME_AMPLITUDE_SCALE;
           }
         }
         for (const jIdx of mm.jawOpenIndices) {
-          inf[jIdx] = rt.currentVisemes.jawOpen;
+          inf[jIdx] = hasNativeVisemes ? 0 : rt.currentVisemes.jawOpen * 0.75;
         }
         for (const idx of mm.browInnerUpIndices) {
           inf[idx] = rt.currentExpression.browInnerUp;
@@ -379,6 +404,14 @@ export class NpcSystem {
       }
 
       // 5. Post-Animation Head / Neck / Eye Look-At Overlay
+      //    Skip skeletal birds & basking lizard so their independent multi-bird rigs play pure!
+      if (
+        npcId.startsWith('ANIMAL_Dove') ||
+        npcId.startsWith('ANIMAL_Sparrow') ||
+        npcId.startsWith('ANIMAL_Lizard')
+      ) {
+        continue;
+      }
       if (!rt.bones.headBone && !rt.bones.leftEyeBone && !rt.bones.rightEyeBone) continue;
 
       let lookTag: string | null = null;
@@ -422,7 +455,7 @@ export class NpcSystem {
         targetWeight,
         dt,
         limits: rt.lookLimits,
-        forwardYawOffset: 0,
+        forwardYawOffset: npcId.startsWith('ANIMAL_') ? Math.PI : 0,
         proceduralPitchRad: behavior ? behavior.proceduralPitchRad * 0.45 : 0,
         proceduralYawRad: behavior ? behavior.proceduralYawRad * 0.6 : 0,
       });

@@ -134,38 +134,40 @@ export const ViewfinderHud: React.FC<ViewfinderHudProps> = ({
           )}
         </div>
 
-        <div className="pointer-events-auto flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onToggleMute}
-            aria-label={muted ? 'Ton einschalten' : 'Ton stummschalten'}
-            title={muted ? 'Ton einschalten' : 'Ton stummschalten'}
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-stone-950/75 text-stone-100 transition-colors hover:bg-stone-900 cursor-pointer"
-          >
-            {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
-          </button>
+        {!(isDemo && !onSkipDemo) ? (
+          <div className="pointer-events-auto flex items-center gap-2">
+            <button
+              type="button"
+              onClick={onToggleMute}
+              aria-label={muted ? 'Ton einschalten' : 'Ton stummschalten'}
+              title={muted ? 'Ton einschalten' : 'Ton stummschalten'}
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-stone-950/75 text-stone-100 transition-colors hover:bg-stone-900 cursor-pointer"
+            >
+              {muted ? <VolumeX className="h-4 w-4" /> : <Volume2 className="h-4 w-4" />}
+            </button>
 
-          <button
-            type="button"
-            onClick={onOpenSettings}
-            data-testid="settings-btn"
-            aria-label="Einstellungen öffnen"
-            title="Einstellungen (Untertitel, Qualität, Bewegung, Sensor)"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-stone-950/75 text-stone-100 transition-colors hover:bg-stone-900 cursor-pointer"
-          >
-            <SlidersHorizontal className="h-4 w-4" />
-          </button>
+            <button
+              type="button"
+              onClick={onOpenSettings}
+              data-testid="settings-btn"
+              aria-label="Einstellungen öffnen"
+              title="Einstellungen (Untertitel, Qualität, Bewegung, Sensor)"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-stone-950/75 text-stone-100 transition-colors hover:bg-stone-900 cursor-pointer"
+            >
+              <SlidersHorizontal className="h-4 w-4" />
+            </button>
 
-          <button
-            type="button"
-            onClick={onOpenIntro}
-            aria-label="Menü & Demo-Clip"
-            title="Menü & Demo-Clip"
-            className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-stone-950/75 text-stone-100 transition-colors hover:bg-stone-900 cursor-pointer"
-          >
-            <Film className="h-4 w-4" />
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={onOpenIntro}
+              aria-label="Menü & Demo-Clip"
+              title="Menü & Demo-Clip"
+              className="flex h-9 w-9 items-center justify-center rounded-full border border-white/15 bg-stone-950/75 text-stone-100 transition-colors hover:bg-stone-900 cursor-pointer"
+            >
+              <Film className="h-4 w-4" />
+            </button>
+          </div>
+        ) : null}
       </header>
 
       {/* Friendly Gyro Fallback / Preview-iFrame Notice */}

@@ -61,24 +61,28 @@ const _camForward = new THREE.Vector3();
 const _nodeWorldPos = new THREE.Vector3();
 
 const FALLBACK_ZONE_POSITIONS: Record<string, [number, number, number]> = {
-  WaterTrough: [1.15, 0.72, 4.15],
-  CourtyardWell: [-0.15, 1.25, -1.85],
-  CarpenterBench: [4.05, 1.05, -2.15],
-  GrainCorner: [-3.65, 0.95, 1.25],
+  WaterTrough: [1.16, 0.72, 1.2],
+  CourtyardWell: [-0.3, 0.9, -5.6],
+  CarpenterBench: [3.45, 1.05, -6.55],
+  GrainCorner: [-2.8, 0.85, -0.65],
 };
 
 /**
- * Resolves the ambient audio subdirectory prefix for a scene manifest (Fix H5).
- * Uses `legacy/audio/ambient/` when `legacy` is true OR while M2 environment has
- * migrated off `legacy: true` but voices still reside under `legacy/` and no
- * new `audio.ambient` manifest has been delivered yet (Prompt 06).
+ * Resolves the ambient audio subdirectory prefix for a scene manifest (Fix H5 + M5).
+ * - If `manifest.audio.ambient` is configured (e.g. `audio/ambient/ambient_manifest.json`),
+ *   derives the exact directory prefix (`audio/ambient/`).
+ * - Otherwise (no custom `ambient_manifest.json` yet, or `legacy: true`), cleanly falls back
+ *   to `legacy/audio/ambient/` so ambient & footstep loops play with zero 404s even after
+ *   voices have migrated to `audio/voices/` (Prompt 06).
  */
 export function resolveAmbientAssetPrefix(manifest: SceneManifest | null): string {
   if (manifest?.legacy) return 'legacy/audio/ambient/';
-  if (!manifest?.audio?.ambient && manifest?.audio?.voices?.startsWith('legacy/')) {
-    return 'legacy/audio/ambient/';
+  const ambientManifestPath = manifest?.audio?.ambient;
+  if (ambientManifestPath) {
+    const slashIdx = ambientManifestPath.lastIndexOf('/');
+    return slashIdx >= 0 ? ambientManifestPath.slice(0, slashIdx + 1) : 'audio/ambient/';
   }
-  return 'audio/ambient/';
+  return 'legacy/audio/ambient/';
 }
 
 export class CourtyardSoundscape {
@@ -553,12 +557,12 @@ export class CourtyardSoundscape {
       {
         id: 'chickens_goat_loop',
         file: 'chickens_goat_loop.mp3',
-        node: 'AUDIO_CourtyardWell',
+        node: 'AUDIO_ChickensGoat',
         zone: 'CourtyardWell',
         bus: 'zones',
         positional: true,
         loop: true,
-        volume: 0.52,
+        volume: 0.42,
         refDistance: 2.6,
         maxDistance: 15.0,
         rolloffFactor: 1.35,
@@ -567,7 +571,7 @@ export class CourtyardSoundscape {
       {
         id: 'carpenter_work_loop',
         file: 'carpenter_work_loop.mp3',
-        node: 'AUDIO_CarpenterBench',
+        node: 'AUDIO_Carpenter',
         zone: 'CarpenterBench',
         bus: 'zones',
         positional: true,
@@ -584,8 +588,9 @@ export class CourtyardSoundscape {
   }
 
   private createPitcherWaterEmitterConfig(scene: THREE.Scene): AmbientManifestEmitter {
-    // Prefer AUDIO_WaterPitcher / PROP_SpilledPitcher / SpilledWaterStream exact world coordinates
+    // Prefer AUDIO_WaterSpill / AUDIO_WaterPitcher / PROP_SpilledPitcher exact world coordinates
     const pitcherNode =
+      this.sceneAudioNodes.get('AUDIO_WaterSpill') ??
       this.sceneAudioNodes.get('AUDIO_WaterPitcher') ??
       this.sceneAudioNodes.get('AUDIO_WaterTrough') ??
       scene.getObjectByName('PROP_SpilledPitcher') ??

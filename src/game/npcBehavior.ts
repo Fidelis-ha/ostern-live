@@ -26,6 +26,7 @@ export type NpcArchetype =
   | 'grain_woman'
   | 'passerby'
   | 'goat'
+  | 'donkey'
   | 'chicken'
   | 'generic';
 
@@ -44,6 +45,8 @@ export type BehaviorStateName =
   | 'pause_chat'
   | 'idle'
   | 'look_around'
+  | 'graze_sniff'
+  | 'rest_shift'
   | 'peck'
   | 'wander'
   | 'alert'
@@ -97,29 +100,30 @@ export function classifyNpcArchetype(id: string): NpcArchetype {
   if (id === 'NPC_Grain') return 'grain_woman';
   if (id.startsWith('NPC_Passerby_')) return 'passerby';
   if (id.startsWith('ANIMAL_Goat')) return 'goat';
+  if (id.startsWith('ANIMAL_Donkey')) return 'donkey';
   if (id.startsWith('ANIMAL_Chicken')) return 'chicken';
   return 'generic';
 }
 
-/** Default courtyard NavMesh-safe patrol loops for passersby (staying clear of well & trough). */
+/** Courtyard-safe patrol loops for passersby (M2-Hist courtyard layout, clear of well, goat, grain, trough & walls). */
 const PASSERBY_LOOPS: Record<string, Array<[number, number]>> = {
   NPC_Passerby_1: [
-    [-2.4, -4.1],
-    [-2.7, -1.6],
-    [-2.3, 1.4],
-    [-1.4, -3.5],
+    [2.05, -7.1],
+    [1.95, -3.55],
+    [1.75, -1.35],
+    [0.85, -3.25],
   ],
   NPC_Passerby_2: [
-    [2.1, -4.2],
-    [1.9, -1.4],
-    [2.3, 1.3],
-    [1.4, -3.1],
+    [-2.15, -6.5],
+    [-1.05, -3.15],
+    [-1.35, -0.95],
+    [-2.45, -5.25],
   ],
   NPC_Passerby_3: [
-    [-1.8, -4.4],
-    [1.6, -4.1],
-    [2.2, -2.5],
-    [-2.2, -2.6],
+    [1.05, -9.2],
+    [-1.55, -8.45],
+    [-0.4, -7.85],
+    [1.55, -8.25],
   ],
 };
 
@@ -311,6 +315,9 @@ export class NpcBehaviorSystem {
           break;
         case 'goat':
           this.updateGoat(actor, dt, t);
+          break;
+        case 'donkey':
+          this.updateDonkey(actor, dt, t);
           break;
         case 'chicken':
           this.updateChicken(actor, dt, t, options.playerPos);
@@ -577,10 +584,17 @@ export class NpcBehaviorSystem {
       }
     }
 
-    // Ensure an active path to the current loop waypoint (using Recast NavMesh when available)
+    // Ensure an active path to the current loop waypoint.
+    // IMPORTANT (DEC-017): Only query player NavigationSystem when this passerby shares the
+    // same floor elevation (`|homePos.y - floorY| < 1.0`). When the player is upstairs in the
+    // Aliyah (floorY ≈ 3.05 m), courtyard passersby (y = 0) patrol their courtyard-safe loops
+    // directly instead of being clamped into the upstairs room bounds!
     if (actor.activePath.length === 0 && actor.loopWaypoints.length > 0) {
       const targetWp = actor.loopWaypoints[actor.loopIndex % actor.loopWaypoints.length];
-      if (this.navigation) {
+      const sameFloorAsNav =
+        this.navigation !== undefined &&
+        Math.abs(actor.homePos.y - this.navigation.floorY) < 1.0;
+      if (this.navigation && sameFloorAsNav) {
         actor.activePath = this.navigation.findPath(actor.root.position, targetWp);
       } else {
         actor.activePath = [targetWp.clone()];
@@ -618,29 +632,46 @@ export class NpcBehaviorSystem {
           }
         }
       } else {
+        const sameFloorAsNav =
+          this.navigation !== undefined &&
+          Math.abs(actor.homePos.y - this.navigation.floorY) < 1.0;
+
         _moveDir.copy(_toTarget).divideScalar(dist);
-        const steered = computePlayerAvoidanceSteering({
-          actorX: actor.root.position.x,
-          actorZ: actor.root.position.z,
-          desiredDirX: _moveDir.x,
-          desiredDirZ: _moveDir.z,
-          playerX: playerPos.x,
-          playerZ: playerPos.z,
-          avoidRadius: 1.75,
-        });
+        const steered = sameFloorAsNav
+          ? computePlayerAvoidanceSteering({
+              actorX: actor.root.position.x,
+              actorZ: actor.root.position.z,
+              desiredDirX: _moveDir.x,
+              desiredDirZ: _moveDir.z,
+              playerX: playerPos.x,
+              playerZ: playerPos.z,
+              avoidRadius: 1.75,
+            })
+          : {
+              dirX: _moveDir.x,
+              dirZ: _moveDir.z,
+              speedMultiplier: 1.0,
+              isYielding: false,
+            };
         yielding = steered.isYielding;
 
         const step = Math.min(dist, actor.walkSpeed * steered.speedMultiplier * dt);
         const rawX = actor.root.position.x + steered.dirX * step;
         const rawZ = actor.root.position.z + steered.dirZ * step;
 
-        const resolved = this.navigation
-          ? this.navigation.resolveCollisions(rawX, rawZ, actor.root.position.x, actor.root.position.z)
-          : { x: rawX, z: rawZ };
+        const resolved =
+          this.navigation && sameFloorAsNav
+            ? this.navigation.resolveCollisions(
+                rawX,
+                rawZ,
+                actor.root.position.x,
+                actor.root.position.z,
+              )
+            : { x: rawX, z: rawZ };
 
         actor.root.position.x = resolved.x;
         actor.root.position.z = resolved.z;
-        actor.root.position.y = Math.max(0.02, actor.homePos.y);
+        actor.root.position.y = actor.homePos.y;
 
         const desiredYaw = Math.atan2(steered.dirX, steered.dirZ);
         const deltaYaw = Math.atan2(
@@ -668,17 +699,39 @@ export class NpcBehaviorSystem {
     };
   }
 
-  /** Ziege (`ANIMAL_Goat`): calm idle / look_around cycle. */
+  /** Ziege (`ANIMAL_Goat`): rumination chewing, alert scanning, sniffing near low laundry. */
   private updateGoat(actor: ActorBehaviorRuntime, dt: number, t: number): void {
     if (actor.stateElapsed >= actor.stateDuration) {
-      const next: BehaviorStateName = actor.state === 'idle' ? 'look_around' : 'idle';
+      const roll = actor.rng.next();
+      const next: BehaviorStateName =
+        actor.state === 'idle'
+          ? roll < 0.45
+            ? 'look_around'
+            : 'graze_sniff'
+          : actor.state === 'look_around'
+            ? roll < 0.40
+              ? 'alert'
+              : 'idle'
+            : 'idle';
       actor.state = next;
       actor.stateElapsed = 0;
       actor.stateDuration = this.pickStateDuration('goat', next, actor.rng);
-      actor.lookYawTarget = next === 'look_around' ? actor.rng.range(-0.55, 0.55) : 0;
+      actor.lookYawTarget =
+        next === 'look_around'
+          ? actor.rng.range(-0.48, 0.48)
+          : next === 'alert'
+            ? actor.rng.range(-0.24, 0.24)
+            : 0;
     }
 
-    actor.lookYawCurrent = THREE.MathUtils.damp(actor.lookYawCurrent, actor.lookYawTarget, 2.8, dt);
+    actor.lookYawCurrent = THREE.MathUtils.damp(actor.lookYawCurrent, actor.lookYawTarget, 3.4, dt);
+
+    const pitch =
+      actor.state === 'graze_sniff'
+        ? -0.22 + Math.sin(t * 2.2) * 0.04
+        : actor.state === 'alert'
+          ? 0.08
+          : Math.sin(t * 3.1) * 0.025;
 
     actor.directive = {
       id: actor.id,
@@ -686,8 +739,47 @@ export class NpcBehaviorSystem {
       state: actor.state,
       desiredClip: 'Goat_Idle',
       desiredLookTarget: null,
-      breathOffset: Math.sin(t * 1.9) * 0.003,
-      proceduralPitchRad: actor.state === 'idle' ? Math.sin(t * 3.1) * 0.04 : 0.06,
+      breathOffset: 0,
+      proceduralPitchRad: pitch,
+      proceduralYawRad: actor.lookYawCurrent,
+      isMoving: false,
+    };
+  }
+
+  /** Esel (`ANIMAL_Donkey`): calm heavy breathing, restful sighs, slow radar glances & ear alertness. */
+  private updateDonkey(actor: ActorBehaviorRuntime, dt: number, t: number): void {
+    if (actor.stateElapsed >= actor.stateDuration) {
+      const roll = actor.rng.next();
+      const next: BehaviorStateName =
+        actor.state === 'idle'
+          ? roll < 0.50
+            ? 'rest_shift'
+            : 'look_around'
+          : 'idle';
+      actor.state = next;
+      actor.stateElapsed = 0;
+      actor.stateDuration = this.pickStateDuration('donkey', next, actor.rng);
+      actor.lookYawTarget =
+        next === 'look_around' ? actor.rng.range(-0.34, 0.34) : 0;
+    }
+
+    actor.lookYawCurrent = THREE.MathUtils.damp(actor.lookYawCurrent, actor.lookYawTarget, 1.8, dt);
+
+    const pitch =
+      actor.state === 'rest_shift'
+        ? -0.11 + Math.sin(t * 1.4) * 0.02
+        : actor.state === 'look_around'
+          ? 0.03
+          : Math.sin(t * 1.55) * 0.015;
+
+    actor.directive = {
+      id: actor.id,
+      archetype: actor.archetype,
+      state: actor.state,
+      desiredClip: 'Donkey_Idle',
+      desiredLookTarget: null,
+      breathOffset: 0,
+      proceduralPitchRad: pitch,
       proceduralYawRad: actor.lookYawCurrent,
       isMoving: false,
     };
@@ -829,6 +921,8 @@ export class NpcBehaviorSystem {
         return 'walk_loop';
       case 'goat':
         return 'idle';
+      case 'donkey':
+        return 'idle';
       case 'chicken':
         return rng.pick(['peck', 'wander'] as const);
       default:
@@ -851,7 +945,14 @@ export class NpcBehaviorSystem {
         if (state === 'observe_trough') return rng.range(2.6, 4.2);
         return rng.range(1.8, 2.8);
       case 'goat':
-        return state === 'idle' ? rng.range(4.0, 7.5) : rng.range(2.4, 4.2);
+        if (state === 'idle') return rng.range(4.2, 7.2);
+        if (state === 'graze_sniff') return rng.range(3.0, 5.2);
+        if (state === 'alert') return rng.range(1.6, 2.8);
+        return rng.range(2.6, 4.4);
+      case 'donkey':
+        if (state === 'idle') return rng.range(5.5, 9.5);
+        if (state === 'rest_shift') return rng.range(4.5, 7.0);
+        return rng.range(3.2, 5.4);
       case 'chicken':
         if (state === 'peck') return rng.range(2.0, 4.2);
         if (state === 'wander') return rng.range(2.2, 4.5);

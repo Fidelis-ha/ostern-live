@@ -1,3 +1,4 @@
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { isValidStudioSlot, getStudioPaths } from '../server/studioService';
 import { resolveInitialView } from '../src/ui/RootApp';
@@ -135,10 +136,11 @@ describe('Studio service slot validation & path layout (server/studioService.ts)
   });
 
   it('builds deterministic server paths under a given rootDir', () => {
-    const paths = getStudioPaths('/tmp/ostern-test-root');
-    expect(paths.outputMp4Path).toBe('/tmp/ostern-test-root/public/video/ostern-live-projektvorstellung.mp4');
-    expect(paths.outputVttPath).toBe('/tmp/ostern-test-root/public/video/ostern-live-projektvorstellung.vtt');
-    expect(paths.uploadsDir).toBe('/tmp/ostern-test-root/studio-media/uploads');
+    const root = path.join('tmp', 'ostern-test-root');
+    const paths = getStudioPaths(root);
+    expect(paths.outputMp4Path).toBe(path.join(root, 'public', 'video', 'ostern-live-projektvorstellung.mp4'));
+    expect(paths.outputVttPath).toBe(path.join(root, 'public', 'video', 'ostern-live-projektvorstellung.vtt'));
+    expect(paths.uploadsDir).toBe(path.join(root, 'studio-media', 'uploads'));
   });
 });
 

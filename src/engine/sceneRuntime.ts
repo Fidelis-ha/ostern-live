@@ -18,6 +18,7 @@ import {
   applyLegacyGroundAo,
   applyStaticEnvLightmap,
   calibrateMaterialSurface,
+  createJerusalemSwiftMaterial,
   createSoftParticleSprite,
   createSpringSkyDome,
   createWaterStreamMaterial,
@@ -80,6 +81,7 @@ export class SceneRuntime {
   private aliyahSunMotes: THREE.Points | null = null;
   private tamidAltarSmoke: THREE.Points | null = null;
   private jerusalemSwifts: THREE.InstancedMesh | null = null;
+  private swiftMatHandle: TimeDrivenMaterialHandle | null = null;
   private swiftOrbits: Array<{
     cx: number;
     cy: number;
@@ -93,18 +95,13 @@ export class SceneRuntime {
   private readonly swiftDummy = new THREE.Object3D();
   private clothMeshes: Array<{ mesh: THREE.Mesh; baseRotX: number; baseRotZ: number; ampScale: number }> = [];
   private foliageMeshes: Array<{ mesh: THREE.Object3D; baseRotZ: number }> = [];
-  private perchedDoves: Array<{
-    obj: THREE.Object3D;
-    kind: 'dove' | 'sparrow' | 'lizard';
-    baseRotY: number;
-    baseRotX: number;
-    baseY: number;
-  }> = [];
   private currentTier: QualityTier = 'medium';
   private particleRng: SeededRng;
 
   private loadGeneration = 0;
   private disposed = false;
+  private backgroundUpgradeDeferred = false;
+  private backgroundUpgradeResolvers: Array<() => void> = [];
   private currentSceneId: string | null = null;
   private loadedEnvUrl: string | null = null;
   private groundAoTex: THREE.Texture | null = null;
@@ -367,19 +364,26 @@ export class SceneRuntime {
       tAttr.needsUpdate = true;
     }
 
-    // 8 wheeling April Common Swifts (Deror / Sus, Ps 84:4) soaring over Jerusalem rooftops & Temple Mount
+    // 8 wheeling April Common Swifts (Apus apus, Ps 84:4) with burst-flap / glide cadence & thermals!
+    if (this.swiftMatHandle) {
+      this.swiftMatHandle.setTime(t);
+    }
     if (this.jerusalemSwifts && this.swiftOrbits.length > 0) {
       for (let i = 0; i < this.swiftOrbits.length; i++) {
         const o = this.swiftOrbits[i];
         const ang = t * o.speed + o.phase;
-        const x = o.cx + Math.cos(ang) * o.rx;
-        const z = o.cz + Math.sin(ang) * o.rz;
-        const y = o.cy + Math.sin(ang * 2.0 + i) * 0.65;
+        // Slight elliptical weave + gentle soaring thermal altitude rise/fall
+        const wob = Math.sin(ang * 2.0 + i * 1.4) * 1.15;
+        const x = o.cx + Math.cos(ang) * (o.rx + wob * 0.45);
+        const z = o.cz + Math.sin(ang) * (o.rz - wob * 0.35);
+        const y = o.cy + Math.sin(ang * 1.5 + i * 0.9) * 1.15 + Math.cos(t * 0.55 + i) * 0.45;
         const dx = -Math.sin(ang) * o.rx * o.speed;
         const dz = Math.cos(ang) * o.rz * o.speed;
+        const dy = Math.cos(ang * 1.5 + i * 0.9) * 1.15 * 1.5 * o.speed;
         const yaw = Math.atan2(dx, dz);
-        const bank = Math.sin(ang) * 0.32 + Math.cos(t * 7.5 + i * 2.3) * 0.08;
-        const pitch = -Math.cos(ang * 2.0 + i) * 0.12;
+        const turnSign = o.speed >= 0 ? 1 : -1;
+        const bank = turnSign * (0.42 + Math.sin(ang * 2.0 + i) * 0.16);
+        const pitch = -Math.atan2(dy, Math.hypot(dx, dz)) * 0.85;
         this.swiftDummy.position.set(x, y, z);
         this.swiftDummy.rotation.set(pitch, yaw, bank, 'YXZ');
         this.swiftDummy.scale.setScalar(o.scale);
@@ -396,31 +400,6 @@ export class SceneRuntime {
       const phase = t * (1.15 + (idx % 3) * 0.14) + idx * 1.07;
       entry.mesh.rotation.x = entry.baseRotX + (Math.sin(phase) * 0.032 + Math.sin(phase * 2.13) * 0.009) * a;
       entry.mesh.rotation.z = entry.baseRotZ + Math.cos(phase * 0.72) * 0.011 * a;
-    }
-
-    // Lifelike subtle motion for perched doves, hopping/pecking sparrows & sun-basking Hardun lizard
-    for (let idx = 0; idx < this.perchedDoves.length; idx++) {
-      const d = this.perchedDoves[idx];
-      if (d.kind === 'sparrow') {
-        const hopPulse = Math.max(0, Math.sin(t * 2.6 + idx * 1.9)) ** 6;
-        const peck = Math.max(0, Math.sin(t * 4.2 + idx * 2.7)) ** 8 * 0.32;
-        const glance = Math.sin(t * 1.45 + idx * 1.7) * 0.38;
-        d.obj.rotation.y = d.baseRotY + glance;
-        d.obj.rotation.x = d.baseRotX + peck;
-        d.obj.position.y = d.baseY + hopPulse * 0.035;
-      } else if (d.kind === 'lizard') {
-        // Jerusalem Hardun (Stellagama stellio): mostly still in morning sun, occasional brief push-up bob
-        const bobWindow = Math.max(0, Math.sin(t * 0.45 + idx)) ** 10;
-        const bob = bobWindow * Math.sin(t * 11.0) * 0.12;
-        d.obj.rotation.x = d.baseRotX + bob;
-        d.obj.position.y = d.baseY + Math.max(0, bob) * 0.012;
-      } else {
-        const turn = Math.sin(t * 0.55 + idx * 2.1) * 0.22 + Math.sin(t * 1.35 + idx) * 0.08;
-        const bob = Math.max(0, Math.sin(t * 1.85 + idx * 1.3)) ** 4 * 0.07;
-        d.obj.rotation.y = d.baseRotY + turn;
-        d.obj.rotation.x = d.baseRotX + bob;
-        d.obj.position.y = d.baseY + Math.sin(t * 2.4 + idx) * 0.003;
-      }
     }
 
     // Soft April morning breeze across olive/fig/pomegranate foliage
@@ -698,22 +677,17 @@ export class SceneRuntime {
       }
 
       // Dynamic PROP_* & ANIMAL_* upgraded to TSL with object AO, cloth sheen & backlit foliage
+      // Only large ground animals (Goat, Donkey) & major props cast real-time shadows;
+      // tiny perched sparrows/doves/lizard stay inside draw-call budget (<= 150).
       const shouldCastShadow =
         !name.startsWith('ENV_Ground') &&
         name !== 'CourtyardGround' &&
-        (name.includes('Pitcher') ||
-          name.includes('Basket') ||
-          name.includes('Amphora') ||
-          name.includes('Tabun') ||
-          name.includes('Stool') ||
-          name.includes('SideTable') ||
+        (name.includes('Tabun') ||
           name.includes('Workbench') ||
           name.includes('Quern') ||
-          name.includes('Keli') ||
-          name.includes('ANIMAL_') ||
-          name.includes('Doves') ||
-          name.includes('WellBucket') ||
-          name.includes('Cloth'));
+          name.includes('ANIMAL_Goat') ||
+          name.includes('ANIMAL_Donkey') ||
+          name.includes('WellBucket'));
       m.castShadow = shouldCastShadow;
       m.receiveShadow = true;
 
@@ -751,31 +725,7 @@ export class SceneRuntime {
           ampScale: name.includes('Curtain') ? 0.68 : 0.42,
         });
       }
-      if (name === 'ANIMAL_Dove_Aliyah' || name === 'ANIMAL_Dove_Roof') {
-        this.perchedDoves.push({
-          obj: m,
-          kind: 'dove',
-          baseRotY: m.rotation.y,
-          baseRotX: m.rotation.x,
-          baseY: m.position.y,
-        });
-      } else if (name === 'ANIMAL_Sparrow_Sill' || name === 'ANIMAL_Sparrow_Yard') {
-        this.perchedDoves.push({
-          obj: m,
-          kind: 'sparrow',
-          baseRotY: m.rotation.y,
-          baseRotX: m.rotation.x,
-          baseY: m.position.y,
-        });
-      } else if (name === 'ANIMAL_Lizard_Parapet') {
-        this.perchedDoves.push({
-          obj: m,
-          kind: 'lizard',
-          baseRotY: m.rotation.y,
-          baseRotX: m.rotation.x,
-          baseY: m.position.y,
-        });
-      }
+      // Note: Doves, sparrows & Hardun lizard now have dedicated independent skeletal rigs inside env GLB!
       if (name.includes('CourtyardFoliage')) {
         this.foliageMeshes.push({ mesh: m, baseRotZ: m.rotation.z });
       }
@@ -816,6 +766,20 @@ export class SceneRuntime {
       this.engineRenderer.getMaxAnisotropy(),
     );
 
+    // Load optional shared master-skeleton animation library once (DEC-019)
+    let sharedAnimations: THREE.AnimationClip[] = [];
+    let sharedSkeletonRoot: THREE.Object3D | null = null;
+    if (manifest.sharedAnimations) {
+      try {
+        const animUrl = resolveSceneAssetUrl(manifest.id, manifest.sharedAnimations);
+        const animGltf = await this.assetLoader.loadGltf(animUrl, undefined, manifest.id);
+        sharedAnimations = animGltf.animations ?? [];
+        sharedSkeletonRoot = animGltf.scene ?? null;
+      } catch (err) {
+        console.warn('[SceneRuntime] Optional sharedAnimations load skipped:', err);
+      }
+    }
+
     for (const ch of manifest.characters) {
       const charUrl = resolveCharacterAssetUrl(manifest, ch, loadedEnvTier);
       let node = this.nodes.characters.get(ch.id) ?? this.environmentRoot?.getObjectByName(ch.id) ?? null;
@@ -850,14 +814,25 @@ export class SceneRuntime {
           this.standaloneCharacters.push({ id: ch.id, root: node });
 
           const matchedClips = selectCharacterClips(node, gltf.animations, ch.defaultClip);
-          if (matchedClips.length > 0) {
+          const sharedMatched =
+            !ch.id.startsWith('ANIMAL_') && sharedAnimations.length > 0
+              ? selectCharacterClips(node, sharedAnimations)
+              : [];
+
+          if (matchedClips.length > 0 || sharedMatched.length > 0) {
             const mixer = new THREE.AnimationMixer(node);
             const clipMap = new Map<string, THREE.AnimationClip>();
             for (const c of matchedClips) {
               clipMap.set(c.name, c);
             }
+            // Shared 56-bone master clips override embedded placeholder clips of the same name,
+            // retargeted onto each character's own rest bone translations & bind quaternions
+            for (const sc of sharedMatched) {
+              const retargeted = retargetSharedClipForCharacter(sc, sharedSkeletonRoot, node);
+              clipMap.set(retargeted.name, retargeted);
+            }
             const defaultClip =
-              clipMap.get(ch.defaultClip) ?? matchedClips[0];
+              clipMap.get(ch.defaultClip) ?? matchedClips[0] ?? sharedMatched[0];
             const activeAction = mixer.clipAction(defaultClip);
             activeAction.play();
             this.mixers.push(mixer);
@@ -894,6 +869,27 @@ export class SceneRuntime {
   }
 
   /**
+   * Pauses/resumes background tier swaps (e.g. during the live 22 s Demo-Clip or Story Recording)
+   * so heavy GLB/KTX2 decoding and NavMesh rebuilds never cause mid-demo frame freezes.
+   */
+  public setBackgroundUpgradeDeferred(deferred: boolean): void {
+    this.backgroundUpgradeDeferred = deferred;
+    if (!deferred && this.backgroundUpgradeResolvers.length > 0) {
+      const pending = this.backgroundUpgradeResolvers.splice(0);
+      for (const resolve of pending) resolve();
+    }
+  }
+
+  private waitUntilBackgroundUpgradeAllowed(): Promise<void> {
+    if (!this.backgroundUpgradeDeferred || this.disposed) {
+      return Promise.resolve();
+    }
+    return new Promise((resolve) => {
+      this.backgroundUpgradeResolvers.push(resolve);
+    });
+  }
+
+  /**
    * Streams higher-tier environment GLB and/or UV1 lightmaps in the background
    * when the scene initially booted on the playable `low` tier (Review H2).
    * Guarded by `loadGeneration` so stale upgrades from an earlier scene are discarded cleanly.
@@ -904,6 +900,7 @@ export class SceneRuntime {
     onProgress?: ProgressCallback,
     generation = this.loadGeneration,
   ): Promise<boolean> {
+    await this.waitUntilBackgroundUpgradeAllowed();
     if (this.disposed || generation !== this.loadGeneration) return false;
 
     const targetEnvUrl = resolveEnvironmentAssetUrl(manifest, targetTier);
@@ -925,6 +922,7 @@ export class SceneRuntime {
           : Promise.resolve(null),
       ]);
 
+      await this.waitUntilBackgroundUpgradeAllowed();
       if (this.disposed || generation !== this.loadGeneration) {
         if (targetGltf) {
           const skipTextures = this.buildProtectedTextureSet();
@@ -974,7 +972,6 @@ export class SceneRuntime {
         this.swiftOrbits = [];
         this.clothMeshes = [];
         this.foliageMeshes = [];
-        this.perchedDoves = [];
         this.activeLightmapTextures = new Set();
         this.nodes = this.createEmptyIndex();
 
@@ -1043,7 +1040,8 @@ export class SceneRuntime {
         this.disposePoints(oldTamidSmoke);
         if (oldSwifts) {
           oldSwifts.geometry.dispose();
-          (oldSwifts.material as THREE.Material).dispose();
+          this.swiftMatHandle?.dispose();
+          this.swiftMatHandle = null;
         }
         const disposeOldEnv = () => {
           if (oldEnvRoot) {
@@ -1211,29 +1209,83 @@ export class SceneRuntime {
   }
 
   private createJerusalemSwifts(): void {
-    // Single InstancedMesh (1 draw call!) of 8 crescent-winged April Common Swifts (Apus apus) wheeling over Jerusalem
-    const positions = new Float32Array([
-      // Slender aerodynamic body (nose -> tail)
-      0.0, 0.0, 0.14,  -0.025, 0.0, -0.10,   0.025, 0.0, -0.10,
-      // Swept-back crescent left wing
-      -0.015, 0.0, 0.06,  -0.24, 0.02, -0.05,  -0.02, 0.0, -0.05,
-      -0.24, 0.02, -0.05, -0.34, -0.01, -0.14, -0.11, 0.0, -0.05,
-      // Swept-back crescent right wing
-      0.015, 0.0, 0.06,   0.02, 0.0, -0.05,    0.24, 0.02, -0.05,
-      0.24, 0.02, -0.05,  0.11, 0.0, -0.05,    0.34, -0.01, -0.14,
-      // Forked swift tail
-      0.0, 0.0, -0.08,   -0.045, 0.0, -0.18,   0.0, 0.0, -0.13,
-      0.0, 0.0, -0.08,    0.0, 0.0, -0.13,     0.045, 0.0, -0.18,
-    ]);
+    // Single InstancedMesh (1 draw call!) of 8 contoured 3D crescent-winged Common Swifts (Apus apus)
+    // with vertex-colored sooty-brown plumage, pale throat, and TSL burst-flap / soaring-glide wing animation!
+    const verts: number[] = [];
+    const cols: number[] = [];
+    const pushTri = (
+      a: [number, number, number],
+      b: [number, number, number],
+      c: [number, number, number],
+      ca: [number, number, number],
+      cb: [number, number, number],
+      cc: [number, number, number],
+    ) => {
+      verts.push(...a, ...b, ...c);
+      cols.push(...ca, ...cb, ...cc);
+    };
+    const dark: [number, number, number] = [0.16, 0.14, 0.12];
+    const mid: [number, number, number] = [0.22, 0.19, 0.16];
+    const throat: [number, number, number] = [0.56, 0.53, 0.48];
+    const tip: [number, number, number] = [0.11, 0.10, 0.09];
+
+    // Contoured fuselage (dorsal ridge + keel + pale chin/throat)
+    const nose: [number, number, number] = [0, 0.005, 0.15];
+    const brow: [number, number, number] = [0, 0.028, 0.075];
+    const throatPt: [number, number, number] = [0, -0.020, 0.075];
+    const shL: [number, number, number] = [-0.028, 0.006, 0.045];
+    const shR: [number, number, number] = [0.028, 0.006, 0.045];
+    const backMid: [number, number, number] = [0, 0.022, -0.03];
+    const bellyMid: [number, number, number] = [0, -0.018, -0.03];
+    const rump: [number, number, number] = [0, 0.004, -0.095];
+
+    pushTri(nose, brow, shL, throat, dark, mid);
+    pushTri(nose, shR, brow, throat, mid, dark);
+    pushTri(nose, shL, throatPt, throat, mid, throat);
+    pushTri(nose, throatPt, shR, throat, throat, mid);
+    pushTri(brow, backMid, shL, dark, dark, mid);
+    pushTri(brow, shR, backMid, dark, mid, dark);
+    pushTri(throatPt, shL, bellyMid, throat, mid, mid);
+    pushTri(throatPt, bellyMid, shR, throat, mid, mid);
+    pushTri(backMid, rump, shL, dark, mid, mid);
+    pushTri(backMid, shR, rump, dark, mid, mid);
+    pushTri(bellyMid, shL, rump, mid, mid, mid);
+    pushTri(bellyMid, rump, shR, mid, mid, mid);
+
+    // Swept multi-segment crescent wings (left & right mirror for natural flex in TSL)
+    for (const s of [-1, 1]) {
+      const r0: [number, number, number] = [s * 0.022, 0.010, 0.068];
+      const r1: [number, number, number] = [s * 0.020, 0.006, -0.045];
+      const m0: [number, number, number] = [s * 0.145, 0.020, 0.032];
+      const m1: [number, number, number] = [s * 0.135, 0.010, -0.052];
+      const o0: [number, number, number] = [s * 0.255, 0.012, -0.030];
+      const o1: [number, number, number] = [s * 0.225, 0.002, -0.088];
+      const tTip: [number, number, number] = [s * 0.360, -0.012, -0.155];
+      pushTri(r0, m0, r1, mid, mid, dark);
+      pushTri(r1, m0, m1, dark, mid, dark);
+      pushTri(m0, o0, m1, mid, dark, dark);
+      pushTri(m1, o0, o1, dark, dark, tip);
+      pushTri(o0, tTip, o1, dark, tip, tip);
+    }
+
+    // Distinct deeply forked swift tail
+    const tailBase: [number, number, number] = [0, 0.003, -0.085];
+    const forkMid: [number, number, number] = [0, 0.001, -0.135];
+    pushTri(tailBase, [-0.048, -0.002, -0.195], forkMid, mid, tip, dark);
+    pushTri(tailBase, forkMid, [0.048, -0.002, -0.195], mid, dark, tip);
+
     const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(cols, 3));
     geo.computeVertexNormals();
-    const mat = new THREE.MeshBasicMaterial({
-      color: 0x2d2824,
-      side: THREE.DoubleSide,
-    });
+
+    this.swiftMatHandle?.dispose();
+    this.swiftMatHandle = createJerusalemSwiftMaterial(
+      this.lighting.sunDirection,
+      this.engineRenderer.supportsNodeMaterials(),
+    );
     const count = 8;
-    const mesh = new THREE.InstancedMesh(geo, mat, count);
+    const mesh = new THREE.InstancedMesh(geo, this.swiftMatHandle.material, count);
     mesh.name = 'FX_JerusalemSwifts';
     mesh.frustumCulled = false;
 
@@ -1295,6 +1347,7 @@ export class SceneRuntime {
 
   private clearCurrentScene(): void {
     this.loadGeneration += 1;
+    this.setBackgroundUpgradeDeferred(false);
 
     for (const mx of this.mixers) {
       mx.stopAllAction();
@@ -1351,7 +1404,8 @@ export class SceneRuntime {
     if (this.jerusalemSwifts) {
       this.scene.remove(this.jerusalemSwifts);
       this.jerusalemSwifts.geometry.dispose();
-      (this.jerusalemSwifts.material as THREE.Material).dispose();
+      this.swiftMatHandle?.dispose();
+      this.swiftMatHandle = null;
       this.jerusalemSwifts = null;
     }
     this.swiftOrbits = [];
@@ -1373,7 +1427,6 @@ export class SceneRuntime {
     this.groundAoTex = null;
     this.clothMeshes = [];
     this.foliageMeshes = [];
-    this.perchedDoves = [];
     this.lodManager.clear();
     this.nodes = this.createEmptyIndex();
   }
@@ -1437,5 +1490,101 @@ export function selectCharacterClips(
   });
 
   return matched.length > 0 ? matched : animations;
+}
+
+/**
+ * Retargets a shared 56-bone master animation clip from `srcSkeletonRoot` (`master_clips.glb`)
+ * onto a target character rig `targetRoot` with different anatomical proportions/bind pose:
+ * - Drops all `.scale` tracks and all non-`Hips` `.position` tracks so male/female bone
+ *   offsets (e.g. `Shoulder_L/R`, `Neck`, `Head`) are never overwritten by the template rig.
+ * - Rebases `Hips.position` as height-scaled delta around the target's own rest hip height.
+ * - Rebases every bone `.quaternion` track via `q_out = q_rest_tgt * inv(q_rest_src) * q_anim`
+ *   so local pose rotations layer cleanly on top of each character's exact bind pose.
+ */
+export function retargetSharedClipForCharacter(
+  clip: THREE.AnimationClip,
+  srcSkeletonRoot: THREE.Object3D | null,
+  targetRoot: THREE.Object3D,
+): THREE.AnimationClip {
+  const srcNodes = new Map<string, THREE.Object3D>();
+  const tgtNodes = new Map<string, THREE.Object3D>();
+  if (srcSkeletonRoot) {
+    srcSkeletonRoot.traverse((obj) => {
+      if (obj.name && !srcNodes.has(obj.name)) srcNodes.set(obj.name, obj);
+    });
+  }
+  targetRoot.traverse((obj) => {
+    if (obj.name && !tgtNodes.has(obj.name)) tgtNodes.set(obj.name, obj);
+  });
+
+  const outTracks: THREE.KeyframeTrack[] = [];
+  const qRebase = new THREE.Quaternion();
+  const qSrcInv = new THREE.Quaternion();
+  const qAnim = new THREE.Quaternion();
+  const qOut = new THREE.Quaternion();
+  const qPrev = new THREE.Quaternion();
+
+  for (const track of clip.tracks) {
+    const dotIdx = track.name.lastIndexOf('.');
+    if (dotIdx <= 0) continue;
+    const boneName = track.name.slice(0, dotIdx);
+    const prop = track.name.slice(dotIdx + 1);
+    const tgtNode = tgtNodes.get(boneName);
+    if (!tgtNode) continue;
+
+    if (prop === 'scale') {
+      continue;
+    }
+
+    if (prop === 'position') {
+      // Preserve every character's own bone lengths/offsets; only retarget root Hips delta
+      if (boneName !== 'Hips') continue;
+      const srcNode = srcNodes.get(boneName);
+      if (!srcNode) continue;
+      const srcRest = srcNode.position;
+      const tgtRest = tgtNode.position;
+      const heightRatio = srcRest.y > 0.1 ? tgtRest.y / srcRest.y : 1.0;
+      const srcVals = track.values;
+      const outVals = new Float32Array(srcVals.length);
+      for (let i = 0; i < srcVals.length; i += 3) {
+        outVals[i + 0] = tgtRest.x + (srcVals[i + 0] - srcRest.x) * heightRatio;
+        outVals[i + 1] = tgtRest.y + (srcVals[i + 1] - srcRest.y) * heightRatio;
+        outVals[i + 2] = tgtRest.z + (srcVals[i + 2] - srcRest.z) * heightRatio;
+      }
+      outTracks.push(
+        new THREE.VectorKeyframeTrack(track.name, Float32Array.from(track.times), outVals),
+      );
+      continue;
+    }
+
+    if (prop === 'quaternion') {
+      const srcNode = srcNodes.get(boneName);
+      const srcVals = track.values;
+      const outVals = new Float32Array(srcVals.length);
+      if (srcNode) {
+        qSrcInv.copy(srcNode.quaternion).invert();
+        qRebase.copy(tgtNode.quaternion).multiply(qSrcInv);
+        for (let i = 0; i < srcVals.length; i += 4) {
+          qAnim.set(srcVals[i], srcVals[i + 1], srcVals[i + 2], srcVals[i + 3]);
+          qOut.copy(qRebase).multiply(qAnim).normalize();
+          if (i > 0 && qOut.dot(qPrev) < 0) {
+            qOut.set(-qOut.x, -qOut.y, -qOut.z, -qOut.w);
+          }
+          qPrev.copy(qOut);
+          outVals[i + 0] = qOut.x;
+          outVals[i + 1] = qOut.y;
+          outVals[i + 2] = qOut.z;
+          outVals[i + 3] = qOut.w;
+        }
+      } else {
+        outVals.set(srcVals);
+      }
+      outTracks.push(
+        new THREE.QuaternionKeyframeTrack(track.name, Float32Array.from(track.times), outVals),
+      );
+    }
+  }
+
+  return new THREE.AnimationClip(clip.name, clip.duration, outTracks);
 }
 

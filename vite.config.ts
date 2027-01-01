@@ -64,7 +64,14 @@ export default defineConfig(() => {
       strictPort: false,
       allowedHosts: true,
       hmr: process.env.DISABLE_HMR !== 'true',
-      ws: process.env.DISABLE_HMR !== 'true',
+      watch: {
+        ignored: [
+          '**/.tmp.driveupload/**',
+          '**/exports/**',
+          '**/blender/**',
+          '**/docs/gates/**',
+        ],
+      },
     },
     preview: {
       host: '0.0.0.0',

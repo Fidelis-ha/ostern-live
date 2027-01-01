@@ -161,6 +161,10 @@ export interface SceneManifest {
   zones: ZoneManifestEntry[];
   /** Relative path to compiled Ink JSON (`dialog.json`), optional in legacy mode. */
   dialog?: string;
+  /** Optional relative path to shared animation clip library GLB (unified 56-bone skeleton). */
+  sharedAnimations?: string;
+  /** Optional relative path to deterministic 22-second demo camera/voice timeline JSON. */
+  demoTimeline?: string;
   /** Audio manifests for voices and ambient loops. */
   audio: AudioManifestConfig;
   /** Player spawn and camera height. */
@@ -365,6 +369,12 @@ export function parseSceneManifest(raw: unknown): SceneManifest {
 
   if (raw.dialog !== undefined) {
     assertSafeAssetPath(sceneId, raw.dialog, 'dialog');
+  }
+  if (raw.sharedAnimations !== undefined) {
+    assertSafeAssetPath(sceneId, raw.sharedAnimations, 'sharedAnimations');
+  }
+  if (raw.demoTimeline !== undefined) {
+    assertSafeAssetPath(sceneId, raw.demoTimeline, 'demoTimeline');
   }
   if (raw.demo !== undefined) {
     assertSafeAssetPath(sceneId, raw.demo, 'demo');

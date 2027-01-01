@@ -29,7 +29,10 @@ import {
   dot,
   equirectUV,
   exp,
+  faceDirection,
   float,
+  instanceIndex,
+  inverseSqrt,
   length,
   lights,
   luminance,
@@ -37,12 +40,15 @@ import {
   mix,
   mx_noise_float,
   normalMap,
+  normalView,
   normalWorld,
   normalize,
   positionLocal,
+  positionView,
   positionWorld,
   pow,
   reflect,
+  select,
   shadow,
   sin,
   smoothstep,
@@ -76,6 +82,35 @@ function createEquirectProbeNode(
 ) {
   const dir = vec3(reflDir.z.negate(), reflDir.y.mul(ySignUniform), reflDir.x);
   return texture(probeTex, equirectUV(dir));
+}
+
+/**
+ * Epsilon-guarded tangent-space normal perturbation matching `perturbNormal2Arb`.
+ * Prevents `det == 0 -> inverseSqrt(0) -> NaN -> #000000` black speckle pixels on meshes
+ * containing degenerate UVs (e.g., `PROP_Basket_1` `MAT_GoatHair`, `MESH_GrainSack_Open`,
+ * animal end-caps) in both WebGPU and WebGL2-Node backends on Three.js r174.
+ */
+function safeNormalMap(
+  texNode: ReturnType<typeof texture>,
+  uvNode: ReturnType<typeof uv>,
+  scaleNode: ReturnType<typeof vec2>,
+) {
+  const rawN = texNode.xyz.mul(2.0).sub(1.0);
+  const mapN = vec3(rawN.xy.mul(scaleNode), rawN.z);
+  const q0 = dFdx(positionView);
+  const q1 = dFdy(positionView);
+  const st0 = dFdx(uvNode);
+  const st1 = dFdy(uvNode);
+  const N = normalize(normalView);
+  const q1perp = cross(q1, N);
+  const q0perp = cross(N, q0);
+  const T = q1perp.mul(st0.x).add(q0perp.mul(st1.x));
+  const B = q1perp.mul(st0.y).add(q0perp.mul(st1.y));
+  const det = max(dot(T, T), dot(B, B));
+  const valid = det.greaterThan(float(1e-10));
+  const s = faceDirection.mul(inverseSqrt(max(det, float(1e-10))));
+  const perturbed = normalize(T.mul(mapN.x.mul(s)).add(B.mul(mapN.y.mul(s))).add(N.mul(mapN.z)));
+  return select(valid, perturbed, N);
 }
 
 /**
@@ -567,7 +602,7 @@ export function applyStaticEnvLightmap(
     );
 
     if (std.normalMap && uv0) {
-      nodeMat.normalNode = normalMap(texture(std.normalMap, uv0), vec2(1.08, 1.08));
+      nodeMat.normalNode = safeNormalMap(texture(std.normalMap, uv0), uv0, vec2(1.08, 1.08));
     } else {
       const reconstructedNormal = normalize(cross(dFdx(positionWorld), dFdy(positionWorld)));
       nodeMat.normalNode = normalize(mix(normalWorld, reconstructedNormal, float(0.18)));
@@ -675,11 +710,22 @@ export function upgradeDynamicPropMaterial(
   const isFoliage =
     matName.includes('Leaf') ||
     matName.includes('Foliage') ||
+    matName.includes('Flora_Atlas') ||
     matName.includes('Blossom') ||
     matName.includes('Herb') ||
     matName.includes('Grass') ||
     matName.includes('Chamomile') ||
     matName.includes('Mustard');
+  const isBark = matName.includes('Bark');
+  const isAnimalCoat =
+    matName === 'MAT_Goat_Coat' || matName === 'MAT_Donkey_Coat';
+  const isAnimalEye = matName === 'MAT_Animal_Eye';
+  const isBirdPlumage =
+    matName === 'MAT_Dove_Plumage' || matName === 'MAT_Sparrow_Plumage';
+  const isReptileScales = matName === 'MAT_Hardun_Scales';
+  const isAlphaCutout =
+    std.alphaTest > 0 || matName.includes('Cutout') || matName.includes('Flora_Atlas');
+  const alphaCutoff = std.alphaTest > 0 ? std.alphaTest : 0.30;
   const isFabric =
     matName.includes('Cloth_') ||
     matName.includes('Textile') ||
@@ -690,6 +736,7 @@ export function upgradeDynamicPropMaterial(
   const isAliyahProp = meshName.startsWith('PROP_Aliyah_');
   const isDouble =
     isFoliage ||
+    isAlphaCutout ||
     isFabric ||
     meshName.includes('Basket') ||
     meshName.includes('Straw') ||
@@ -700,22 +747,50 @@ export function upgradeDynamicPropMaterial(
 
   if (!useNodeMaterials) {
     if (isDouble) std.side = THREE.DoubleSide;
+    if (isAnimalEye) {
+      std.roughness = 0.04;
+      std.envMapIntensity = 1.5;
+    } else if (isReptileScales) {
+      std.roughness = 0.48;
+    }
+    if (isAlphaCutout) {
+      std.alphaTest = alphaCutoff;
+      std.transparent = false;
+      std.depthWrite = true;
+    }
     if (std.aoMap) std.aoMapIntensity = Math.max(0.9, std.aoMapIntensity || 1.0);
     std.needsUpdate = true;
     return std;
   }
 
   const nodeMat = new THREE_WEBGPU.MeshPhysicalNodeMaterial({
-    roughness: isFoliage ? 0.68 : (std.roughness ?? 0.85),
+    roughness: isAnimalEye
+      ? 0.04
+      : isReptileScales
+        ? 0.48
+        : isFoliage
+          ? 0.62
+          : isBark
+            ? 0.90
+            : (std.roughness ?? 0.85),
     metalness: std.metalness ?? 0.0,
-    sheen: isFabric ? 0.28 : 0.0,
-    sheenRoughness: 0.82,
+    clearcoat: isAnimalEye ? 1.0 : isReptileScales ? 0.16 : 0.0,
+    clearcoatRoughness: isAnimalEye ? 0.025 : isReptileScales ? 0.40 : 0.0,
+    sheen: isAnimalCoat ? 0.52 : isBirdPlumage ? 0.38 : isFabric ? 0.28 : 0.0,
+    sheenRoughness: isAnimalCoat ? 0.62 : isBirdPlumage ? 0.58 : 0.82,
+    alphaTest: isAlphaCutout ? alphaCutoff : 0.0,
+    transparent: false,
+    depthWrite: true,
     side: isDouble ? THREE.DoubleSide : THREE.FrontSide,
   });
   nodeMat.name = `${matName || meshName}_TSLProp`;
 
   const uv0 = hasUV0 ? uv(0) : null;
-  let pCol = std.map && uv0 ? texture(std.map, uv0).rgb : color(std.color ?? new THREE.Color(0x9b745a));
+  const mapSample = std.map && uv0 ? texture(std.map, uv0) : null;
+  let pCol = mapSample ? mapSample.rgb : color(std.color ?? new THREE.Color(0x9b745a));
+  if (isAlphaCutout && mapSample) {
+    nodeMat.opacityNode = mapSample.a;
+  }
   if (
     std.map &&
     std.color &&
@@ -736,14 +811,20 @@ export function upgradeDynamicPropMaterial(
   // so they blend 1:1 with the baked Cycles room while still swaying gently in the morning breeze!
   if (isAliyahProp) {
     const indoorMat = new THREE_WEBGPU.MeshStandardNodeMaterial({
-      roughness: 0.92,
+      roughness: isFoliage ? 0.78 : 0.92,
       metalness: 0.0,
+      alphaTest: isAlphaCutout ? alphaCutoff : 0.0,
+      transparent: false,
+      depthWrite: true,
       side: THREE.DoubleSide,
     });
     indoorMat.name = `${matName || meshName}_TSLAliyahIndoor`;
     indoorMat.lightsNode = lights([]);
+    if (isAlphaCutout && mapSample) {
+      indoorMat.opacityNode = mapSample.a;
+    }
     if (std.normalMap && uv0) {
-      indoorMat.normalNode = normalMap(texture(std.normalMap, uv0), vec2(0.85, 0.85));
+      indoorMat.normalNode = safeNormalMap(texture(std.normalMap, uv0), uv0, vec2(0.85, 0.85));
     }
     const nUp = clamp(normalWorld.y.mul(0.5).add(0.5), float(0.0), float(1.0));
     const nSun = clamp(dot(normalWorld, vec3(sunDirection.x, sunDirection.y, sunDirection.z)).mul(0.5).add(0.5), float(0.0), float(1.0));
@@ -757,7 +838,7 @@ export function upgradeDynamicPropMaterial(
   }
 
   // Cavity AO & moisture sheen from COLOR_0 on sculpted props (skip animals & indoor hanging props)
-  if (hasVertexColor && !meshName.includes('ANIMAL_') && !isAliyahProp) {
+  if (hasVertexColor && !meshName.includes('ANIMAL_') && !isAliyahProp && !isFoliage) {
     const vc = attribute('color', 'vec3');
     const cavityAO = mix(float(0.36), float(1.0), smoothstep(float(0.08), float(0.65), vc.z));
     pCol = pCol.mul(cavityAO);
@@ -772,19 +853,108 @@ export function upgradeDynamicPropMaterial(
 
   nodeMat.colorNode = pCol;
   if (std.normalMap && uv0) {
-    nodeMat.normalNode = normalMap(texture(std.normalMap, uv0), vec2(0.88, 0.88));
+    const nScale = isReptileScales ? 1.15 : isAnimalCoat ? 0.95 : isFoliage ? 0.68 : isBark ? 1.15 : 0.88;
+    nodeMat.normalNode = safeNormalMap(texture(std.normalMap, uv0), uv0, vec2(nScale, nScale));
   }
 
-  // Physically motivated backlit solar transmission on thin spring leaves & blossoms
-  if (isFoliage) {
+  // Physically motivated fur fuzz / feather rim sheen / glossy cornea / backlit spring foliage
+  if (isAnimalCoat || isBirdPlumage) {
     const sunDirVec = sunDirection.clone().normalize();
     const viewDir = normalize(cameraPosition.sub(positionWorld));
-    const backDot = pow(clamp(dot(viewDir, vec3(-sunDirVec.x, -sunDirVec.y, -sunDirVec.z)), float(0.0), float(1.0)), float(2.8));
-    const leafLift = pCol.mul(color(0xf4ead0)).mul(backDot.mul(0.48).add(0.06));
+    const nNorm = normalize(normalWorld);
+    const ndotv = clamp(dot(nNorm, viewDir), float(0.0), float(1.0));
+    const fresnel = pow(max(float(1.0).sub(ndotv), float(1e-4)), float(2.7));
+    const sunWrap = clamp(
+      dot(nNorm, vec3(sunDirVec.x, sunDirVec.y, sunDirVec.z)).mul(0.5).add(0.5),
+      float(0.0),
+      float(1.0),
+    );
+    const rimTint = isAnimalCoat ? color(0xf3ead8) : color(0xeaf0f4);
+    const rimAmp = isAnimalCoat ? float(0.11) : float(0.075);
+    nodeMat.emissiveNode = pCol.mul(rimTint).mul(fresnel.mul(sunWrap).mul(rimAmp));
+  } else if (isAnimalEye) {
+    nodeMat.envMapIntensity = 1.5;
+  } else if (isFoliage) {
+    const sunDirVec = sunDirection.clone().normalize();
+    const viewDir = normalize(cameraPosition.sub(positionWorld));
+    const backDot = pow(
+      max(clamp(dot(viewDir, vec3(-sunDirVec.x, -sunDirVec.y, -sunDirVec.z)), float(0.0), float(1.0)), float(1e-4)),
+      float(2.6),
+    );
+    const leafLift = pCol.mul(color(0xedf0cc)).mul(backDot.mul(0.42).add(0.035));
     nodeMat.emissiveNode = leafLift;
   }
 
   return nodeMat;
+}
+
+/**
+ * Pure TSL flapping-and-gliding shader for April Common Swifts (Apus apus, 1 single draw call!).
+ * Drives authentic alternating rapid wingbeat bursts (~7.8 Hz with outer-primary phase lag)
+ * followed by taut crescent-wing glides, per instance via `instanceIndex`.
+ */
+export function createJerusalemSwiftMaterial(
+  sunDirection: THREE.Vector3,
+  useNodeMaterials: boolean,
+): TimeDrivenMaterialHandle {
+  if (!useNodeMaterials) {
+    const mat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.78,
+      metalness: 0.0,
+      side: THREE.DoubleSide,
+    });
+    return {
+      material: mat,
+      setTime: () => {},
+      dispose: () => mat.dispose(),
+    };
+  }
+
+  const uTime = uniform(0.0);
+  const sunDirNorm = sunDirection.clone().normalize();
+  const mat = new THREE_WEBGPU.MeshStandardNodeMaterial({
+    roughness: 0.74,
+    metalness: 0.0,
+    side: THREE.DoubleSide,
+  });
+  mat.name = 'MAT_JerusalemSwift_TSL';
+
+  const idxF = float(instanceIndex);
+  // Staggered burst-glide cycle per swift (~3.8 s period: ~45% flapping burst, ~55% soaring glide)
+  const burstWave = sin(uTime.mul(1.65).add(idxF.mul(2.17)));
+  const flapEnv = smoothstep(float(0.05), float(0.48), burstWave);
+  const spanDist = abs(positionLocal.x);
+  const outerLag = spanDist.mul(3.4);
+  const wingPhase = uTime.mul(26.0).add(idxF.mul(1.73)).sub(outerLag);
+  // Articulated arched wingbeat + subtle dihedral bow while gliding!
+  const flapY = sin(wingPhase).mul(spanDist.mul(0.58)).mul(flapEnv);
+  const glideBow = spanDist.mul(spanDist.mul(0.18)).mul(float(1.0).sub(flapEnv));
+  const tailTrim = clamp(positionLocal.z.negate().sub(0.08).mul(3.0), float(0.0), float(1.0));
+  const tailFlutter = sin(uTime.mul(3.8).add(idxF)).mul(0.015).mul(tailTrim);
+
+  mat.positionNode = vec3(
+    positionLocal.x,
+    positionLocal.y.add(flapY).sub(glideBow).add(tailFlutter),
+    positionLocal.z,
+  );
+
+  // Vertex-colored sooty-brown plumage with pale chin/throat + gentle sunlit rim
+  const baseCol = attribute('color', 'vec3');
+  const sunDot = clamp(
+    dot(normalize(normalWorld), vec3(sunDirNorm.x, sunDirNorm.y, sunDirNorm.z)).mul(0.5).add(0.5),
+    float(0.0),
+    float(1.0),
+  );
+  mat.colorNode = baseCol.mul(mix(float(0.72), float(1.18), sunDot));
+
+  return {
+    material: mat,
+    setTime: (t: number) => {
+      uTime.value = t;
+    },
+    dispose: () => mat.dispose(),
+  };
 }
 
 /**

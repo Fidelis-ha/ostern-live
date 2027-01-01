@@ -62,20 +62,26 @@ export const RootApp: React.FC = () => {
     );
   }
 
+  const isHeadlessDemoCapture =
+    typeof window !== 'undefined' &&
+    new URLSearchParams(window.location.search).get('captureDemo') === '1';
+
   if (view === 'story-cam') {
     return (
       <Suspense fallback={<LazyFallback />}>
         <StoryCamApp />
-        <button
-          type="button"
-          onClick={() => setView('showcase')}
-          className="fixed right-4 top-4 z-50 inline-flex items-center gap-2 rounded-lg border border-[#CFC3B4]/25 bg-[#121110]/85 px-3.5 py-2 text-xs font-semibold text-[#F6F3EE] shadow-md backdrop-blur-md transition hover:border-[#D6B68A]"
-        >
-          <svg className="h-3.5 w-3.5 fill-none stroke-current" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
-            <path strokeLinecap="round" strokeLinejoin="round" d="M15 18l-6-6 6-6" />
-          </svg>
-          <span>Projektfilm</span>
-        </button>
+        {import.meta.env.DEV && !isHeadlessDemoCapture ? (
+          <button
+            type="button"
+            onClick={() => setView('showcase')}
+            className="fixed right-4 top-4 z-50 hidden items-center gap-2 rounded-lg border border-[#CFC3B4]/25 bg-[#121110]/85 px-3.5 py-2 text-xs font-semibold text-[#F6F3EE] shadow-md backdrop-blur-md transition hover:border-[#D6B68A] md:inline-flex"
+          >
+            <svg className="h-3.5 w-3.5 fill-none stroke-current" strokeWidth="2" viewBox="0 0 24 24" aria-hidden="true">
+              <path strokeLinecap="round" strokeLinejoin="round" d="M15 18l-6-6 6-6" />
+            </svg>
+            <span>Projektfilm</span>
+          </button>
+        ) : null}
       </Suspense>
     );
   }

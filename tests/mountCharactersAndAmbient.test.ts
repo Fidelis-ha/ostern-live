@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { SceneManifest } from '../src/engine/sceneManifest';
 import {
   extractCharacterSubtree,
+  retargetSharedClipForCharacter,
   selectCharacterClips,
 } from '../src/engine/sceneRuntime';
 import { resolveAmbientAssetPrefix } from '../src/game/soundscape';
@@ -75,6 +76,66 @@ describe('H1 regression: extractCharacterSubtree & selectCharacterClips', () => 
     const selected = selectCharacterClips(messenger, [otherClip, talkClip], 'Talk_Urgent');
     expect(selected.map((c) => c.name)).toEqual(['Talk_Urgent']);
   });
+
+  it('retargetSharedClipForCharacter strips non-Hips translation/scale tracks and rebases rest quaternions across different body rigs', () => {
+    // Source template rig (female proportions: Shoulder_L y=+0.078)
+    const srcRoot = new THREE.Group();
+    const srcHips = new THREE.Bone();
+    srcHips.name = 'Hips';
+    srcHips.position.set(0, 0.92, 0);
+    const srcShoulder = new THREE.Bone();
+    srcShoulder.name = 'Shoulder_L';
+    srcShoulder.position.set(0.04, 0.078, 0);
+    srcShoulder.quaternion.setFromEuler(new THREE.Euler(0.4, 0.2, 0.1));
+    srcHips.add(srcShoulder);
+    srcRoot.add(srcHips);
+
+    // Target male rig (different Shoulder_L y=-0.058 and different rest orientation)
+    const tgtRoot = new THREE.Group();
+    const tgtHips = new THREE.Bone();
+    tgtHips.name = 'Hips';
+    tgtHips.position.set(0, 0.987, 0);
+    const tgtShoulder = new THREE.Bone();
+    tgtShoulder.name = 'Shoulder_L';
+    tgtShoulder.position.set(0.044, -0.058, -0.006);
+    tgtShoulder.quaternion.setFromEuler(new THREE.Euler(-0.3, 0.5, -0.2));
+    tgtHips.add(tgtShoulder);
+    tgtRoot.add(tgtHips);
+
+    // Identity pose at t=0 (matches src rest pose), slight rotation at t=1
+    const qDelta = new THREE.Quaternion().setFromEuler(new THREE.Euler(0.25, 0, 0));
+    const qAnim0 = srcShoulder.quaternion.clone();
+    const qAnim1 = srcShoulder.quaternion.clone().multiply(qDelta);
+
+    const clip = new THREE.AnimationClip('Listener_Frozen_Breath', 1, [
+      new THREE.VectorKeyframeTrack('Hips.position', [0, 1], [0, 0.92, 0, 0, 0.90, 0]),
+      new THREE.VectorKeyframeTrack('Shoulder_L.position', [0, 1], [0.04, 0.078, 0, 0.04, 0.078, 0]),
+      new THREE.VectorKeyframeTrack('Shoulder_L.scale', [0, 1], [1, 1, 1, 1, 1, 1]),
+      new THREE.QuaternionKeyframeTrack(
+        'Shoulder_L.quaternion',
+        [0, 1],
+        [qAnim0.x, qAnim0.y, qAnim0.z, qAnim0.w, qAnim1.x, qAnim1.y, qAnim1.z, qAnim1.w],
+      ),
+    ]);
+
+    const retargeted = retargetSharedClipForCharacter(clip, srcRoot, tgtRoot);
+    const trackNames = retargeted.tracks.map((t) => t.name);
+
+    // Non-Hips position and all scale tracks MUST be dropped so target shoulders never hunch
+    expect(trackNames).toContain('Hips.position');
+    expect(trackNames).toContain('Shoulder_L.quaternion');
+    expect(trackNames).not.toContain('Shoulder_L.position');
+    expect(trackNames).not.toContain('Shoulder_L.scale');
+
+    // Hips.position at t=0 must match target rest hip height (0.987 m)
+    const hipsTrack = retargeted.tracks.find((t) => t.name === 'Hips.position')!;
+    expect(hipsTrack.values[1]).toBeCloseTo(0.987, 3);
+
+    // Shoulder_L.quaternion at t=0 must equal target's exact bind pose quaternion
+    const shTrack = retargeted.tracks.find((t) => t.name === 'Shoulder_L.quaternion')!;
+    const out0 = new THREE.Quaternion(shTrack.values[0], shTrack.values[1], shTrack.values[2], shTrack.values[3]);
+    expect(Math.abs(out0.dot(tgtShoulder.quaternion))).toBeCloseTo(1.0, 5);
+  });
 });
 
 describe('H5 regression: resolveAmbientAssetPrefix', () => {
@@ -110,17 +171,17 @@ describe('H5 regression: resolveAmbientAssetPrefix', () => {
     expect(resolveAmbientAssetPrefix(manifest)).toBe('legacy/audio/ambient/');
   });
 
-  it('switches to audio/ambient/ once Prompt 06 delivers non-legacy voices or audio.ambient manifest', () => {
-    const manifestWithNewVoices: SceneManifest = {
+  it('keeps legacy/audio/ambient/ fallback when voices migrated to audio/voices/ but audio.ambient is not yet delivered, and switches once audio.ambient is configured', () => {
+    const manifestWithNewVoicesOnly: SceneManifest = {
       ...baseManifest,
       audio: { voices: 'audio/voices/voices_manifest.json' },
     };
-    expect(resolveAmbientAssetPrefix(manifestWithNewVoices)).toBe('audio/ambient/');
+    expect(resolveAmbientAssetPrefix(manifestWithNewVoicesOnly)).toBe('legacy/audio/ambient/');
 
     const manifestWithAmbient: SceneManifest = {
       ...baseManifest,
       audio: {
-        voices: 'legacy/audio/voices/voices_manifest.json',
+        voices: 'audio/voices/voices_manifest.json',
         ambient: 'audio/ambient/ambient_manifest.json',
       },
     };

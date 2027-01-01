@@ -59,10 +59,13 @@ describe('Content reference integrity (Bibel §5, §9, §10)', () => {
       }
     }
 
-    // Demo voice IDs live inline in the 22-second DemoDirector timeline.
-    const demoSource = fs.readFileSync(path.join(ROOT, 'src/game/demoDirector.ts'), 'utf8');
-    for (const match of demoSource.matchAll(/playVoiceLine\('([^']+)'/g)) {
-      referenced.add(match[1]);
+    // Demo voice IDs live in demo_timeline.json (and DEFAULT_DEMO_TIMELINE).
+    const demoTimelinePath = path.join(SCENE_DIR, 'demo_timeline.json');
+    if (fs.existsSync(demoTimelinePath)) {
+      const timeline = readJson<{ voices?: Array<{ id: string }> }>(demoTimelinePath);
+      for (const cue of timeline.voices ?? []) {
+        referenced.add(cue.id);
+      }
     }
 
     expect(referenced.size).toBeGreaterThan(20);

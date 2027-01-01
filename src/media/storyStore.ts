@@ -15,7 +15,7 @@ export const PREINSTALLED_DEMO_STORY: SavedStoryRecord = {
   createdAt: 1764720000000,
   durationSec: 22,
   mimeType: 'video/mp4',
-  preinstalledUrl: '/scenes/hof-am-brunnen/legacy/demo/ostern-live-demo-9x16.mp4',
+  preinstalledUrl: '/scenes/hof-am-brunnen/demo/ostern-live-demo-9x16.mp4',
   isDemoStory: true,
 };
 

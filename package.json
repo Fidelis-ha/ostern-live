@@ -20,7 +20,7 @@
     "voices:casting": "python pipeline/generate_voices.py --casting",
     "lipsync": "node pipeline/lipsync.mjs",
     "ambient:build": "node pipeline/process_ambient.mjs",
-    "render:demo": "node scripts/render_demo_clip.mjs"
+    "render:demo": "node pipeline/render_demo.mjs"
   },
   "dependencies": {
     "@google/genai": "^3.7.0",

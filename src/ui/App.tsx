@@ -78,6 +78,7 @@ export const App: React.FC = () => {
     let activeController: EngineAppController | null = null;
     const params = new URLSearchParams(window.location.search);
     const autoStart = params.get('autostart') === '1';
+    const captureDemo = params.get('captureDemo') === '1';
 
     // Defer engine creation by one microtask so React StrictMode's synchronous
     // dev mount->cleanup->remount cancels before allocating WebGL/WebGPU or fetching (Review N4).
@@ -95,7 +96,9 @@ export const App: React.FC = () => {
           store.setSceneReady(sceneManifest, initialTier, activeBackend);
           controller.setReduceMotion(store.reduceMotion);
 
-          if (autoStart) {
+          if (captureDemo) {
+            store.setPhase('demo');
+          } else if (autoStart) {
             controller.startFreePlay();
             store.setPhase('playing');
           }
@@ -375,7 +378,12 @@ export const App: React.FC = () => {
           onCloseDialogue={handleCloseDialogue}
           onToggleShutter={() => void handleToggleShutter()}
           onOpenArchive={handleOpenArchive}
-          onSkipDemo={enterFreePlayNow}
+          onSkipDemo={
+            typeof window !== 'undefined' &&
+            new URLSearchParams(window.location.search).get('captureDemo') === '1'
+              ? undefined
+              : enterFreePlayNow
+          }
         />
 
         {phase === 'loading' ? <LoadingScreen progress={loadProgress} /> : null}

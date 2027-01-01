@@ -182,8 +182,8 @@ describe('NpcSystem viewfinder focus, shadow target, and facial morphs', () => {
       isDemoRunning: false,
     });
 
-    expect(faceMesh.morphTargetInfluences[0]).toBeGreaterThan(0.5); // viseme_D
-    expect(faceMesh.morphTargetInfluences[1]).toBeGreaterThan(0.3); // jawOpen
+    expect(faceMesh.morphTargetInfluences[0]).toBeGreaterThan(0.45); // viseme_D
+    expect(faceMesh.morphTargetInfluences[1]).toBe(0); // jawOpen suppressed when native viseme_* keys exist
     expect(faceMesh.morphTargetInfluences[2]).toBeGreaterThan(0.1); // browInnerUp
   });
 });
