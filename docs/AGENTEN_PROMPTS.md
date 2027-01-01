@@ -2,44 +2,50 @@
 
 # ostern-live.de – Prompts für die Agenten (in Reihenfolge)
 
-Grundlage: [PROJEKT_BIBEL.md](./PROJEKT_BIBEL.md) · Plan: [ostern-live_Konzept.md](./KONZEPT.md)
+Grundlage: [PROJEKT_BIBEL.md](./PROJEKT_BIBEL.md) · Plan: [ostern-live_Konzept.md](./KONZEPT.md) · Stand: **01.01.2027 (Gate M5 bestanden)**
 
 > [!IMPORTANT]
-> **Vor dem ersten Prompt:** `docs/PROJEKT_BIBEL.md` committen und auf GitHub pushen (`git add docs; git commit -m "docs: Projekt-Bibel"; git push`), damit AI Studio sie sieht. Für Carbon-Prompts muss Blender offen und das MCP-Addon verbunden sein (3D-Viewport → Seitenleiste → *MCP for Blender* → *Connect*).
+> **Aktueller Stand (01.01.2027): Demo-Szene (`hof-am-brunnen`) komplett integriert & Gate M5 (Hardware-WebGPU) bestanden!**
+> - **Fertig & abgenommen (✅):** M0 Fundament & Look-Spike, M0.5 Korrektur-Spike, M1 Drehbuch/Art-Bible/12 Veo-Mocap-Clips/42 Gemini-TTS-Stimmen + Rhubarb-Lipsync, M2 kompletter historischer 1.-Jh.-Jerusalem-Hof (`DEC-016`), begehbares Obergemach *Aliyah* + 30-n.-Chr.-Tempelberg-Panorama + Fenster-Auto-Trigger (`DEC-017`/`DEC-018`), `M2-vor-dem-fest`, `M2-Vegetation`, `M2-Tiere`, M3 alle 10 realistischen Personen (`56`-Bone-Master-Rig, `16/16` Shapekeys, LOD0/1/2) + gemeinsame 56-Bone-Master-Animationen (`master_clips.glb`, 13 Clips + Bind-Pose-Retargeting, `DEC-019`), M4 Engine/WebGPU/TSL/Steuerung/Dialoge/Audio-Mix/Live-Aufnahme/Editor/Archiv/WhatsApp-Teilen, **M5 Integration + datengetriebener 22-s-Demo-Clip (`demo_timeline.json`, `demo/ostern-live-demo-9x16.mp4` `5,12 MB`) + Hardware-WebGPU-Gate M5 (`0` Fehler, `0` 404s, `31/31` Vitest-Suites / `152/152` Tests, `21,53 s` unter 4× CPU-Throttling)**.
+> - **Nächste Schritte vor öffentlichem Launch:** `06b` (manuelle CC0-/Sonniss-Ambient-WAVs → `ambient_manifest.json` + Legacy-Entfernung vor Launch) → `14b` (optionales Gameplay-Video-Audit / Regie-Feinschliff) → `15` (Code-Review) → `16` & `17` (M6 PWA-Präsentationsmodus, Recht, Cloudflare-Pages-Deploy & echte Geräte-QA). Optional nachgelagert: `10` (Rokoko-Vision-FBX-Upgrade auf `master_clips.glb`) & `13b` (Offline-Ultra-HQ-Export).
 >
-> **Projekt-Skills (`.agents/skills/`, automatisch von Antigravity erkannt):** Alle Agenten nutzen die projektspezifischen Skills aus den Learnings von M0, M0.5, M2 und den Code-Reviews:
+> **Voraussetzungen für Agenten:** Für Carbon-Prompts muss Blender offen und das MCP-Addon verbunden sein (3D-Viewport → Seitenleiste → *MCP for Blender* → *Connect*).
+>
+> **Projekt-Skills (`.agents/skills/`, automatisch von Antigravity erkannt):** Alle Agenten nutzen die projektspezifischen Skills aus den Learnings von M0, M0.5, M2, M3 und den Code-Reviews:
 > - [`ostern-live-pipeline-guard`](../.agents/skills/ostern-live-pipeline-guard/SKILL.md) — **alle Prompts** (25-MB-Dezimal-Limit, Laufwerk `G:`, Windows-PS-5.1/CLI-Regeln, parallele Git-Hygiene, 100 % OSS-/EU-Lizenz-Firewall)
 > - [`blender-gltf-webgpu-pipeline`](../.agents/skills/blender-gltf-webgpu-pipeline/SKILL.md) — **Carbon (`07`, `07c`, `08`, `09`, `10`)** (Blender-5.3-MCP/Headless, glTF-`Multiply`-Tint, Tiled-UV0-AO-Falle, PNG-V-Flip, Holz-Längs-UVs, 32-Bit-EXR-Lightmaps, `optimize_assets.mjs`-Reihenfolge)
 > - [`visual-3d-gate-audit`](../.agents/skills/visual-3d-gate-audit/SKILL.md) — **3D- & Video-Gates (`07`, `07c`, `08`, `09`, `10`, `14`, `14b`)** (12-Winkel-Audit, 1-Figur-Mini-Gate, echtes Hardware-WebGPU `isFallbackAdapter: false`, Board-Sichtprüfung)
 > - [`ostern-live-engine-and-review`](../.agents/skills/ostern-live-engine-and-review/SKILL.md) — **Neon & DeepSeek (`11`–`15`, `17`)** (Shared-GLB-Mounting, Look-At, Wall-Slide, GPU-/Audio-Disposal, Voice-Race-Guard, iOS-Safari-Fallstricke, Vitest-only)
 
-| # | Prompt | Modell · Ort | Meilenstein | Voraussetzung | parallel möglich mit |
+| # | Prompt | Modell · Ort | Meilenstein & Status | Voraussetzung | parallel möglich mit |
 |---|---|---|---|---|---|
 | 01 | Fundament & Repo-Umbau | Neon · Antigravity | M0 ✅ | – | 03, 04 |
 | 02 | Look-Spike | Carbon · Antigravity + Blender-MCP | M0 ✅ | 01 | 03, 04 |
 | 02b | M0.5 Korrektur-Spike (Look, Master-Figur & WebGPU) | Carbon · Antigravity + Blender-MCP | M0.5 ✅ | 02, 04, DEC-012/013 | 05, 06, 11 |
-| 03 | Drehbuch & Ink-Dialoge | Neon · AI Studio | M1 ✅ | Bibel gepusht | 01, 02 |
+| 03 | Drehbuch & Ink-Dialoge | Neon · AI Studio | M1 ✅ *(freigegeben)* | Bibel gepusht | 01, 02 |
 | 04 | Art-Bible & Referenzbilder | Neon + Nano Banana Pro · AI Studio | M1 ✅ | Bibel gepusht | 01–03 |
-| 05 | Veo-Mocap-Referenzvideos | Veo · Gemini-App/Flow (du) | M1 ✅ | 04 | 02b, 06, 07, 11 |
-| 06 | Stimmen & Lippensync-Pipeline (Gemini TTS · Google AI Pro) | Hydrogen · Antigravity | M1 | 03 freigegeben ✅ | 02b, 05, 07, 11 |
+| 05 | Veo-Mocap-Referenzvideos | Veo · Gemini-App/Flow (du) | M1 ✅ *(12/12 Clips)* | 04 | 02b, 06, 07, 11 |
+| 06 | Stimmen & Lippensync-Pipeline (Gemini TTS · Google AI Pro) | Hydrogen · Antigravity | M1 🟡 *(42/42 Voices & Lipsync ✅ · Ambient → `06b`)* | 03 ✅ | 02b, 05, 07, 11 |
+| **06b** | **Ambient-Loops & Foley abschließen (CC0 / Sonniss → `ambient_manifest.json`)** | **Hydrogen · Antigravity** | **M1-Rest 🔜** | **Rohdateien in `pipeline/in/ambient/`** | **10** |
 | 07 | Umgebung komplett (inkl. 12-Winkel-Audit & Polish) | Carbon · Antigravity + Blender-MCP | M2 ✅ | Gate 02b (M0.5) | 06, 08, 11–13 |
-| 07b | High-Tier `env_high.glb` in `scene.json` aktivieren *(GLB 22,62 MB liegt vor ✅)* | Hydrogen · Antigravity | M2-Sync | 07 ✅ | 06, 08–10 |
-| 07c | Historischer Jerusalem-Realismus (1. Jh. n. Chr. / Pessach-Umbau) | Carbon · Antigravity + Blender-MCP | M2-Hist | 07 ✅ | 06, 08–13 |
-| 08 | Hauptfiguren (100 % Open-Source Master-Pipeline `DEC-014`) | Carbon · Antigravity + Blender-MCP | M3 | 04, Gate 02b (M0.5), DEC-014 | 06, 07b, 11–13 |
-| 09 | Alle weiteren 8 realistischen Personen & Tiere | Carbon · Antigravity + Blender-MCP | M3 | 08 | 11–13 |
-| 10 | Mocap-Retargeting & Animationen | Carbon · Antigravity + Blender-MCP | M3 | 05, 08, 09 | 11–13 |
-| 11 | Engine-Refactor, Rendering, Steuerung | Neon · AI Studio | M4 | 01 | 02b, 05–10 |
-| 12 | Dialoge, Audio-Mix, NPC-Verhalten | Neon · AI Studio | M4 | 11, 03 | 07–10 |
-| 13 | Aufnahme, HQ-Export, Editor, Archiv | Neon · AI Studio | M4 | 11 | 07–10, 12 |
-| 14 | Integration, Demo-Clip & MP4 | Neon · Antigravity | M5 | 06–13 | – |
-| 14b | Gameplay-Video-Audit & Regie-Polish | Neon · AI Studio / Antigravity | M5.5 | 14 | – |
-| 15 | Review & Tests (nach jedem Push) | DeepSeek v4.1 Flash · OpenCode | laufend | – | alles |
-| 16 | Deploy, PWA-Präsentationsmodus, Recht | Hydrogen · Antigravity | M6 | 14 | 14b, 17 |
-| 17 | Abschluss-QA auf Geräten | Neon · Antigravity | M6 | 14, 14b, 16 | – |
+| 07b | High-Tier `env_high.glb` in `scene.json` aktivieren | Hydrogen · Antigravity | M2-Sync ✅ | 07 ✅ | 06, 08–10 |
+| 07c | Historischer Jerusalem-Realismus (1. Jh., Aliyah `DEC-017`/`018`, `M2-vor-dem-fest`, Vegetation & Tiere) | Carbon · Antigravity + Blender-MCP | M2-Hist ✅ | 07 ✅ | 06, 08–13 |
+| 08 | Hauptfiguren (100 % Open-Source Master-Pipeline `DEC-014`) | Carbon · Antigravity + Blender-MCP | M3 ✅ | 04, M0.5, DEC-014 | 06, 07b, 11–13 |
+| 09 | Alle weiteren 8 realistischen Personen (LOD0/1/2, `scene.json`, WebGPU-Gate) | Carbon · Antigravity + Blender-MCP | M3 ✅ *(Commit `58d413a`)* | 08 ✅ | 11–13 |
+| 10 | Mocap-Retargeting & finale Charakter-Animationen (`12/12` `mocap_src/`) | Carbon · Antigravity + Blender-MCP | M3 🟡 *(13/13 `master_clips.glb` ✅ · Rokoko-FBX opt.)* | 05 ✅, 08 ✅, 09 ✅ | 06b |
+| 11 | Engine-Refactor, Rendering, Steuerung | Neon · AI Studio | M4 ✅ *(inkl. `WindowObservation`)* | 01 ✅ | 02b, 05–10 |
+| 12 | Dialoge, Audio-Mix, NPC-Verhalten | Neon · AI Studio | M4 ✅ | 11 ✅, 03 ✅ | 07–10 |
+| 13 | Aufnahme, Editor, Archiv, Teilen | Neon · AI Studio | M4 🟡 *(Live-Pipeline ✅ · Offline-HQ → `13b`)* | 11 ✅ | 07–10, 12 |
+| 13b | Offline-Ultra-HQ-Export (WebCodecs + Mediabunny) *(optional / nach Demo-Abnahme)* | Neon · AI Studio / Antigravity | M4-Opt ⏸️ | 13 ✅, 14 ✅ | 16 |
+| 14 | Integration, Demo-Clip (`demo_timeline.json`) & Demo-MP4 | Neon · Antigravity | M5 ✅ *(Gate M5 bestanden, `DEC-019`)* | 08 ✅, 09 ✅, 11–13 ✅ | – |
+| **14b** | **Gameplay-Video-Audit & Regie-Polish** | **Neon · AI Studio / Antigravity** | **M5.5 🔜** | **14 ✅** | – |
+| **15** | **Review & Tests (Commits seit `2026-12-14`)** | **DeepSeek v4.1 Flash · OpenCode** | **laufend 🔜** | **14 ✅** | alles |
+| **16** | **Deploy, PWA-Präsentationsmodus & Recht** | **Hydrogen · Antigravity** | **M6 🔜** | **14 ✅, 06b** | 15, 17 |
+| **17** | **Abschluss-QA auf echten Geräten** | **Neon · Antigravity** | **M6 🔜** | **14 ✅, 16** | – |
 
 ---
 
-## 01 · Fundament & Repo-Umbau — Neon · Antigravity
+## 01 · Fundament & Repo-Umbau — Neon · Antigravity *(✅ Abgeschlossen)*
 
 ```text
 Du arbeitest am Projekt ostern-live.de (Repo: g:\0_Claude\261127_Oster-App-Vorstellung).
@@ -61,7 +67,7 @@ Aufgaben:
 Abschlussbericht: neue Struktur (Baum), installierte Tools mit Versionen, offene Lizenzfragen aus der Inventur, nächste Schritte.
 ```
 
-## 02 · Look-Spike — Carbon · Antigravity + Blender-MCP
+## 02 · Look-Spike — Carbon · Antigravity + Blender-MCP *(✅ Abgeschlossen)*
 
 ```text
 Du bist 3D-Artist für ostern-live.de. Lies zuerst docs/PROJEKT_BIBEL.md (verbindlich) und sieh dir Konzeptbild.jpg genau an.
@@ -83,7 +89,7 @@ Umfang des Spikes (in neuer Datei blender/hof-am-brunnen_master.blend, Collectio
 Abschlussbericht: Vergleichsbilder, was bereits Konzeptbild-Niveau hat, was nicht, und eine ehrliche Einschätzung, ob MPFB2 für Nahaufnahmen reicht (inkl. Vorschlag für Plan B).
 ```
 
-## 02b · M0.5 Korrektur-Spike (Look-Parität, Master-Figur & echtes WebGPU) — Carbon · Antigravity + Blender-MCP
+## 02b · M0.5 Korrektur-Spike (Look-Parität, Master-Figur & echtes WebGPU) — Carbon · Antigravity + Blender-MCP *(✅ Abgeschlossen)*
 
 ```text
 Du bist 3D-Artist & Technical Artist für ostern-live.de. Lies zuerst docs/PROJEKT_BIBEL.md (§6, §7, §8), docs/DECISIONS.md (DEC-012, DEC-013), docs/ART_BIBLE.md, docs/gates/M0-lookspike/README.md und sieh dir Konzeptbild.jpg sowie docs/art/refs/characters/npc_messenger_* genau an. git pull --rebase.
@@ -115,7 +121,7 @@ Teil C – Spike-Viewer & echte WebGPU-/Mess-Korrekturen (in tools/spike-viewer/
 Abschlussbericht: Direktvergleiche M0 vs. M0.5 vs. Konzeptbild, Hardware-WebGPU-Nachweis, Budgets und klares Go/No-Go-Urteil für Option A (falls Option A im Close-up < 1,2 m wider Erwarten noch nicht Konzeptbild-Niveau erreicht, explizit den Wechsel auf Fallback Option B / CC4-Abo vor M3 empfehlen).
 ```
 
-## 03 · Drehbuch & Ink-Dialoge — Neon · AI Studio
+## 03 · Drehbuch & Ink-Dialoge — Neon · AI Studio *(✅ Abgeschlossen & freigegeben)*
 
 ```text
 Du bist Autor und Narrative Designer für ostern-live.de. Lies im verbundenen GitHub-Repo docs/PROJEKT_BIBEL.md (§1, §9) und sieh dir Konzeptbild.jpg an. Lies außerdem src/data/dialogues.ts (bisheriger Prototyp, nur als Ausgangspunkt).
@@ -141,7 +147,7 @@ Committe alles auf main mit Präfix "content:". Ändere keine Dateien außerhalb
 > [!NOTE]
 > Nach Prompt 03: Drehbuch lesen, ggf. mit Pastor/Theologe prüfen, Varianten wählen, Korrekturen direkt im AI-Studio-Chat geben. **Erst nach Freigabe** Prompt 06 starten.
 
-## 04 · Art-Bible & Referenzbilder — Neon + Nano Banana Pro · AI Studio
+## 04 · Art-Bible & Referenzbilder — Neon + Nano Banana Pro · AI Studio *(✅ Abgeschlossen)*
 
 ```text
 Du bist Art Director für ostern-live.de. Lies im Repo docs/PROJEKT_BIBEL.md (§1, §8) und sieh dir Konzeptbild.jpg an.
@@ -160,7 +166,7 @@ Speichere die Bilder komprimiert (JPG, max. 1600 px, < 800 KB) unter docs/art/re
 Committe mit Präfix "docs:". Ändere nichts in src/ oder public/.
 ```
 
-## 05 · Veo-Referenzvideos für Mocap — du selbst · Gemini-App / Flow
+## 05 · Veo-Referenzvideos für Mocap — du selbst · Gemini-App / Flow *(✅ Abgeschlossen · 12/12 Clips)*
 
 Für jede Bewegung einen einzelnen Clip erzeugen (Veo 3.1, 8 s, 16:9, **ohne** Kamerabewegung; **1 Clip = 1 Datei**). Ablage: `mocap_src/<clipname>.mp4` direkt im Repository (720p-Clips à ~8–10 s sind jeweils nur ~1,7–2,5 MB groß, liegen weit unter dem 25-MB-Git-Limit und außerhalb von `public/`, sodass sie nicht im Web-Build landen).
 
@@ -191,10 +197,10 @@ Static locked-off tripod camera, no camera movement, no cuts. Full body of a sin
 > [!TIP]
 > Pro Clip 2–3 Varianten erzeugen und den mit den saubersten Füßen/Händen behalten. Clips mit Schnitt oder Kamerafahrt verwerfen. Falls zwei Aktionen in einem langen Veo-Take landen, immer vorab frame-genau am Ruhepunkt in Einzeldateien (`1 Clip = 1 Datei`) aufteilen (`DEC-015`).
 
-## 06 · Stimmen & Lippensync-Pipeline (Gemini TTS · Google AI Pro) — Hydrogen · Antigravity
+## 06 · Stimmen & Lippensync-Pipeline (Gemini TTS · Google AI Pro) — Hydrogen · Antigravity *(Voices & Lipsync ✅ · Ambient → `06b`)*
 
 > [!NOTE]
-> **Status:** Drehbuch (`content/scenes/hof-am-brunnen/drehbuch.md`, `dialog.ink`, `regie_tts.json` + Anmerkungen in `docs/reviews/drehbuch_pruefliste.md`) ist **freigegeben (Variante A, 2026-12-14)**. Stimmen werden **ausschließlich über Google Gemini TTS (Google-AI-Pro-Abo / Google AI Studio, 0 € Zusatzkosten – kein ElevenLabs)** erstellt.
+> **Status (27.12.2026):** **42/42** Gemini-TTS-Stimmen (`audio/voices/*.mp3`), **42/42** Rhubarb-Lippensync-Dateien (`*.lipsync.json`), `voices_manifest.json` und `dialog.json` sind vollständig generiert und in `scene.json` verdrahtet (Commit `5dc330f`). **Offen ist ausschließlich der Ambient- & Foley-Teil (`0/9` Dateien in `pipeline/in/ambient/`) → dafür unten direkt Prompt `06b` ausführen!**
 
 ```text
 Projekt ostern-live.de (g:\0_Claude\261127_Oster-App-Vorstellung). Lies docs/PROJEKT_BIBEL.md (§5, §9), docs/reviews/drehbuch_pruefliste.md (inkl. aller Anmerkungen), pipeline/TOOLS.md sowie den Projekt-Skill .agents/skills/ostern-live-pipeline-guard/SKILL.md. git pull --rebase (falls lokale Änderungen in drehbuch_pruefliste.md blockieren, nur diese Datei sauber stashen/poppen, niemals verwerfen).
@@ -218,7 +224,32 @@ Der Gemini-API-Key aus dem Google-AI-Pro-/AI-Studio-Konto liegt in .env als GEMI
 Bericht: Tabelle aller Zeilen (id, Sprecher, Dauer), Casting-Dateien zum Anhören, offene Ambient-Downloads.
 ```
 
-## 07 · Umgebung komplett — Carbon · Antigravity + Blender-MCP
+## 06b · Ambient-Loops & Foley abschließen (CC0 / Sonniss) — Hydrogen · Antigravity
+
+> [!IMPORTANT]
+> **Warum dieser Schritt für die Demo-Szene dringend ist:** Seit die 42 neuen Stimmen unter `audio/voices/` liegen (Commit `5dc330f`), greift der alte `legacy/audio/ambient/`-Fallback in `soundscape.ts` nicht mehr — aktuell laufen alle 5 Ambient- & Schritt-Loops im Browser ins 404 (kein Hofgemurmel, kein auslaufendes Wasser am Krug, kein Hobeln, keine Schritte). Außerdem wurden Hühner gemäß `DEC-016` historisch entfernt und durch Tauben, Sperlinge, Esel & Ziege ersetzt.
+> **Vorbedingung durch Projektleiter:** Rohdateien (CC0 von Freesound oder Sonniss GDC Bundle) nach `pipeline/in/ambient/` herunterladen (siehe `pipeline/AMBIENT_SOURCING.md`).
+
+```text
+Projekt ostern-live.de (g:\0_Claude\261127_Oster-App-Vorstellung). Lies docs/PROJEKT_BIBEL.md (§5, §9), docs/DECISIONS.md (DEC-016, DEC-017), pipeline/AMBIENT_SOURCING.md, pipeline/process_ambient.mjs, public/scenes/hof-am-brunnen/scene.json sowie den Projekt-Skill .agents/skills/ostern-live-pipeline-guard/SKILL.md. git pull --rebase.
+
+Ziel: Authentische, 100 % lizenzfreie CC0-/Sonniss-Ambient- & Foley-Loops für den historischen 1.-Jh.-Jerusalem-Hof (ohne Hühner!) in public/scenes/hof-am-brunnen/audio/ambient/ fertigstellen und sauber in scene.json verdrahten.
+
+1. Prüfe `pipeline/in/ambient/` auf vorhandene Rohdateien. Aktualisiere `pipeline/AMBIENT_SOURCING.md` und `pipeline/process_ambient.mjs` an den historischen Stand (`DEC-016`/`DEC-017`):
+   - Ersetze `chickens.*` / `chickens_loop` (Hühner wurden gemäß Mischna Bava Kamma 7,7 entfernt) durch historisch passende Jerusalemer Frühlingstiere (`doves_sparrows.*` — Taubengurren & April-Sperlinge, plus dezent `goat.*` / optional `donkey.*` an `AUDIO_ChickensGoat`).
+   - Passe `footstep_earth.*` an trockenen Kalk-Estrich (*Gir*) / Steinboden im Obergemach (`DEC-017`) an (trockene Sandalen-Schritte).
+   - Prüfe für fehlende Dateien ohne Login-Wall (z. B. direkt erreichbare CC0-/Sonniss-Quellen); Logins (Freesound) NIEMALS umgehen — falls Rohdateien noch fehlen, klare Rest-Checkliste ausgeben und bis dahin die bereits vorhandenen Dateien verarbeiten.
+2. Verarbeite alle vorhandenen Rohdateien über `node pipeline/process_ambient.mjs hof-am-brunnen`:
+   - Nahtlose Crossfade-Loops, Zwei-Pass-EBU-R128 auf `-24 LUFS`, Mono für räumliche `AUDIO_*`-Quellen (`AUDIO_WaterSpill`, `AUDIO_Well`, `AUDIO_Carpenter`, `AUDIO_ChickensGoat`, `AUDIO_GrainCorner`), Stereo für globales Hofgemurmel (`AUDIO_CourtyardAmbience`), One-Shot für `footstep_earth`.
+   - Export OGG + MP3 nach `public/scenes/hof-am-brunnen/audio/ambient/` + `ambient_manifest.json` (`water_spill_loop` zwingend mit `preserveInZoneFocus: true`!).
+3. Verdrahte `"ambient": "audio/ambient/ambient_manifest.json"` in `public/scenes/hof-am-brunnen/scene.json` und synchronisiere die `zones[].ambient`-IDs (keine veralteten `chickens_goat_loop`-Verweise mehr, falls ersetzt).
+4. Verifikation: `node pipeline/validate_scene.mjs --strict` (0 Warnungen), `docs/CREDITS.md` mit exaktem Urheber, URL & CC0-/Sonniss-Lizenz je Datei aktualisieren, 25-MB-Dezimal-Guard (`GUARD_ISSUES=0`).
+5. Commit ausschließlich deiner Dateien (`audio:`, `pipeline/`, `public/scenes/hof-am-brunnen/audio/ambient/`, `scene.json`, `docs/CREDITS.md`) und push.
+
+Bericht: Tabelle aller fertigen Loops (Datei, Dauer, LUFS, Größe, GLB-Anchor), ggf. noch fehlende manuelle Downloads.
+```
+
+## 07 · Umgebung komplett — Carbon · Antigravity + Blender-MCP *(✅ Abgeschlossen)*
 
 ```text
 Du bist 3D-Environment-Artist für ostern-live.de. Lies docs/PROJEKT_BIBEL.md (§6, §7), docs/DECISIONS.md (DEC-013), docs/ART_BIBLE.md, docs/gates/M0.5-korrekturspike/ (freigegebener Look) sowie die Projekt-Skills .agents/skills/ostern-live-pipeline-guard/SKILL.md, .agents/skills/blender-gltf-webgpu-pipeline/SKILL.md und .agents/skills/visual-3d-gate-audit/SKILL.md. Sieh dir Konzeptbild.jpg genau an. git pull --rebase.
@@ -237,7 +268,7 @@ Arbeite in blender/hof-am-brunnen_master.blend weiter (der M0.5-Korrektur-Spike 
 Bericht mit Vergleichsbildern, Budgets, Liste aller Fremd-Assets.
 ```
 
-## 07b · High-Tier `env_high.glb` in `scene.json` aktivieren — Hydrogen · Antigravity
+## 07b · High-Tier `env_high.glb` in `scene.json` aktivieren — Hydrogen · Antigravity *(✅ Abgeschlossen)*
 
 > [!NOTE]
 > `public/scenes/hof-am-brunnen/env_high.glb` (**21,57 MiB / 22,62 MB** < 25 MB Git-Limit, inkl. 12-Winkel-Audit-Fixes) liegt seit Commit `d52e034` bereits im Repo vor. Dieser Kurz-Prompt schaltet lediglich `scene.json` (und den zugehörigen Test) von der Übergangseinstellung `env_med.glb` wieder auf `env_high.glb` um (sobald Prompt 06 `scene.json` nicht parallel bearbeitet).
@@ -255,7 +286,7 @@ Ziel: Das bereits im Repo liegende High-Tier-GLB (`public/scenes/hof-am-brunnen/
 4. Commit "assets: activate M2 env_high.glb in scene.json" und push.
 ```
 
-## 07c · Historischer Jerusalem-Realismus (1. Jh. n. Chr. / Pessach-Umbau) — Carbon · Antigravity + Blender-MCP
+## 07c · Historischer Jerusalem-Realismus (1. Jh. n. Chr. / Pessach-Umbau) — Carbon · Antigravity + Blender-MCP *(✅ Abgeschlossen inkl. Aliyah `DEC-017`/`DEC-018` & `M2-vor-dem-fest`)*
 
 > [!NOTE]
 > **Bewusste Loslösung vom `Konzeptbild.jpg`:** Dieser Auftrag hebt die 3D-Umgebung (`hof-am-brunnen`) vom generischen 19.-Jh.-Orient-/Bibelfilm-Look des Konzeptbilds auf **archäologisch fundierten Realismus des herodianischen Jerusalem zur Pessach-Zeit (~30/33 n. Chr., April / Nisan)**. Die zuvor identifizierten rein technischen Grafik-/Shader-/Animations-Bugs werden hier bewusst ausgeklammert und separat behandelt.
@@ -334,7 +365,7 @@ Aufgaben (alle 9 Bereiche vollständig umsetzen):
 Abschlussbericht: Checkliste aller 9 historischen Umbauten mit Vorher/Nachher-Screenshots, etwaige bewusst gewählte Kompromisse (z. B. wegen Mocap/Drehbuch), aktualisierte Budgets und Liste neuer Fremd-Assets.
 ```
 
-## 08 · Hauptfiguren (100 % Open-Source Master-Pipeline `DEC-014`) — Carbon · Antigravity + Blender-MCP
+## 08 · Hauptfiguren (100 % Open-Source Master-Pipeline `DEC-014`) — Carbon · Antigravity + Blender-MCP *(✅ Abgeschlossen · Gate M3)*
 
 ```text
 Du bist Character-Artist für ostern-live.de. Lies docs/PROJEKT_BIBEL.md (§5, §6, §8), docs/DECISIONS.md (DEC-012, DEC-014), docs/ART_BIBLE.md (Figurenkarten), die Referenzen in docs/art/refs/characters/, das Ergebnis aus docs/gates/M0.5-korrekturspike/ sowie die Projekt-Skills .agents/skills/ostern-live-pipeline-guard/SKILL.md, .agents/skills/blender-gltf-webgpu-pipeline/SKILL.md und .agents/skills/visual-3d-gate-audit/SKILL.md. git pull --rebase.
@@ -353,7 +384,7 @@ Figuren: NPC_Messenger (finaler Ganzkörper auf Basis M0.5 + TRELLIS.2-Transfer)
 Lizenz-Hygiene: Strikt nur MIT / Apache-2.0 / CC0 / CC-BY (keine NC-Modelle, kein Hunyuan3D, kein CC4/MetaHuman); alle Tools & Quellen in docs/CREDITS.md eintragen. Commit "assets:" + push. Bericht mit Nahaufnahmen neben Referenzblättern und ehrlicher Einschätzung der Restmängel.
 ```
 
-## 09 · Alle weiteren 8 realistischen Personen & Tiere — Carbon · Antigravity + Blender-MCP
+## 09 · Alle weiteren 8 realistischen Personen & Tiere — Carbon · Antigravity + Blender-MCP *(✅ Abgeschlossen · Commit `58d413a`)*
 
 ```text
 Fortsetzung von Prompt 08 (exakt dieselbe 100 % Open-Source Master-Pipeline nach DEC-014 — TRELLIS.2 MIT → Shrinkwrap/Bake auf CC0-Master — und dasselbe einheitliche 56-Bone-Skelett, gleiche Datei blender/characters_master.blend). Lies docs/PROJEKT_BIBEL.md (§6, §8), docs/DECISIONS.md (DEC-012, DEC-014), docs/ART_BIBLE.md (Figurenkarten), die Referenzen in docs/art/refs/characters/ sowie die Projekt-Skills .agents/skills/ostern-live-pipeline-guard/SKILL.md, .agents/skills/blender-gltf-webgpu-pipeline/SKILL.md und .agents/skills/visual-3d-gate-audit/SKILL.md. git pull --rebase.
@@ -370,22 +401,41 @@ WICHTIG: Alle 8 weiteren Personen müssen DENSELBEN realistischen Stil und diese
 Commit "assets:" + push.
 ```
 
-## 10 · Mocap-Retargeting & Animationen — Carbon · Antigravity + Blender-MCP
+## 10 · Mocap-Retargeting & finale Charakter-Animationen — Carbon · Antigravity + Blender-MCP
+
+> [!NOTE]
+> **Stand (27.12.2026):** Alle **12/12** Veo-Referenzvideos liegen bereit unter `mocap_src/*.mp4` (`DEC-015`). Alle **10/10** realistischen Personen mit identischem **56-Bone-Master-Skelett** und **16/16** Bibel-§5-Shapekeys (LOD0/1/2) liegen fertig in `blender/characters_master.blend` und `public/scenes/hof-am-brunnen/chars/` bzw. `public/shared/characters/` (`docs/gates/M3/README.md`).
+> Aktuell enthält jedes Figuren-GLB nur **1** kurzen Basis-/Testclip (`1,00 s` bzw. `3,75 s`), und `mocap_fbx/` existiert noch nicht. Die **8 Tier-Animationen** (`Goat_Idle`, `Donkey_Idle`, Tauben, Sperlinge, Hardun) sind bereits separat in `env_*.glb` fertig — diese **nicht** anfassen!
 
 ```text
-Du bist Animator für ostern-live.de. Lies docs/PROJEKT_BIBEL.md (§5, §8), docs/DECISIONS.md (DEC-012, DEC-014, DEC-015) sowie die Projekt-Skills .agents/skills/ostern-live-pipeline-guard/SKILL.md, .agents/skills/blender-gltf-webgpu-pipeline/SKILL.md und .agents/skills/visual-3d-gate-audit/SKILL.md. git pull --rebase.
-Quelle: Veo-Referenzvideos direkt im Repo unter mocap_src/<clipname>.mp4 (1 Clip = 1 Datei gemäß DEC-015). Ziel: natürliche, NICHT steife Bewegungen auf dem einheitlichen Master-Skelett aus Gate M0.5/M3 (für alle 10 Personen identisch).
+Du bist Animator für ostern-live.de (Repo: g:\0_Claude\261127_Oster-App-Vorstellung). Lies docs/PROJEKT_BIBEL.md (§5, §6, §8), docs/DECISIONS.md (DEC-012, DEC-014, DEC-015, DEC-017), docs/gates/M3/README.md (inkl. §6 Restmängel!), content/scenes/hof-am-brunnen/dialog.ink sowie die Projekt-Skills .agents/skills/ostern-live-pipeline-guard/SKILL.md, .agents/skills/blender-gltf-webgpu-pipeline/SKILL.md und .agents/skills/visual-3d-gate-audit/SKILL.md. git pull --rebase.
+Quelle: alle 12/12 Veo-Referenzvideos direkt im Repo unter mocap_src/<clipname>.mp4 (1 Clip = 1 Datei gemäß DEC-015).
+Ziel: Natürliche, NICHT steife Vollkörper-Animationen aus Video-Mocap auf dem einheitlichen 56-Bone-Master-Skelett aus blender/characters_master.blend für alle 10 Personen (alle 16/16 Rhubarb/ARKit-Shapekeys bleiben 100 % unangetastet!). Umgebung (`ENV_*`) und bestehende Tier-Animationen (`ANIMAL_*`) NICHT verändern.
 
-1. Video-Mocap: Bevorzugt Rokoko Vision (Free, Web – der Projektleiter lädt die Videos dort hoch und legt die FBX nach mocap_fbx/; gib ihm eine genaue Schritt-für-Schritt-Anleitung, falls die FBX noch fehlen). Fallback lokal: GVHMR (Installation auf G:, CUDA, GTX 1070 8 GB) – nur nach Rückfrage installieren.
-2. Retargeting in Blender auf das einheitliche Master-Skelett aus blender/characters_master.blend (Rokoko-Blender-Addon oder eigenes Bone-Mapping-Skript auf die tatsächlichen Master-Bone-Namen). Cleanup: Fußgleiten entfernen (Foot-Locking), Jitter glätten, Finger aus passenden Mixamo-Handposen ergänzen, Root-Motion für Gehzyklen extrahieren.
-3. Loops nahtlos machen. Clip-Namen exakt nach Bibel §5. Zusätzlich Mixamo-Ergänzungen (Idle-Varianten, Gehen) – Mixamo-Download erfordert Login: Liste dem Projektleiter die genauen Animationsnamen auf, nichts umgehen.
-4. Hauptfiguren: Messenger_Talk_Urgent_01/02, Messenger_Turn_To_Camera, Listener_Frozen_Breath, Listener_Look_Pitcher. Kopf/Augen-Bones NICHT fest animieren, wo zur Laufzeit Look-At greift (in den Clip-Metadaten dokumentieren).
-5. Animationen in die Figuren-GLBs exportieren (oder als geteilte Animations-GLB für das gemeinsame Master-Skelett – entscheide nach Dateigröße und dokumentiere in docs/DECISIONS.md).
-6. Gate: pro Held ein 10-s-Eevee-Clip (Animation + Lippensync einer Zeile), plus Kontaktbogen aller Loops, docs/gates/M3/.
-Commit "assets:" + push.
+1. Video-Mocap-Extraktion (`mocap_src/*.mp4` → FBX):
+   - Prüfe zuerst, ob `mocap_fbx/` bereits FBX-Dateien enthält.
+   - Falls `mocap_fbx/` noch leer/nicht vorhanden ist: **Bevorzugt Rokoko Vision (Free, Web)** — gib dem Projektleiter eine präzise, kurze Schritt-für-Schritt-Anleitung (Upload der 12 Clips aus `mocap_src/`, Export-Einstellungen, Ablage unter `mocap_fbx/<clipname>.fbx` außerhalb von Git) ODER kläre kurz ab, ob stattdessen lokales **GVHMR** auf Laufwerk `G:` (CUDA, GTX 1070 8 GB, Temp auf `G:\tmp\`) genutzt werden soll.
+2. Retargeting auf das 56-Bone-Master-Skelett (`blender/characters_master.blend`):
+   - Sauberes Bone-Mapping auf exakt die 56 Master-Bones aus M3 (`NPC_Messenger` bis `NPC_Passerby_3`).
+   - Cleanup: Fußgleiten konsequent entfernen (Foot-Locking, Füße bleiben bei `Z <= 0` geerdet), Hochfrequenz-Jitter glätten, natürliche Finger-/Handposen (entspannte/sprechende Hände, Griff an Krug/Seil/Werkzeug — ggf. ergänzende Mixamo-Handposen auflisten, niemals Login umgehen), In-Place-Root-Motion sauber für Gehzyklen (`Passerby_Walk`, `Passerby_Walk_Basket`, `Messenger_Rush_In`).
+   - **M3-Restmangel beheben (`docs/gates/M3/README.md` §6.1):** Bei `Grain_Sort_Loop` (`NPC_Grain`) den Kniebeugewinkel auf `<= 48°` begrenzen (oder einen Korrektur-Key setzen), sodass der lange Rock am vorderen Saum zu 0 % clippt.
+3. Vollständige Clip-Liste (exakt nach Bibel §5, `dialog.ink` & `DEC-017`, alle Loops nahtlos!):
+   - **`NPC_Messenger`:** `Messenger_Talk_Urgent_01`, `Messenger_Talk_Urgent_02`, `Messenger_Turn_To_Camera`, **`Messenger_Rush_In`** (eiliges Hereinlaufen vom Gassenbogen `POI_Messenger_Entrance` zum Trog für den `DEC-017`-Fenster-Auto-Trigger!).
+   - **`NPC_Listener`:** `Listener_Frozen_Breath` (absoluter Stillstand bis auf feines Atmen & minimalen Gewichtsausgleich), `Listener_Look_Pitcher` (ruhiger Blick nach unten zum auslaufenden Krug und wieder hoch).
+   - **`NPC_Well_1..3`:** `Well_Chat_Laugh`, `Well_Draw_Water` (nahtlose 8–10-s-Loops statt bisheriger 1-s-Platzhalter).
+   - **`NPC_Carpenter`:** `Carpenter_Plane_Loop` (passend auf die ~0,80 m Arbeitshöhe des `DEC-016`-Tekton-Arbeitsbocks!), `Carpenter_Look_Up_Skeptical`.
+   - **`NPC_Grain`:** `Grain_Sort_Loop` (clipping-frei).
+   - **`NPC_Passerby_1..3`:** `Passerby_Walk`, `Passerby_Walk_Basket` (für `NPC_Passerby_2` auch in `scene.json` als `defaultClip` nutzbar).
+   - **Look-At-Regel:** Kopf- und Augen-Bones in den Clips dezent/neutral halten, wo zur Laufzeit das Engine-Look-At-Overlay (`src/game/lookAt.ts`) greift; dokumentiere die betroffenen Bones kurz im Gate-Bericht.
+4. Export & Optimierung (alle 28 Charakter-GLBs bzw. geteilte Animations-GLB — entscheide nach Gesamtgröße & `sceneRuntime.ts`-Kompatibilität und dokumentiere bei Architektur-Wahl in `docs/DECISIONS.md`):
+   - **Standardweg (ohne Engine-Umbau sofort kompatibel):** Animationen direkt in die jeweiligen `chars/*.glb` und `public/shared/characters/*.glb` (LOD0, LOD1, LOD2) exportieren und über `pipeline/optimize_assets.mjs` optimieren.
+   - Zwingend im GLB-JSON prüfen: `16/16` Shapekeys (LOD0/LOD1) + `56/56` Bones erhalten, KTX2 (UASTC/ETC1S) + Meshopt aktiv, jede Datei strikt `< 25.000.000` Bytes dezimal, `node pipeline/report_budget.mjs` im Medium-Budget (`<= 45 MB` gesamt, `<= 180 MB` VRAM), `node pipeline/validate_scene.mjs --strict` grün (0 Warnungen).
+5. Visuelles Gate M3-Anim (`docs/gates/M3/`):
+   - Pro Held (`NPC_Messenger` & `NPC_Listener`) ein 10-s-Eevee-Video-Clip (echte Mocap-Animation + Rhubarb-Lippensync + Gemini-TTS-Audio, H.264 `< 25 MB`, `-crf 23 -maxrate 2500k`) sowie ein Kontaktbogen aller 12+ Loops (inkl. Extremposen- & Fuß-Erdungs-Check) und ein Hardware-WebGPU-Lauf im `tools/spike-viewer` (`isFallbackAdapter: false`, `0` Errors). Alle Boards & Videos vor Commit visuell prüfen!
+6. Commit ("assets:") ausschließlich deiner Dateien (keine `.blend`, keine `mocap_fbx/`, keine Änderungen in `src/**`) + push.
 ```
 
-## 11 · Engine-Refactor, Rendering & Steuerung — Neon · AI Studio
+## 11 · Engine-Refactor, Rendering & Steuerung — Neon · AI Studio *(✅ Abgeschlossen)*
 
 ```text
 Du bist Lead-Engine-Developer für ostern-live.de. Lies im Repo zuerst docs/PROJEKT_BIBEL.md vollständig (verbindlich), docs/DECISIONS.md (insb. DEC-012, DEC-013), die Projekt-Skills .agents/skills/ostern-live-pipeline-guard/SKILL.md und .agents/skills/ostern-live-engine-and-review/SKILL.md sowie den bestehenden Code in src/ (main.ts ist ein 950-Zeilen-Monolith). Arbeite NUR in src/, index.html, package.json, vite.config.ts, tests/. Assets kommen von anderen Agenten; nutze bis dahin public/scenes/hof-am-brunnen/env_greybox.glb bzw. spike/ oder legacy/.
@@ -406,7 +456,7 @@ Ziel: produktionsreife, modulare Engine, auf der später weitere Szenen laufen.
 Committe in kleinen Schritten mit Präfix "engine:" / "ui:" auf main. Am Ende: kurze Architektur-Doku docs/ARCHITECTURE.md (Module, Datenfluss, wie man eine neue Szene hinzufügt).
 ```
 
-## 12 · Dialoge, Audio-Mix & NPC-Verhalten — Neon · AI Studio
+## 12 · Dialoge, Audio-Mix & NPC-Verhalten — Neon · AI Studio *(✅ Abgeschlossen · Integrations-Reste → `14`)*
 
 ```text
 Fortsetzung der Engine-Arbeit für ostern-live.de. Lies docs/PROJEKT_BIBEL.md (§9, §11), docs/ARCHITECTURE.md, content/scenes/hof-am-brunnen/drehbuch.md sowie den Projekt-Skill .agents/skills/ostern-live-engine-and-review/SKILL.md. Arbeite nur in src/ und tests/.
@@ -421,7 +471,10 @@ Fortsetzung der Engine-Arbeit für ostern-live.de. Lies docs/PROJEKT_BIBEL.md (�
 Commits "engine:"/"ui:" auf main.
 ```
 
-## 13 · Aufnahme, HQ-Export, Editor, Archiv, Teilen — Neon · AI Studio
+## 13 · Aufnahme, Editor, Archiv, Teilen — Neon · AI Studio *(🟡 Live-Pipeline ✅ · Offline-Ultra-HQ → `13b`)*
+
+> [!NOTE]
+> **Status (27.12.2026):** Die komplette Live-Story-Pipeline (`src/media/storyRecorder.ts`, `videoBurnIn.ts`, `storyStore.ts`, `StoryEditorModal.tsx`, `StoryArchiveModal.tsx`) mit 720×1280-Aufnahme, Poster-Thumbnail, Text/Stickern/Trimmer/Burn-In, IndexedDB-Archiv und WhatsApp-Share/Download ist bereits implementiert. **Für die Fertigstellung der ersten Demo-App reicht dieser Stand aus.** Der aufwendige Offline-Ultra-HQ-Export (WebCodecs + Mediabunny + `OfflineAudioContext`) ist sauber nach **`13b`** ausgelagert und kann nach Abnahme der Demo-Szene nachgezogen werden.
 
 ```text
 Fortsetzung für ostern-live.de. Lies docs/PROJEKT_BIBEL.md (§10), docs/ARCHITECTURE.md, den Projekt-Skill .agents/skills/ostern-live-engine-and-review/SKILL.md und den bestehenden Code in src/recorder, src/editor, src/archive, src/storage (migrieren nach src/media). Arbeite nur in src/ und tests/.
@@ -434,72 +487,126 @@ Fortsetzung für ostern-live.de. Lies docs/PROJEKT_BIBEL.md (§10), docs/ARCHITE
 Commits "media:"/"ui:" auf main.
 ```
 
-## 14 · Integration, Demo-Clip & MP4 — Neon · Antigravity
+## 13b · Offline-Ultra-HQ-Export & Editor-Feinschliff *(Optional / nach Fertigstellung der Demo-Szene)* — Neon · AI Studio / Antigravity
+
+> [!NOTE]
+> Dieser Prompt ergänzt die in `13` noch offenen Punkte (Offline-Ultra-HQ-Rendering via WebCodecs + Mediabunny, vollständiges Ereignis-Replay, Touch-Pinch/Rotate im Editor, Speicheranzeige im Archiv). Er blockiert **nicht** die Fertigstellung der Demo-App (`14` → `14b` → `16` → `17`).
 
 ```text
-Projekt ostern-live.de (g:\0_Claude\261127_Oster-App-Vorstellung). Lies docs/PROJEKT_BIBEL.md, docs/ARCHITECTURE.md, content/scenes/hof-am-brunnen/demo_timeline.md, docs/reviews/review_2026-12-14.md sowie die Projekt-Skills .agents/skills/ostern-live-pipeline-guard/SKILL.md, .agents/skills/ostern-live-engine-and-review/SKILL.md und .agents/skills/visual-3d-gate-audit/SKILL.md. git pull --rebase. Meilenstein M5.
-1. Integration & Review-Blocker: Prüfe zuerst offene Blocker aus docs/reviews/review_2026-12-14.md (insb. H1 Shared-GLB-Mounting, H3 `node:test`-Dateien in `src/`, H4 MP4 < 25 MB, H5 Ambient-Fallback, H6 `BrandCinemaPlayer` `vid.load()`). Verdrahte dann alle finalen Assets (env_*, chars/*, Animationen, Voices, Lipsync, Ambient, dialog.json) in scene.json, `node pipeline/validate_scene.mjs --strict` grün, alle Tiers laden. Fehlende/abweichende Node- oder Clip-Namen als Liste an den zuständigen Bereich melden (docs/reviews/integration_M5.md) statt Assets eigenmächtig umzubauen.
-2. Demo-Choreografie: public/scenes/hof-am-brunnen/demo_timeline.json (Kamera-Keyframes über CAM_*/POI_*, Ereignisse: Dialogzeilen, Sticker, Endtafel). Der In-App-Demo-Clip läuft live in der Engine (Startoverlay + Beispiel-Story im Archiv). Endbildschirm: "Nochmal ansehen", "Als WhatsApp-Status herunterladen", "Jetzt selbst spielen". Handheld-Bewegung natürlich, kein Kinoschwenk.
-3. MP4-Export über den HQ-Pfad: pipeline/render_demo.mjs startet die App per Playwright (channel "chrome", headed, WebGPU aktiv; Fallback WebGL2), löst den HQ-Export der Demo-Timeline aus und speichert exports/ostern-live-demo-9x16.mp4 (1080x1920, 30 fps, H.264 High yuv420p, AAC 48 kHz, -14 LUFS integriert, faststart). Kopie (720x1280, kleinere Bitrate, < 25 MB) nach public/scenes/hof-am-brunnen/demo/ostern-live-demo-9x16.mp4 für die Beispiel-Story legen und `demo.video` in `scene.json` vom Übergangs-Vorschauclip (`legacy/demo/ostern-live-demo-9x16.mp4`) auf `demo/ostern-live-demo-9x16.mp4` umstellen.
-4. Prüfen: ffprobe (Codec, Auflösung, Dauer 22 s ±0,3, fps), Audio-Video-Sync an 3 Stellen (Lippen vs. Ton), 6 Kontaktbilder nach docs/gates/M5/. Zusätzlich **Low-FPS / CPU-Throttle-Sync-Prüfung** des Live-In-App-Demo-Clips (4× CPU-Throttling oder Software-WebGL): Der Live-Demo-Clip muss in realen `22 s ± 0,5 s` durchlaufen (kein Zeitlupen-Drift durch Frame-Clamping) und synchron zu den Stimmen bleiben.
-5. Playwright-Verifikation 390x844 und 1280x720: Startoverlay, Gehen per Tippen, Dialog mit Botin + Mann + Brunnenfrau + Handwerker (alle Charisma-Antworten), Aufnahme → Editor → Archiv → HQ-Export. Screenshots + Performance-Trace (FPS, Draw Calls) je Tier nach docs/gates/M5/.
-Commit "pipeline:"/"content:" + push. Bericht mit Kontaktbildern, Messwerten, offenen Mängeln (priorisiert).
+Fortsetzung für ostern-live.de (nach M5-Integration). Lies docs/PROJEKT_BIBEL.md (§6, §10), docs/ARCHITECTURE.md, src/media/storyRecorder.ts, src/media/videoBurnIn.ts, src/media/storyStore.ts, src/ui/components/StoryEditorModal.tsx, src/ui/components/StoryArchiveModal.tsx sowie .agents/skills/ostern-live-engine-and-review/SKILL.md. Arbeite nur in src/, package.json und tests/.
+
+1. Vollständiges deterministisches Replay-Protokoll (`storyRecorder.ts`): Erweitere `RawRecordingResult` neben Kamera-Posen + RNG-Seed um Dialog-/Audio-Ereignisse, NPC-Zustände/Clips, Zoomstufe und Editor-Overlays; speichere das kompakte Replay-Protokoll gemeinsam mit dem Video in IndexedDB (`storyStore.ts`).
+2. Offline-Ultra-HQ-Export (`src/media/hqExporter.ts`):
+   - Installiere `mediabunny` (oder kompatiblen MP4-Muxer) und nutze `EngineClock` im `fixed-step`-Modus (1/30 s), um die Szene im Ultra-Preset (1080×1920, 30 FPS, LOD0 + 2K-Texturen, weiche Schatten, skalierbare Subframes) Frame-für-Frame ohne RAM-Peak neu zu rendern.
+   - Ton per `OfflineAudioContext` aus den aufgezeichneten Ereignissen neu mischen, Video via WebCodecs `VideoEncoder` (H.264 High) + Audio via `AudioEncoder` (AAC, Fallback Opus/WebM) muxen; gleiche Overlay-/Untertitel-Burn-In-Funktion wie im Live-Export nutzen.
+   - Fortschrittsbalken + Restzeit + Abbrechen-Button; saubere Feature-Detection mit Fallback (wenn WebCodecs fehlt, HQ = Live-Clip mit eingebrannten Overlays).
+3. Archiv- & Editor-Feinschliff:
+   - In `StoryArchiveModal.tsx`: Button „HQ-Version erstellen“ pro User-Story sowie lokale Speicherverbrauch-Anzeige (`navigator.storage.estimate()`).
+   - In `StoryEditorModal.tsx`: Touch-Pinch zum Skalieren/Drehen von Text/Stickern ergänzen.
+4. Tests: Vitest für Replay-Serialisierung & 2×-Offline-Determinismus + Playwright-E2E-Test (`tests/e2e/story_flow.spec.ts`: Aufnahme → Editor → Speichern → Archiv). `npm run lint`, `npm run test`, `npm run build` grün.
+Commits "media:"/"ui:" + push.
 ```
 
-## 14b · Gameplay-Video-Audit & Regie-Polish — Neon · AI Studio / Antigravity
+## 14 · Integration, Demo-Clip & Demo-MP4 (M5 — Ziel: Demo-Szene spielfertig!) — Neon · Antigravity
+
+> [!IMPORTANT]
+> **Stand & aktuelle Blocker (27.12.2026):** Die alten Review-Funde aus `review_2026-12-14.md` (H1–H6, M1–M8, N1–N4) sind bereits behoben. Durch die anschließenden M2-/M3-/Audio-Meilensteine gibt es jedoch **5 konkrete, verifizierte Integrations-Blocker**, die dieser Prompt geschlossen behebt, damit die Demo-Szene komplett rund läuft:
+> 1. **Testsuite aktuell rot (`2 failed / 29 passed`):** `@google/genai` fehlt in `node_modules` (`tests/studioAndPitchVideo.test.ts`), und `src/data/dialogues.ts` + `src/game/demoDirector.ts` referenzieren noch veraltete Legacy-Voice-IDs (`trough_overhear_1`, `demo_well_bg`, …) statt der 42 neuen Gemini-TTS-Stimmen (`tests/contentReferences.test.ts`).
+> 2. **Ambient-404 im Live-Betrieb:** `resolveAmbientAssetPrefix()` (`src/game/soundscape.ts:76-81`) liefert `'audio/ambient/'` statt Legacy-Fallback, solange `audio/ambient/ambient_manifest.json` (`06b`) fehlt — alle 5 Ambient-/Schritt-Loops laufen sonst ins 404.
+> 3. **`DemoDirector` komplett auf Legacy-Stand:** `src/game/demoDirector.ts` nutzt alte Hof-Koordinaten, fehlende `demo_*`-Voice-IDs (Demo-Clip ist aktuell stumm!) und veraltete Untertitel („Drei Schekel“); `public/scenes/hof-am-brunnen/demo_timeline.json` und `pipeline/render_demo.mjs` fehlen noch (`scripts/render_demo_clip.mjs` ist veraltet).
+> 4. **`DEC-017` Obergemach-Feinschliff:** `appController.ts:771` spielt beim Hereineilen der Botin `'Talk_Urgent'` statt eines Lauf-/Geh-Clips ab; `DemoEndOverlay.tsx` sagt noch „Selbst im Hof erkunden“ statt Obergemach; `RootApp.tsx` blendet oben rechts noch den „Projektfilm“-Button über dem Sucher ein.
+> 5. **Vorbedingung:** Etwaige uncommittete lokale Änderungen aus `M2-Vegetation` & `M2-Tiere` müssen vorher sauber committed sein; zudem sollte vor dem finalen MP4-Render mit dem Projektleiter geklärt sein, ob (a) der 22-s-Demo-Clip am Aliyah-Fenster startet oder als direkter Hof-One-Take über `CAM_Demo_*` fährt und (b) die Texte in `StartOverlay.tsx` / `dialog.ink` beim Ostermorgen bleiben (gegenüber dem optischen Umbau `M2-vor-dem-fest`).
 
 ```text
-Projekt ostern-live.de, Meilenstein M5.5 (verbindliches visuelles & spielerisches Regie-Gate vor Abschluss-QA Prompt 17). Lies docs/PROJEKT_BIBEL.md (§1, §9, §11), docs/ARCHITECTURE.md, den M5-Bericht in docs/gates/M5/ sowie die Projekt-Skills .agents/skills/ostern-live-pipeline-guard/SKILL.md, .agents/skills/visual-3d-gate-audit/SKILL.md und .agents/skills/ostern-live-engine-and-review/SKILL.md. git pull --rebase.
+Projekt ostern-live.de (g:\0_Claude\261127_Oster-App-Vorstellung). Lies docs/PROJEKT_BIBEL.md, docs/DECISIONS.md (insb. DEC-016, DEC-017, DEC-018), docs/ARCHITECTURE.md, docs/gates/M3/README.md, content/scenes/hof-am-brunnen/demo_timeline.md, public/scenes/hof-am-brunnen/scene.json sowie die Projekt-Skills .agents/skills/ostern-live-pipeline-guard/SKILL.md, .agents/skills/ostern-live-engine-and-review/SKILL.md und .agents/skills/visual-3d-gate-audit/SKILL.md. git pull --rebase. Meilenstein M5 "Demo-Integration & Demo-MP4".
 
-Ziel: Die vollständig integrierte finale Szene nicht nur anhand einzelner Standbilder, sondern über komplette Gameplay-Videos und gezielte Nahaufnahmen wie ein Regisseur prüfen und letzte Übergangs-, Framing- und UI-Fehler beheben.
+1. Blocker & Test-Suite grün machen:
+   - Prüfe `git status` (stelle sicher, dass keine uncommitteten 3D-WIP-Dateien überschrieben werden) und führe ggf. `npm install` aus, damit `@google/genai` in `node_modules` liegt (`tests/studioAndPitchVideo.test.ts` grün).
+   - Aktualisiere `src/data/dialogues.ts` (Fallback-Daten & `INTERACTIVE_NPCS`/`OVERHEAR_ZONES`) vollständig auf die 42 kanonischen Gemini-TTS-Audio-IDs aus `public/scenes/hof-am-brunnen/audio/voices/voices_manifest.json` (`messenger_overhear_01`, `well1_overhear_01`, `messenger_react_01`, usw.) — damit `tests/contentReferences.test.ts` 100 % grün ist.
+   - **Ambient-Absicherung (`src/game/soundscape.ts`):** Falls Prompt `06b` bereits `audio/ambient/ambient_manifest.json` geliefert hat, verifiziere alle Loops (inkl. `water_spill_loop` ungeduckt). Falls `manifest.audio.ambient` noch fehlt, korrigiere `resolveAmbientAssetPrefix()` so, dass bei fehlendem `manifest.audio.ambient` sauber auf `legacy/audio/ambient/` zurückgefallen wird (0× 404 im Browser-Netzwerk-Tab!).
+   - Prüfe `node pipeline/validate_scene.mjs --strict` (0 Warnungen) und alle 10 M3-Figuren + 8 Tier-Loops + neue Mocap-Clips aus Prompt `10` beim Laden aller Tiers (`low`, `medium`, `high`). Fehlende/abweichende Node- oder Clip-Namen in `docs/reviews/integration_M5.md` melden statt 3D-Assets eigenmächtig umzubauen.
 
-1. Systematische Screenshot-Serie (390x844 Mobil-Hochkant UND 1280x720 Breitbild) nach docs/gates/M5.5/:
-   - Start-Overlay (Sichtbarkeit von Hof, Wassertrog und Figuren hinter/über der Karte; gerätespezifische Steuerungshinweise Desktop vs. Touch).
-   - Alle 4 Hauptzonen im Nah- und Halbnahbereich (Wassertrog Botin+Mann+Krug, Brunnenfrauen, Handwerker-Werkbank, Getreide-Ecke) sowie 2x-Zoom-Nahaufnahme vor Botin und Mann (Prüfung auf Gesichts-Realismus, Blickrichtung, kein Ärmel-/Körper-Clipping).
-   - Aktiver Dialog (Chips + Live-Untertitel ohne Überlappung), Einstellungen, Story-Archiv und Story-Editor.
-2. Zwei vollständige Gameplay-Videos per Playwright aufzeichnen und Bild-für-Bild / Sekunde-für-Sekunde auswerten:
-   - Video A (Walkthrough ~45–60 s): Start → Hof-Rundgang durch alle 4 Zonen → Figur ansprechen → 2 Antwort-Runden → Weggehen (Dialog muss höflich schließen, Zonen-Untertitel darf beim Zonenwechsel nicht kleben bleiben) → 8 s Live-Aufnahme (Chips ausgeblendet, Zoom bedienbar) → Editor (kein Schwarzbild-Flash) → Speichern → Archiv.
-   - Video B (Live-Demo-Clip komplett 22 s): Start → Demo-Button → alle 3 Akte (Brunnen/Handwerker, Botin, Mann + auslaufender Krug + Endtafel) in realen 22 s ± 0,5 s, Fortschrittsbalken, Überspringen-Button, sauberer Übergang in den Demo-Endscreen.
+2. `DEC-017` Obergemach-Spielerlebnis & UI-Feinschliff:
+   - In `src/engine/appController.ts`: Nutze beim automatischen Fenster-Trigger (`messenger_arriving`) einen echten Lauf-/Geh-Clip (`Messenger_Rush_In` bzw. `Passerby_Walk` als Fallback) und erst nach Ankunft am Trog `Messenger_Talk_Urgent_01`.
+   - Prüfe Interaktion & Texte für das Obergemach (`DEC-017`): `StartOverlay.tsx`, `DemoEndOverlay.tsx` („Selbst im Hof erkunden“ → passend zum Obergemach/Fensterblick formulieren) und prüfe in `RootApp.tsx`, ob der schwebende „Projektfilm“-Button oben rechts in der Demo-App per Dev-Flag oder diskret im Menü statt über dem Sucher-UI platziert wird.
+   - Miss die Echtzeit-Draw-Calls am Aliyah-Hauptfenster mit allen 10 Figuren in der echten App (Gate M3 meldete im un-gebatchten Spike-Viewer 205–240 bei Totale; prüfe, wie `CharacterLodManager` + Frustum-Culling in der echten Engine abschneiden und optimiere bei Bedarf die LOD-Distanzen für `medium`).
+
+3. Moderne 22-s-Demo-Choreografie (`demo_timeline.json` + `DemoDirector`):
+   - Erstelle `public/scenes/hof-am-brunnen/demo_timeline.json` auf Basis von `content/scenes/hof-am-brunnen/demo_timeline.md` und baue `src/game/demoDirector.ts` vollständig datengetrieben um:
+     - Nutzt echte Szenen-Marker (`CAM_Demo_Start`, `CAM_Demo_Well`, `CAM_Demo_Carpenter`, `CAM_Demo_Trough`, `CAM_Demo_Messenger`, `CAM_Demo_Pitcher`, `CAM_Demo_Listener` — bzw. optionalen Auftakt ab `CAM_Interior_Window_Main`, falls vom Projektleiter gewünscht) sowie `POI_*` aus dem geladenen GLB statt harter Koordinaten.
+     - Spielt die **5 echten Gemini-TTS-Audio-IDs** (`well1_overhear_01`, `carpenter_overhear_01`, `messenger_react_01`, `messenger_overhear_01`, `listener_reply_01`) inkl. echtem Rhubarb-Lippensync (`*.lipsync.json`), korrekten Text-Untertiteln („Zwei Münzen mehr für ein Maß Gerste!“ usw.), Stickern (`08:14 Uhr`, `Jerusalem · Hof am Brunnen`, `Alle machen einfach weiter…`) und der Endtafel („Die Welt dreht sich weiter. Für manche steht sie still. · ostern-live.de“).
+     - Rein `EngineClock`-getrieben (0 `performance.now()`, 0 `Math.random()`), organisches Handheld-Atmen, Endbildschirm mit „Nochmal ansehen“, „Als WhatsApp-Status speichern“, „Selbst erkunden“.
+
+4. Neuer Demo-MP4-Exporter (`pipeline/render_demo.mjs` ersetzt das alte `scripts/render_demo_clip.mjs`):
+   - Startet die App per Playwright (`channel: "chrome"`, Hardware-WebGPU aktiv, Fallback WebGL2) im deterministischen `fixed-step`-Capture-Modus (`?captureDemo=1`), rendert 660 Frames (`22 s × 30 fps`) in `1080×1920` (High/Ultra-Einstellung) mit echtem Rhubarb-Lippensync und mischt die echten 5 Gemini-TTS-Stimmen + aktiven Ambient-Loops via FFmpeg zu:
+     - `exports/ostern-live-demo-9x16.mp4` (`1080×1920`, 30 fps, H.264 High `yuv420p`, AAC 48 kHz, `-14 LUFS`, `+faststart`, nicht in Git).
+     - Kompakte Web-Kopie (`720×1280`, `-preset medium -crf 23 -maxrate 2500k -bufsize 5000k`, strikt `< 25.000.000` Bytes dezimal) unter `public/scenes/hof-am-brunnen/demo/ostern-live-demo-9x16.mp4`.
+   - Aktualisiere `public/scenes/hof-am-brunnen/scene.json` (`demo`), `src/media/storyStore.ts` (`PREINSTALLED_DEMO_STORY.preinstalledUrl`) und `package.json` (`render:demo` → `node pipeline/render_demo.mjs`).
+
+5. Verifikation & Gate M5 (`docs/gates/M5/`):
+   - `ffprobe` (Codec, 1080×1920 / 720×1280, Dauer `22,0 s ± 0,3 s`, 30 fps, Audio-Sync an 3 Stellen prüfen) + 6 Kontaktbilder aus der MP4 nach `docs/gates/M5/`.
+   - **Low-FPS / 4× CPU-Throttle-Sync-Check** des Live-In-App-Demo-Clips: muss in realen `22 s ± 0,5 s` durchlaufen und synchron zu den 5 Stimmen bleiben.
+   - Playwright-Verifikation (`390×844` & `1280×720`, Hardware-WebGPU `isFallbackAdapter: false` + `?renderer=webgl`-Fallback, `0` Console-/Network-404-Errors): Startoverlay, Obergemach-Bewegung, automatischer Fenster-Trigger + Hofszene + Live-Untertitel, 22-s-Live-Demo, Live-Aufnahme → Editor → Speichern → Archiv. Screenshots + Performance-Trace (FPS, Draw Calls, Tris) nach `docs/gates/M5/` (vor Commit alle Bilder visuell prüfen!).
+   - `npm run lint`, `npm run test`, `npm run build`, `node pipeline/validate_scene.mjs --strict` und 25-MB-Dezimal-Guard alle 100 % grün.
+
+Commit (`engine:`, `pipeline:`, `content:`) + push. Bericht mit Kontaktbildern, Messwerten und priorisierten Restpunkten.
+```
+
+## 14b · Gameplay-Video-Audit & Regie-Polish (M5.5) — Neon · AI Studio / Antigravity
+
+```text
+Projekt ostern-live.de, Meilenstein M5.5 (verbindliches visuelles & spielerisches Regie-Gate vor Abschluss-QA Prompt 17). Lies docs/PROJEKT_BIBEL.md (§1, §9, §11), docs/DECISIONS.md (DEC-017, DEC-018), docs/ARCHITECTURE.md, den M5-Bericht in docs/gates/M5/ sowie die Projekt-Skills .agents/skills/ostern-live-pipeline-guard/SKILL.md, .agents/skills/visual-3d-gate-audit/SKILL.md und .agents/skills/ostern-live-engine-and-review/SKILL.md. git pull --rebase.
+
+Ziel: Die vollständig integrierte finale Demo-Szene (`hof-am-brunnen`: 1.-Jh.-Obergemach *Aliyah* + Hof mit 10 animierten M3-Figuren, 8 Tiergruppen & realistischer Vegetation) über echte Gameplay-Videos und Nahaufnahmen wie ein Regisseur prüfen und letzte Übergangs-, Framing-, Audio- und UI-Mängel beheben.
+
+1. Systematische Screenshot-Serie (390×844 Mobil-Hochkant UND 1280×720 Breitbild, Hardware-WebGPU `isFallbackAdapter: false`) nach `docs/gates/M5.5/`:
+   - Start-Overlay über dem Obergemach (Lesbarkeit der Karte, gerätespezifische Steuerungshinweise Desktop vs. Touch, keine verdeckenden Dev-Buttons).
+   - Obergemach-Innenraum (Esstisch, `08:14`-Morgenlicht, Dachleiter, *Keli Even*) + Blick durch das Zwillings-Rundbogenfenster (`POI_Window_Main`) und Westfenster (`POI_Window_West`) auf alle 4 Hofzonen, 10 Figuren, Tiere & 30-n.-Chr.-Tempelberg-Panorama.
+   - `2×`-Zoom-Nahaufnahme vom Fenster auf Wassertrog (`NPC_Messenger` + `NPC_Listener` + `PROP_SpilledPitcher`), Brunnengruppe, Tekton-Werkbank und Getreide-Ecke (Prüfung auf Gesichts-Realismus, Blickrichtung, Fuß-Erdung, kein Ärmel-/Rock-Clipping, keine dunklen Alt-Bodenflecken aus `lm_ground_hero`).
+   - Aktive Live-Untertitel, Einstellungen, Story-Editor (ohne Schwarzbild-Flash) und Story-Archiv (inkl. neuer Demo-MP4).
+2. Zwei vollständige Gameplay-Videos per Playwright aufzeichnen und Sekunde für Sekunde visuell auswerten:
+   - **Video A (Obergemach-Walkthrough ~45–60 s):** Start → Umsehen im Obergemach (Hofgeräusche angenehm gedämpft) → zum Zwillingsbogenfenster gehen (Kollisionsstopp sauber an der Fensterbank, kein Durchclippen in den Hof) → automatischer Fenster-Blick-Trigger (`NPC_Messenger` eilt flüssig zum Trog, `overhear_WaterTrough` + Live-Untertitel + Rhubarb-Lippensync) → Blickschwenk zu Brunnen / Werkbank / Westfenster (akustischer Fokus & Untertitel wechseln sauber ohne Klebenbleiben) → 8 s Live-Aufnahme (Zoom bedienbar, Aufnahme-Ring sauber) → Editor (sofortiges Poster-Thumbnail, Text/Sticker/Trimmer) → Speichern → Archiv.
+   - **Video B (Live-Demo-Clip komplett 22 s):** Start → Demo-Button → alle 3 Akte (Brunnen `well1_overhear_01` → Werkbank `carpenter_overhear_01` → Trog `messenger_react_01` / `messenger_overhear_01` → Krug & Mann `listener_reply_01` + Endtafel) in realen `22 s ± 0,5 s`, Fortschrittsbalken, Überspringen-Button, sauberer Übergang in den Demo-Endscreen.
 3. Defekt-Triage & Polish-Schleife (max. 2 Runden):
-   - Engine-/UI-/Kamera-/Audio-/Timing-Mängel direkt in src/ und tests/ beheben und mit neuem Video + Screenshots gegenprüfen.
-   - Etwaige verbliebene 3D-Asset- oder Animations-Mängel (Rigging, Clipping, Texturen) klar priorisiert in docs/reviews/audit_M5.5.md für Carbon dokumentieren (keine provisorischen Code-Hacks gegen defekte Meshes).
-4. Verifikation: npm run lint, npm run test, npm run build grün; Abschlussbericht mit Vorher/Nachher-Vergleich in docs/gates/M5.5/.
+   - Engine-/UI-/Kamera-/Audio-/Timing-Mängel direkt in `src/` und `tests/` beheben und mit neuem Video + Screenshots gegenprüfen.
+   - Etwaige verbliebene 3D-Asset-, Lightmap- (z. B. alte Bodenflecken in `lm_ground_hero`) oder Mocap-Mängel klar priorisiert in `docs/reviews/audit_M5.5.md` für Carbon dokumentieren (keine provisorischen Code-Hacks gegen defekte Meshes).
+4. Verifikation: `npm run lint`, `npm run test`, `npm run build`, `node pipeline/validate_scene.mjs --strict` grün; alle Video-Clips strikt `< 25.000.000` Bytes dezimal (oder außerhalb Git); Abschlussbericht mit Vorher/Nachher-Vergleich in `docs/gates/M5.5/README.md` (nur relative Links!).
 Commit "polish:"/"docs:" + push.
 ```
 
 ## 15 · Review & Tests (nach jedem größeren Push) — DeepSeek v4.1 Flash · OpenCode
 
 ```text
-Du bist Code-Reviewer und Test-Engineer für ostern-live.de (Repo im aktuellen Ordner). Führe git pull --rebase aus. Lies docs/PROJEKT_BIBEL.md, docs/ARCHITECTURE.md (falls vorhanden) sowie die Projekt-Skills .agents/skills/ostern-live-pipeline-guard/SKILL.md und .agents/skills/ostern-live-engine-and-review/SKILL.md.
-Prüfe alle Commits seit dem letzten Review (Tag "reviewed/<datum>" bzw. die letzten 20 Commits):
-1. Verstöße gegen die Bibel: verbotene Effekte (Bloom, DOF, Vignette, Grading, Nebel), Joystick-Reste, Math.random/performance.now in Spiellogik (bricht HQ-Determinismus), Asset-Pfade außerhalb von scene.json, falsche Node-/Clip-/Audio-Namen, API-Keys oder Secrets im Code, Dateien >= 25.000.000 Bytes dezimal, verirrte `node:test`-Dateien in `src/`.
-2. Codequalität: TypeScript-Fehler, Memory-Leaks (nicht disposed Geometrien/Texturen/AudioNodes, Event-Listener), unbehandelte Promise-Fehler, iOS-Safari-Fallstricke (Audio-Unlock, DeviceOrientation-Permission, MediaRecorder-MIME), Barrierefreiheit (Untertitel, Bewegung reduzieren).
-3. Führe npm run lint, npm run test, npm run build aus.
-4. Schreibe fehlende Vitest-Tests für neue Logik (nur in tests/**), keine Änderungen an src/.
-5. Ergebnis als docs/reviews/review_<YYYY-MM-DD>.md: Tabelle (Datei:Zeile, Schweregrad hoch/mittel/niedrig, Problem, konkreter Fix-Vorschlag). Hohe Funde zuerst.
-Commit nur tests/** und docs/reviews/** mit Präfix "review:", setze den Tag reviewed/<datum>, push.
+Du bist Code-Reviewer und Test-Engineer für ostern-live.de (Repo im aktuellen Ordner). Führe git pull --rebase aus. Lies docs/PROJEKT_BIBEL.md, docs/DECISIONS.md (insb. DEC-016..018), docs/ARCHITECTURE.md sowie die Projekt-Skills .agents/skills/ostern-live-pipeline-guard/SKILL.md und .agents/skills/ostern-live-engine-and-review/SKILL.md.
+Prüfe alle Commits seit dem letzten Review (`reviewed/2026-12-14` bzw. ab Commit `5dc330f` inkl. Aliyah-Innenraum/`WindowObservationDirector`, 42 Voices, M3-Charaktere, M2-Vegetation/Tiere und M5-Integration):
+1. Verstöße gegen die Bibel: verbotene Effekte (Bloom, DOF, Vignette, Grading, Nebel), Joystick-Reste, `Math.random`/`performance.now` in 3D-Spiellogik (bricht Determinismus), Asset-Pfade außerhalb von `scene.json`, falsche Node-/Clip-/Audio-Namen, API-Keys oder Secrets im Code, Dateien `>= 25.000.000` Bytes dezimal, verirrte `node:test`-Dateien in `src/`, fehlende `DECISIONS.md`-/`CREDITS.md`-Einträge.
+2. Codequalität: TypeScript-Fehler, Memory-Leaks (nicht disposed Geometrien/Texturen/AudioNodes, Event-Listener, `WindowObservation`/Animal-Timer), unbehandelte Promise-Fehler, iOS-Safari-Fallstricke (Audio-Unlock, DeviceOrientation-Permission, MediaRecorder-MIME), Barrierefreiheit (Untertitel, Bewegung reduzieren).
+3. Führe `npm run lint`, `npm run test`, `npm run build` und `node pipeline/validate_scene.mjs --strict` aus.
+4. Schreibe fehlende Vitest-Tests für neue Logik (nur in `tests/**` — z. B. `DemoDirector` mit `demo_timeline.json`, `WindowObservationDirector`-Kantenfälle, Tier-Verhaltens-FSMs, Ambient-Fallback), KEINE Änderungen an `src/`.
+5. Ergebnis als `docs/reviews/review_<YYYY-MM-DD>.md`: Tabelle (Datei:Zeile, Schweregrad hoch/mittel/niedrig, Problem, konkreter Fix-Vorschlag). Hohe Funde zuerst.
+Commit nur `tests/**` und `docs/reviews/**` mit Präfix "review:", setze den Tag `reviewed/<YYYY-MM-DD>`, push.
 ```
 
-## 16 · Deploy, PWA-Präsentationsmodus & Recht — Hydrogen · Antigravity
+## 16 · Deploy, PWA-Präsentationsmodus & Recht (M6) — Hydrogen · Antigravity
 
 ```text
-Projekt ostern-live.de. Lies docs/PROJEKT_BIBEL.md (§2 Hosting) sowie die Projekt-Skills .agents/skills/ostern-live-pipeline-guard/SKILL.md und .agents/skills/ostern-live-engine-and-review/SKILL.md (Dev-Studio-Endpunkte `/api/studio/*` strikt über `import.meta.env.DEV` für statisches Cloudflare Pages ausblenden). git pull --rebase. Meilenstein M6.
-1. PWA mit vite-plugin-pwa: Manifest (Name, Icons, standalone, portrait), Service-Worker mit Precache für App-Shell; Szenen-Assets per Runtime-Cache. "Präsentationsmodus" (Einstellungsmenü + URL ?praesentation=1): lädt ALLE Assets der High-Stufe vorab mit Fortschrittsanzeige und meldet "Bereit – funktioniert jetzt offline".
-2. Cloudflare: Anleitung + Skripte für Cloudflare Pages (App) und R2 (große Assets unter assets.ostern-live.de, CORS, Cache-Header immutable mit Hash-Dateinamen). wrangler-Konfiguration ins Repo; Logins/Tokens führt der Projektleiter selbst aus – Schritt-für-Schritt-Anleitung in docs/DEPLOY.md. Cloudflare Web Analytics (cookielos) einbinden.
-3. Recht: Seiten "Impressum", "Datenschutz", "Credits" in der App (Inhalte für Impressum/Datenschutz als Vorlagen mit klar markierten Platzhaltern; Credits automatisch aus docs/CREDITS.md generiert). Hinweis: keine Cookies, Storys bleiben lokal, Gemini-/Veo-Nutzung transparent.
-4. Kleine Landingpage (/) mit Teaser-MP4, "Demo starten" und Kontakt für Unterstützer; die App selbst unter /hof-am-brunnen (Routing so, dass weitere Szenen /<sceneId> bekommen).
-5. Lighthouse-Lauf (mobile) und Bericht in docs/gates/M6/.
+Projekt ostern-live.de. Lies docs/PROJEKT_BIBEL.md (§2 Hosting), docs/ARCHITECTURE.md, src/ui/RootApp.tsx sowie die Projekt-Skills .agents/skills/ostern-live-pipeline-guard/SKILL.md und .agents/skills/ostern-live-engine-and-review/SKILL.md (Dev-Studio-Endpunkte `/api/studio/*` sind bereits über `import.meta.env.DEV` ausgeblendet — gegenprüfen, dass im statischen Build keine `/api/studio`-Aufrufe aktiv sind). git pull --rebase. Meilenstein M6.
+1. PWA mit `vite-plugin-pwa`: Manifest (Name `ostern-live.de`, Icons, `display: standalone`, `orientation: portrait`), Service-Worker mit Precache für App-Shell; Szenen-Assets (`env_*.glb`, `chars/*.glb`, `lightmaps/`, `audio/`) per Runtime-Cache. „Präsentationsmodus“ (Schalter im `SettingsDrawer` + URL `?praesentation=1`): lädt ALLE benötigten Assets der High-Stufe (inkl. Demo-MP4) vorab mit Fortschrittsanzeige in den Cache und meldet „Bereit – funktioniert jetzt offline“.
+2. Cloudflare: Anleitung + Skripte für Cloudflare Pages (App) und R2 (große Assets unter `assets.ostern-live.de`, CORS, Cache-Header `immutable` mit Hash-Dateinamen). `wrangler.toml`/Konfiguration ins Repo; Logins/Tokens führt der Projektleiter selbst aus – klare Schritt-für-Schritt-Anleitung in `docs/DEPLOY.md`. Cloudflare Web Analytics (cookielos) einbinden.
+3. Recht: Seiten/Modals „Impressum“, „Datenschutz“, „Credits“ direkt in der App erreichbar (Impressum/Datenschutz als saubere Vorlagen mit klar markierten Platzhaltern; Credits automatisch aus `docs/CREDITS.md` generiert). Transparenter Hinweis: keine Cookies, Storys bleiben rein lokal in IndexedDB, Einsatz von Gemini TTS / Veo / Open-Source-Assets offen ausgewiesen.
+4. Routing & Landingpage: Sauberes Routing für Demo-Präsentation und spätere Szenen — kleine Landingpage (`/`) mit neuer 22-s-Teaser-MP4, „Demo starten“-Button und Unterstützer-Kontakt; die interaktive App unter `/hof-am-brunnen` (sowie erweiterbar `/<sceneId>`). Dev-only `VideoShowcasePage`/`FilmStudioDrawer` bleibt unter `?view=film` erhalten, stört aber nicht mehr als schwebender Button über dem Sucher.
+5. Lighthouse-Lauf (mobile) und Bericht in `docs/gates/M6/README.md`.
 Commit "pipeline:"/"ui:" + push.
 ```
 
-## 17 · Abschluss-QA auf echten Geräten — Neon · Antigravity
+## 17 · Abschluss-QA auf echten Geräten (M6) — Neon · Antigravity
 
 ```text
-Projekt ostern-live.de, Meilenstein M6. Lies docs/PROJEKT_BIBEL.md (§6, §12), alle Berichte in docs/reviews/ und docs/gates/ sowie die Projekt-Skills .agents/skills/ostern-live-pipeline-guard/SKILL.md und .agents/skills/ostern-live-engine-and-review/SKILL.md. git pull --rebase.
-1. Starte den Dev-Server mit lokalem HTTPS (@vitejs/plugin-basic-ssl, host true) und gib dem Projektleiter die WLAN-URL + Anleitung für Chrome Remote Debugging (Android) und Safari Web Inspector (iPhone).
-2. Erstelle docs/gates/M6/geraete_checkliste.md: pro Gerät (Mittelklasse-Android, iPhone ≥ 12, Desktop) alle Prüfpunkte: Ladezeit bis spielbar, FPS je Tier, Gyro-Permission, Tippen-zum-Gehen, alle Dialoge, Untertitel, Audio-Fokus, Aufnahme, Editor, Archiv, HQ-Export-Dauer, WhatsApp-Teilen, Breitbild-Rahmen, Präsentationsmodus offline.
-3. Werte die vom Projektleiter gemeldeten Ergebnisse/Remote-Traces aus, behebe Fehler in src/ (kleine Fixes direkt; größere als priorisierte Aufgabenliste für AI Studio in docs/reviews/qa_M6.md).
-4. Finale Messwerte (Download-Größen je Tier, FPS, Speicher) gegen Bibel §6, Demo-MP4 erneut prüfen.
-5. Übergabe-Übersicht in README.md: Startbefehl fürs Handy, Ort der Demo-MP4, wie Stimmen durch echte Aufnahmen ersetzt werden (Datei + pipeline/lipsync), wie eine neue Szene angelegt wird.
+Projekt ostern-live.de, Meilenstein M6 (Finaler Abnahme-Check der Demo-App vor Präsentation). Lies docs/PROJEKT_BIBEL.md (§6, §12), docs/DECISIONS.md (DEC-017, DEC-018), alle Berichte in docs/reviews/ und docs/gates/ sowie die Projekt-Skills .agents/skills/ostern-live-pipeline-guard/SKILL.md und .agents/skills/ostern-live-engine-and-review/SKILL.md. git pull --rebase.
+1. Starte den Dev-Server mit lokalem HTTPS (`@vitejs/plugin-basic-ssl`, `--host`, Port 3000) und gib dem Projektleiter die lokale WLAN-URL + kurze Anleitung für Chrome Remote Debugging (Android) und Safari Web Inspector (iPhone).
+2. Erstelle `docs/gates/M6/geraete_checkliste.md`: pro Gerät (Mittelklasse-Android, iPhone ≥ 12, Desktop) alle Prüfpunkte: Ladezeit bis spielbar (`<= 15 MB`), FPS & Draw Calls je Tier, Gyro-Permission + Wisch-Fallback, Tippen-zum-Gehen im Obergemach (sauberer Stopp an der Fensterbank), automatischer Fenster-Blick-Trigger + Ankunft der Botin + Rhubarb-Lippensync, akustischer Fokus-Wechsel + Ambient-Loops ohne 404, Untertitel-Größen, 22-s-Live-Demo & Demo-MP4, Live-Aufnahme → Editor → Archiv → WhatsApp-Teilen, Breitbild-Smartphone-Rahmen, Offline-Präsentationsmodus (`?praesentation=1`), Impressum/Datenschutz/Credits.
+3. Werte die vom Projektleiter gemeldeten Ergebnisse/Remote-Traces aus, behebe kleine Fehler direkt in `src/` und dokumentiere ggf. größere Nacharbeiten priorisiert in `docs/reviews/qa_M6.md`.
+4. Finale Messwerte (Download-Größen je Tier, FPS, VRAM, Draw Calls) gegen Bibel §6 prüfen, finale 22-s-Demo-MP4 (`exports/ostern-live-demo-9x16.mp4`) gegenprüfen.
+5. Übergabe-Übersicht in `README.md` aktualisieren: Startbefehl fürs Handy, Ort der Demo-MP4, wie Stimmen durch echte Sprecher ersetzt werden (Datei + `npm run lipsync`), wie Ambient-Loops aktualisiert werden (`npm run ambient:build`), und wie eine zweite Oster-Szene angelegt wird.
 Commit + push.
 ```

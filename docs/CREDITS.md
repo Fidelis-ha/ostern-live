@@ -1,6 +1,6 @@
 # ostern-live.de – Asset- & Lizenz-Inventur (CREDITS)
 
-> Stand: 26.12.2026 (Meilenstein M3 komplett – alle 10 Personen: Hero-Charaktere `NPC_Messenger` & `NPC_Listener` sowie alle 8 Nebenfiguren/Passanten `NPC_Well_1..3`, `NPC_Carpenter`, `NPC_Grain`, `NPC_Passerby_1..3` per `DEC-014` 100 %-Open-Source-Pipeline, `scene.json`-Verdrahtung, 10-Figuren-Konsistenz- & Hardware-WebGPU-Gate M3).
+> Stand: 01.01.2027 (Gate M5 bestanden — Demo-Szene `hof-am-brunnen` vollständig integriert inkl. M2-vor-dem-fest, M2-vegetation, M2-Tiere, gemeinsamer 56-Bone-Master-Animationen `master_clips.glb` und neu gerendertem 22-s-Demo-Clip `demo/ostern-live-demo-9x16.mp4` mit Gemini-TTS).
 > Gemäß `docs/PROJEKT_BIBEL.md` §12 muss jedes neue Fremd-Asset vor Abschluss eines Meilensteins mit Quelle und Lizenz hier eingetragen werden.
 
 ---
@@ -99,6 +99,33 @@
 | **Prozedurale Alltagsbrot-PBR-Maps (`blender/m2_tex/aliyah_leavened_bread_{albedo,normal}_512.png`, als KTX2 eingebettet)** | Goldbraune, bemehlte Kruste & luftig-porige gesäuerte Brotkrume (`MAT_Aliyah_LeavenedBread`) auf `ENV_Aliyah_Flatbread` (löst verfrühte Pessach-Matzot vor dem 10. Nisan ab) | Eigenwerk-Synthese (NumPy/PIL) | Projektlizenz (MIT) | Geprüft (`M2-vor-dem-fest`) |
 | **Vor-dem-Fest-Ausstattung Aliyah & Hof (`env_{low,med,high}.glb`)** | Gesäuerte Alltags-Rundbrote inkl. aufgebrochenem Brotlaib (`ENV_Aliyah_Flatbread`), 2 zusätzliche gerollte Gäste-Schlafmatten (*Mahatzalot*, `ENV_Aliyah_Reed`) + 2 gefaltete Wolldecken (`ENV_Aliyah_Textile`), Entfernung *Bedikat-Chametz*-Wedel & `ANIMAL_PassoverLamb` (samt Leine/Collider/POI), Kalkmilch-Tonkübel + Faser-/Reisigpinsel + Kalkspritzer an gekalkter Ostwand (`PROP_Limewash_Station`, `MAT_Limewash_Milk`, `MAT_Limewash_Splash`), gestapelte Vorratsamphoren (`PROP_Amphora_9..11`) & gebundene Oliven-Reisigbündel nahe *Tabun* (`PROP_Tabun_Firewood`), geflochtene Packkörbe/Reisesäcke am Gassen-Esel (`PROP_Donkey_Pack`), Schöpfbecken-Krug in Variante A erhalten | Eigenwerk in Blender 5.3 (`blender/hof-am-brunnen_master.blend`), optimiert via `pipeline/optimize_assets.mjs` | Projektlizenz (MIT) / Texturen **CC0 1.0** | Geprüft (`M2-vor-dem-fest`) |
 | **Neu gebackene HDR-Lightmaps (`lm_aliyah`, `lm_ground_hero`, `lm_east`, `lm_west`)** | `lightmaps/{512,1k,2k}/lm_{aliyah,ground_hero,east,west}.ktx2` (Cycles 32-Bit EXR, Bilateral-Denoise auf `lm_aliyah`, UASTC Zstd KTX2) | Eigenwerk in Blender 5.3 + Cycles (`qwantani_morning_puresky` CC0), KTX2 via Khronos `toktx` (Apache-2.0) | Projektlizenz (MIT) / HDRI **CC0 1.0** | Geprüft (`M2-vor-dem-fest`) |
+
+## 2h. M2-Vegetation — Realistische mediterrane Bäume, Zypressen, Sträucher & April-Pflanzen (`public/scenes/hof-am-brunnen/`, `docs/gates/M2-vegetation/`)
+
+> 100 % prozedurales Eigenwerk (MIT) in Blender 5.3 Cycles & NumPy — **keine** Fremdmodelle, **keine** KI-Bildpixel, **keine** NC-Assets.
+
+| Asset / Paket | Pfad / Verwendung | Quelle / Urheber | Lizenz | Status |
+|---|---|---|---|---|
+| **Botanischer 2K-Alpha-Cutout-Atlas & Rinden-PBR (`blender/m2_tex/flora_*.png`, als KTX2 eingebettet)** | `flora_atlas_albedo_2k.png` (2048×2048 RGBA, Edge-Dilated, 12 aus echter 3D-Geometrie in Cycles gerenderte Sprays: *Olea europaea* inkl. silbriger Blattunterseiten, 5-lappige *Ficus carica* mit frühen Nisan-Feigen, Mandel-/Granatapfel-Frühlingsblüte, gefiederte *Cupressus sempervirens*-Zweige, gebogenes Hofgras, Ackersenf, Kamille & getrocknetes Salbei-/Rosmarin-/Ysop-Kräuterbündel), `flora_atlas_normal_512.png`, `flora_bark_albedo_512.png`, `flora_bark_normal_256.png` | Eigenwerk-Synthese in Blender 5.3 Cycles + NumPy | Projektlizenz (MIT) | Geprüft (`M2-vegetation`) |
+| **Erneuerte Hof-, Dach- & Horizont-Vegetation (`env_{low,med,high}.glb`)** | `PROP_CourtyardFoliage` (knorriger Olivenbaum, NW-Feige/Blüte, Ost-Feige/Blüte mit Wurzelanlauf & Ast-Kragen), `PROP_DistantFoliage` (Terrassen-Olivenbaum, 10 Dach-/Ölberg-Olivenbäume, 9 gefiederte Mittelmeer-Zypressen), `PROP_TroughGrass` (25+ in Pflasterfugen geerdete Gras-/Wildblumenbüschel statt Würfel-Platzhalter), `PROP_Aliyah_HerbBraid` (Kräuterbündel im Obergemach); `ENV_NorthSouth_V3_Cypress`-Kugel-Bäume entfernt | Eigenwerk in Blender 5.3 (`blender/hof-am-brunnen_master.blend`), optimiert via `pipeline/optimize_assets.mjs`, TSL-Alpha-Cutout (`MASK 0.30`) in `src/engine/materials.ts` & `tools/spike-viewer/main.ts` | Projektlizenz (MIT) | Geprüft (`M2-vegetation`) |
+
+## 2i. M2-Tiere — Anatomische Neubauten, Rigs, Animationen & Prozedural-PBR (`public/scenes/hof-am-brunnen/`, `src/`)
+
+> 100 % prozedurales Eigenwerk (MIT) in Blender 5.3, NumPy/PIL & Three.js WebGPU / TSL — **keine** Fremdmodelle, **keine** KI-Bildpixel, **keine** NC-Assets. Hühner (`DEC-016`) und Pessach-Lamm (vor 10. Nisan) bleiben bewusst entfernt.
+
+| Asset / Paket | Pfad / Verwendung | Quelle / Urheber | Lizenz | Status |
+|---|---|---|---|---|
+| **Prozedurale Tier-PBR-Atlanten (`blender/m2_tex/`, als KTX2 eingebettet)** | `goat_coat_albedo_1k.png`, `goat_coat_{normal,rough}_512.png`, `hist_donkey_coat_{albedo_1k,albedo_512,normal_512,rough_512}.png` (abgedunkeltes Levante-Mausgrau inkl. *crux asinorum*, Aalstrich, Mehlmaul & Brille), `animal_eye_atlas_256.png` (Ziegen-Schlitzpupille & Esel-Auge), `hist_dove_plumage_{albedo,normal}_512.png` (Felsentaube & Palmtaube), `hist_sparrow_hardun_{albedo,normal}_512.png` (Haussperling ♂/♀ & Jerusalem-Hardun) | Eigenwerk-Synthese (NumPy/PIL) | Projektlizenz (MIT) | Geprüft (`M2-Tiere`) |
+| **8 geriggte & animierte Tiergruppen (`7.244` Tris, 8 NLA-Loops)** | `ANIMAL_Goat` (21-Bone-Rig, `Goat_Idle`, glattes Lederhalsband), `ANIMAL_Donkey` (23-Bone-Rig, echte 1:1-Größe, `Donkey_Idle`, flaches Halfter, Wand-Anker), `ANIMAL_Dove_Aliyah`, `ANIMAL_Dove_Roof`, `PROP_Doves_Courtyard` (6 Tauben, 1 Draw Call), `ANIMAL_Sparrow_Sill`, `ANIMAL_Sparrow_Yard` (♂/♀-Paar, 1 Draw Call), `ANIMAL_Lizard_Parapet` (`Hardun_Bask`, 5-Bone-Rig); sanfte Hals-/Kopf-Hautgewichtung, radial gültige Endkappen-UVs, `FX_JerusalemSwifts` (3D-Segler + TSL-Flügelschlag in `src/engine/sceneRuntime.ts` / `src/engine/materials.ts`) | Eigenwerk in Blender 5.3 (`blender/hof-am-brunnen_master.blend`) & TypeScript/TSL | Projektlizenz (MIT) | Geprüft (`M2-Tiere`) |
+
+## 2j. M3/M5 Gemeinsame 56-Bone-Master-Animationen & 22-s-Demo-Clip (`DEC-019`, `public/shared/animations/`, `public/scenes/hof-am-brunnen/demo/`)
+
+> 100 % Eigenwerk (MIT) in Blender 5.3 & Three.js WebGPU; Stimmen ausschließlich aus lizenzsauberer Google-Gemini-TTS-Pipeline (`42/42` MP3s + Rhubarb MIT).
+
+| Asset / Paket | Pfad / Verwendung | Quelle / Urheber | Lizenz | Status |
+|---|---|---|---|---|
+| **Gemeinsame 56-Bone-Master-Animationsbibliothek (13 Clips)** | `public/shared/animations/master_clips.glb` (`553.976` B; 13 volle 56-Bone-Skelett-Clips: `Messenger_Talk_Urgent_01/02`, `Messenger_Turn_To_Camera`, `Messenger_Rush_In`, `Listener_Frozen_Breath`, `Listener_Look_Pitcher`, `Well_Chat_Laugh`, `Well_Draw_Water`, `Carpenter_Plane_Loop`, `Carpenter_Look_Up_Skeptical`, `Grain_Sort_Loop`, `Passerby_Walk`, `Passerby_Walk_Basket`), über `scene.json` (`sharedAnimations`) & Bind-Pose-Retargeting auf alle 10 Figuren angewandt | Prozedurales Keyframe-Eigenwerk in Blender 5.3 auf `TMPL_Armature` (`blender/characters_master.blend`) | Projektlizenz (MIT) | Geprüft (`DEC-019` / Gate M5) |
+| **Datengetriebene 22-s-Demo-Timeline & 9:16-Demo-MP4 (M5)** | `public/scenes/hof-am-brunnen/demo_timeline.json`, `public/scenes/hof-am-brunnen/demo/ostern-live-demo-9x16.mp4` (`720×1280`, `5,12 MB < 25 MB` dezimal, 30 fps, H.264 High, AAC 48 kHz, `-14 LUFS`, 3 Gemini-TTS-Originalstimmen + Rhubarb-Lippensync) sowie lokaler Full-HD-Master `exports/ostern-live-demo-9x16.mp4` (`1080×1920`, `18,21 MB`, nicht in Git) | Eigenoutput via `pipeline/render_demo.mjs` (Hardware WebGPU + FFmpeg + Google Gemini TTS + Rhubarb MIT); Übergangs-Ambient-Mix bis `06b` CC0/Sonniss-WAVs bereitliegen | Projektlizenz (MIT) / Gemini ToS *(Ambient vor öffentlichem Launch durch `06b` ersetzen)* | Geprüft (`DEC-019` / Gate M5) |
 
 ## 3. Legacy-3D-Umgebung, Props & Texturen (`public/scenes/hof-am-brunnen/legacy/`, `blender/innenhof_master.blend`)
 

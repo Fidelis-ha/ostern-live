@@ -1,0 +1,76 @@
+{
+  "generatedAt": "2027-01-01T21:07:41.534Z",
+  "launchMode": "chrome-headless-new",
+  "gpuInfo": {
+    "ok": true,
+    "vendor": "nvidia",
+    "architecture": "pascal",
+    "isFallbackAdapter": false
+  },
+  "runs": {
+    "mobileWebGPU": {
+      "backend": "WebGPU",
+      "joystickCount": 0,
+      "startStats": {
+        "drawCalls": 181,
+        "triangles": 190550,
+        "visibleMeshes": 181,
+        "backend": "WebGPU",
+        "isWebGPU": true,
+        "isSoftwareGl": false
+      },
+      "windowStats": {
+        "drawCalls": 175,
+        "triangles": 189202,
+        "visibleMeshes": 175,
+        "backend": "WebGPU",
+        "isWebGPU": true,
+        "isSoftwareGl": false
+      },
+      "autoTriggerSubtitle": {
+        "speaker": "Botin am Wassertrog",
+        "text": "Der schwere Stein war weggerollt! Das Grab war offen – und die Leinentücher lagen einfach leer da!"
+      },
+      "editorHasPoster": true,
+      "archiveFallbackVisible": false,
+      "archiveDemoSrc": "/scenes/hof-am-brunnen/demo/ostern-live-demo-9x16.mp4"
+    },
+    "desktopWebGPUHigh": {
+      "backend": "WebGPU",
+      "bezelVisible": true,
+      "stats": {
+        "drawCalls": 179,
+        "triangles": 190860,
+        "visibleMeshes": 179,
+        "backend": "WebGPU",
+        "isWebGPU": true,
+        "isSoftwareGl": false
+      },
+      "lodSummary": {
+        "lod0": 5,
+        "lod1": 7,
+        "lod2": 0,
+        "total": 12
+      }
+    },
+    "mobileWebGLFallback": {
+      "backend": "WebGL2 (Fallback)",
+      "stats": {
+        "drawCalls": 373,
+        "triangles": 379608,
+        "visibleMeshes": 186,
+        "backend": "WebGL2 (Fallback)",
+        "isWebGPU": false,
+        "isSoftwareGl": false
+      }
+    },
+    "liveDemo4xThrottle": {
+      "elapsedWallSec": 21.53,
+      "withinTolerance22s": true
+    }
+  },
+  "consoleErrors": [],
+  "pageErrors": [],
+  "failedRequests": [],
+  "assertionsPassed": true
+}

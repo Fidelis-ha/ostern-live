@@ -106,6 +106,8 @@ function main() {
     ['audio.voices', manifest.audio?.voices],
     ['audio.ambient', manifest.audio?.ambient],
     ['dialog', manifest.dialog],
+    ['sharedAnimations', manifest.sharedAnimations],
+    ['demoTimeline', manifest.demoTimeline],
     ['demo', manifest.demo],
   ];
 
