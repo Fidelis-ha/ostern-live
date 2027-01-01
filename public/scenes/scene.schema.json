@@ -207,6 +207,16 @@
       "type": "string",
       "minLength": 1
     },
+    "sharedAnimations": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional shared animation clip library GLB for the unified 56-bone master skeleton."
+    },
+    "demoTimeline": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Optional relative path to deterministic 22-second demo_timeline.json."
+    },
     "audio": {
       "type": "object",
       "additionalProperties": false,

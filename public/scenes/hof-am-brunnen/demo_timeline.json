@@ -1,0 +1,84 @@
+{
+  "sceneId": "hof-am-brunnen",
+  "version": "1.0.0",
+  "durationSec": 22.0,
+  "format": {
+    "aspect": "9:16",
+    "eyeHeightM": 1.62,
+    "baseFov": 60
+  },
+  "markers": {
+    "start": "CAM_Demo_Start",
+    "well": "CAM_Demo_Well",
+    "carpenter": "CAM_Demo_Carpenter",
+    "trough": "CAM_Demo_Trough",
+    "messenger": "CAM_Demo_Messenger",
+    "pitcher": "CAM_Demo_Pitcher",
+    "listener": "CAM_Demo_Listener"
+  },
+  "targets": {
+    "well": "POI_CourtyardWell",
+    "wellSpeaker": "POI_Well_1",
+    "carpenter": "POI_Carpenter",
+    "carpenterBench": "POI_CarpenterBench",
+    "trough": "POI_WaterTrough",
+    "messenger": "POI_Messenger",
+    "pitcher": "PROP_SpilledPitcher",
+    "listener": "POI_Listener"
+  },
+  "voices": [
+    {
+      "id": "well1_overhear_01",
+      "startSec": 0.5,
+      "durationSec": 5.59,
+      "speakerId": "NPC_Well_1",
+      "speakerLabel": "Nachbarin am Brunnen",
+      "animClip": "Well_Chat_Laugh",
+      "lookTarget": "NPC_Well_2",
+      "emotion": "entruestet_lebhaft",
+      "volume": 0.96,
+      "text": "Zwei Münzen mehr für ein Maß Gerste! Die Händler tun so, als wäre immer noch Festwoche."
+    },
+    {
+      "id": "messenger_react_01",
+      "startSec": 7.5,
+      "durationSec": 5.82,
+      "speakerId": "NPC_Messenger",
+      "speakerLabel": "Botin am Wassertrog",
+      "animClip": "Messenger_Turn_To_Camera",
+      "lookTarget": "camera",
+      "emotion": "atemlos_flehend",
+      "volume": 1.12,
+      "text": "Warte – du bleibst stehen? Glaubst du mir wenigstens? Alle anderen laufen einfach vorbei…"
+    },
+    {
+      "id": "listener_reply_01",
+      "startSec": 14.0,
+      "durationSec": 6.01,
+      "speakerId": "NPC_Listener",
+      "speakerLabel": "Mann am Wassertrog",
+      "animClip": "Listener_Look_Pitcher",
+      "lookTarget": "camera",
+      "emotion": "ruhig_tief",
+      "volume": 1.14,
+      "text": "Lass ihn laufen. Heute Morgen war mir das noch wichtig. Jetzt nicht mehr."
+    }
+  ],
+  "stickers": [
+    {
+      "startSec": 0.4,
+      "endSec": 6.6,
+      "text": "08:14 Uhr · Jerusalem · Hof am Brunnen"
+    },
+    {
+      "startSec": 8.6,
+      "endSec": 14.0,
+      "text": "Alle machen einfach weiter…"
+    }
+  ],
+  "endCard": {
+    "startSec": 20.15,
+    "endSec": 22.0,
+    "text": "Die Welt dreht sich weiter. Für manche steht sie still. · ostern-live.de"
+  }
+}

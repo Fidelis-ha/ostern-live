@@ -10,10 +10,15 @@ import {
   cameraPosition,
   clamp,
   color,
+  cross,
+  dFdx,
+  dFdy,
   dot,
   equirectUV,
   exp,
+  faceDirection,
   float,
+  inverseSqrt,
   length,
   lights,
   luminance,
@@ -21,10 +26,14 @@ import {
   mix,
   mx_noise_float,
   normalMap,
+  normalView,
   normalWorld,
+  normalize,
+  positionView,
   positionWorld,
   pow,
   reflect,
+  select,
   shadow,
   sin,
   smoothstep,
@@ -325,6 +334,30 @@ async function main(): Promise<void> {
   const lmScaleNode = float(lighting.lightmapScale);
   const noLightsNode = lights([]);
 
+  // Epsilon-guarded tangent-space normal perturbation (prevents NaN/#000000 speckles on degenerate UVs in r174).
+  const safeNormalMap = (
+    texNode: ReturnType<typeof texture>,
+    uvNode: ReturnType<typeof uv>,
+    scaleNode: ReturnType<typeof vec2>,
+  ) => {
+    const rawN = texNode.xyz.mul(2.0).sub(1.0);
+    const mapN = vec3(rawN.xy.mul(scaleNode), rawN.z);
+    const q0 = dFdx(positionView);
+    const q1 = dFdy(positionView);
+    const st0 = dFdx(uvNode);
+    const st1 = dFdy(uvNode);
+    const N = normalize(normalView);
+    const q1perp = cross(q1, N);
+    const q0perp = cross(N, q0);
+    const T = q1perp.mul(st0.x).add(q0perp.mul(st1.x));
+    const B = q1perp.mul(st0.y).add(q0perp.mul(st1.y));
+    const det = max(dot(T, T), dot(B, B));
+    const valid = det.greaterThan(float(1e-10));
+    const s = faceDirection.mul(inverseSqrt(max(det, float(1e-10))));
+    const perturbed = normalize(T.mul(mapN.x.mul(s)).add(B.mul(mapN.y.mul(s))).add(N.mul(mapN.z)));
+    return select(valid, perturbed, N);
+  };
+
   // Exact equirectangular orientation mapping for Blender Cycles baked local reflection probes (flipY=false):
   const sampleLocalProbe = (reflDir: ReturnType<typeof vec3>) => {
     const probeDir = vec3(reflDir.z.negate(), reflDir.y.negate(), reflDir.x);
@@ -574,11 +607,22 @@ async function main(): Promise<void> {
       const isFoliage =
         mNm.includes('Leaf') ||
         mNm.includes('Foliage') ||
+        mNm.includes('Flora_Atlas') ||
         mNm.includes('Blossom') ||
         mNm.includes('Herb') ||
         mNm.includes('Grass') ||
         mNm.includes('Chamomile') ||
         mNm.includes('Mustard');
+      const isBark = mNm.includes('Bark');
+      const isAnimalCoat =
+        mNm === 'MAT_Goat_Coat' || mNm === 'MAT_Donkey_Coat';
+      const isAnimalEye = mNm === 'MAT_Animal_Eye';
+      const isBirdPlumage =
+        mNm === 'MAT_Dove_Plumage' || mNm === 'MAT_Sparrow_Plumage';
+      const isReptileScales = mNm === 'MAT_Hardun_Scales';
+      const isAlphaCutout =
+        sMat.alphaTest > 0 || mNm.includes('Cutout') || mNm.includes('Flora_Atlas');
+      const alphaCutoff = sMat.alphaTest > 0 ? sMat.alphaTest : 0.30;
       const isFabric =
         mNm.includes('Cloth_') ||
         mNm.includes('Textile') ||
@@ -589,6 +633,7 @@ async function main(): Promise<void> {
       const isAliyahProp = child.name.startsWith('PROP_Aliyah_');
       const isDouble =
         isFoliage ||
+        isAlphaCutout ||
         isFabric ||
         child.name.includes('Basket') ||
         child.name.includes('Straw') ||
@@ -600,14 +645,31 @@ async function main(): Promise<void> {
         child.name.includes('Shavings') ||
         sMat.side === THREE.DoubleSide;
       const propMat = new MeshPhysicalNodeMaterial({
-        roughness: isFoliage ? 0.68 : (sMat.roughness ?? 0.84),
+        roughness: isAnimalEye
+          ? 0.04
+          : isReptileScales
+            ? 0.48
+            : isFoliage
+              ? 0.62
+              : isBark
+                ? 0.90
+                : (sMat.roughness ?? 0.84),
         metalness: sMat.metalness ?? 0.0,
-        sheen: isFabric ? 0.28 : 0.0,
-        sheenRoughness: 0.82,
+        clearcoat: isAnimalEye ? 1.0 : isReptileScales ? 0.16 : 0.0,
+        clearcoatRoughness: isAnimalEye ? 0.025 : isReptileScales ? 0.40 : 0.0,
+        sheen: isAnimalCoat ? 0.52 : isBirdPlumage ? 0.38 : isFabric ? 0.28 : 0.0,
+        sheenRoughness: isAnimalCoat ? 0.62 : isBirdPlumage ? 0.58 : 0.82,
+        alphaTest: isAlphaCutout ? alphaCutoff : 0.0,
+        transparent: false,
+        depthWrite: true,
         side: isDouble ? THREE.DoubleSide : THREE.FrontSide,
       });
       const uv0 = uv(0);
-      let pCol = sMat.map ? texture(sMat.map, uv0).rgb : color(sMat.color ?? 0x9b745a);
+      const mapSample = sMat.map ? texture(sMat.map, uv0) : null;
+      let pCol = mapSample ? mapSample.rgb : color(sMat.color ?? 0x9b745a);
+      if (isAlphaCutout && mapSample) {
+        propMat.opacityNode = mapSample.a;
+      }
       if (sMat.map && sMat.color && (sMat.color.r < 0.99 || sMat.color.g < 0.99 || sMat.color.b < 0.99)) {
         pCol = pCol.mul(color(sMat.color));
       }
@@ -622,13 +684,19 @@ async function main(): Promise<void> {
 
       if (isAliyahProp) {
         const indoorMat = new MeshStandardNodeMaterial({
-          roughness: 0.92,
+          roughness: isFoliage ? 0.78 : 0.92,
           metalness: 0.0,
+          alphaTest: isAlphaCutout ? alphaCutoff : 0.0,
+          transparent: false,
+          depthWrite: true,
           side: THREE.DoubleSide,
         });
         indoorMat.lightsNode = noLightsNode;
+        if (isAlphaCutout && mapSample) {
+          indoorMat.opacityNode = mapSample.a;
+        }
         if (sMat.normalMap) {
-          indoorMat.normalNode = normalMap(texture(sMat.normalMap, uv0), vec2(0.85, 0.85));
+          indoorMat.normalNode = safeNormalMap(texture(sMat.normalMap, uv0), uv0, vec2(0.85, 0.85));
         }
         const nUp = clamp(normalWorld.y.mul(0.5).add(0.5), 0.0, 1.0);
         const nSun = clamp(dot(normalWorld, sunDirNode).mul(0.5).add(0.5), 0.0, 1.0);
@@ -641,7 +709,7 @@ async function main(): Promise<void> {
         return indoorMat;
       }
 
-      if (hasVertexColor && !child.name.includes('ANIMAL_') && !isAliyahProp) {
+      if (hasVertexColor && !child.name.includes('ANIMAL_') && !isAliyahProp && !isFoliage) {
         const vc = attribute('color', 'vec3');
         const cavityAO = mix(float(0.32), float(1.0), smoothstep(float(0.08), float(0.65), vc.z));
         pCol = pCol.mul(cavityAO);
@@ -656,34 +724,40 @@ async function main(): Promise<void> {
 
       propMat.colorNode = pCol;
       if (sMat.normalMap) {
-        propMat.normalNode = normalMap(texture(sMat.normalMap, uv0), vec2(0.85, 0.85));
+        const nScale = isReptileScales ? 1.15 : isAnimalCoat ? 0.95 : isFoliage ? 0.68 : isBark ? 1.15 : 0.85;
+        propMat.normalNode = safeNormalMap(texture(sMat.normalMap, uv0), uv0, vec2(nScale, nScale));
       }
-      if (isFoliage) {
+      if (isAnimalCoat || isBirdPlumage) {
         const viewDir = cameraPosition.sub(positionWorld).normalize();
-        const backDot = pow(clamp(dot(viewDir, sunDirNode.negate()), 0.0, 1.0), 2.8);
-        propMat.emissiveNode = pCol.mul(color(0xf4ead0)).mul(backDot.mul(0.45).add(0.05));
+        const nNorm = normalWorld.normalize();
+        const ndotv = clamp(dot(nNorm, viewDir), 0.0, 1.0);
+        const fresnel = pow(max(float(1.0).sub(ndotv), float(1e-4)), 2.7);
+        const sunWrap = clamp(dot(nNorm, sunDirNode).mul(0.5).add(0.5), 0.0, 1.0);
+        propMat.emissiveNode = pCol
+          .mul(isAnimalCoat ? color(0xf3ead8) : color(0xeaf0f4))
+          .mul(fresnel.mul(sunWrap).mul(isAnimalCoat ? 0.11 : 0.075));
+      } else if (isAnimalEye) {
+        propMat.envMapIntensity = 1.5;
+      } else if (isFoliage) {
+        const viewDir = cameraPosition.sub(positionWorld).normalize();
+        const backDot = pow(max(clamp(dot(viewDir, sunDirNode.negate()), 0.0, 1.0), float(1e-4)), 2.6);
+        propMat.emissiveNode = pCol.mul(color(0xedf0cc)).mul(backDot.mul(0.42).add(0.035));
       }
       return propMat;
     };
 
+    const isLargeAnimal = child.name.includes('ANIMAL_Goat') || child.name.includes('ANIMAL_Donkey');
     if (
-      child.name.includes('Pitcher') ||
-      child.name.includes('Basket') ||
-      child.name.includes('WaterSpout') ||
-      child.name.includes('ANIMAL_') ||
+      isLargeAnimal ||
       (isM2CourtyardWide &&
         (child.name.includes('Pergola') ||
           child.name.includes('Canopy') ||
           child.name.includes('Workbench') ||
-          child.name.includes('Tabun') ||
-          child.name.includes('Amphora') ||
-          child.name.includes('SideTable') ||
-          child.name.includes('Stool') ||
-          child.name.includes('Cloth')))
+          child.name.includes('Tabun')))
     ) {
       child.castShadow = true;
       child.receiveShadow = true;
-    } else if (isM2CourtyardWide && child.name.includes('Shavings')) {
+    } else if (isM2CourtyardWide && (child.name.includes('Shavings') || child.name.includes('ANIMAL_'))) {
       child.receiveShadow = true;
     }
     if (Array.isArray(child.material)) {
@@ -1127,6 +1201,25 @@ async function main(): Promise<void> {
     yawOffset = 0;
     pitchOffset = 0;
 
+    const posQ = params.get('pos');
+    const tgtQ = params.get('tgt');
+    const fovQ = params.get('fov');
+    if (posQ && tgtQ) {
+      const pVals = posQ.split(',').map(Number);
+      const tVals = tgtQ.split(',').map(Number);
+      if (pVals.length === 3 && tVals.length === 3 && pVals.every(Number.isFinite) && tVals.every(Number.isFinite)) {
+        camera.fov = fovQ && Number.isFinite(Number(fovQ)) ? Number(fovQ) : 45;
+        camera.aspect = window.innerWidth / Math.max(1, window.innerHeight);
+        camera.position.set(pVals[0], pVals[1], pVals[2]);
+        camera.lookAt(tVals[0], tVals[1], tVals[2]);
+        camera.updateProjectionMatrix();
+        baseQuat.copy(camera.quaternion);
+        for (const s of mountedNpcScenes) {
+          s.visible = viewMode === 'closeup' || !hideNpcInCourtyard;
+        }
+        return;
+      }
+    }
     const preset =
       isM3Mode && camParam && m3Cameras[camParam]
         ? m3Cameras[camParam]

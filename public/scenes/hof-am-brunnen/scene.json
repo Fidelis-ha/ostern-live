@@ -239,6 +239,8 @@
     }
   ],
   "dialog": "dialog.json",
+  "sharedAnimations": "../../shared/animations/master_clips.glb",
+  "demoTimeline": "demo_timeline.json",
   "audio": {
     "voices": "audio/voices/voices_manifest.json"
   },
@@ -255,5 +257,5 @@
     },
     "obstacles": []
   },
-  "demo": "legacy/demo/ostern-live-demo-9x16.mp4"
+  "demo": "demo/ostern-live-demo-9x16.mp4"
 }
