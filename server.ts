@@ -230,13 +230,21 @@ export class ErrorOverlay extends HTMLElement {}
     const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true, hmr: false, ws: false },
-      appType: 'spa',
+      appType: 'mpa',
     });
     app.use(vite.middlewares);
   } else {
     const distDir = path.join(ROOT_DIR, 'dist');
+    app.get('/timeline', (req, res) => {
+      const qs = req.url.includes('?') ? req.url.slice(req.url.indexOf('?')) : '';
+      res.redirect(308, `/timeline/${qs}`);
+    });
+    app.get(['/demo', '/demo/'], (_req, res) => {
+      res.setHeader('X-Robots-Tag', 'noindex, nofollow');
+      res.sendFile(path.join(distDir, 'demo', 'index.html'));
+    });
     app.use(express.static(distDir));
-    app.get('*', (_req, res) => {
+    app.get('/', (_req, res) => {
       res.sendFile(path.join(distDir, 'index.html'));
     });
   }

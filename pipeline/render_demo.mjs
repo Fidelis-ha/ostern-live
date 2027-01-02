@@ -174,7 +174,7 @@ async function main() {
       }
     });
 
-    const captureUrl = `${baseUrl}/?scene=${SCENE_ID}&captureDemo=1&tier=high`;
+    const captureUrl = `${baseUrl}/demo?scene=${SCENE_ID}&captureDemo=1&tier=high`;
     console.log('[render_demo] Opening:', captureUrl);
     await page.goto(captureUrl, { waitUntil: 'domcontentloaded', timeout: 60_000 });
     await page.waitForFunction(() => window.__osternDemoReady === true, null, { timeout: 90_000 });

@@ -162,6 +162,8 @@
 | **Rhubarb Lip Sync** | `G:\tools\rhubarb\` | Daniel S. Wolf | MIT (inkl. PocketSphinx BSD-2-Clause) | Geprüft (Build-Tool) |
 | **Google GenAI Python SDK (`google-genai`)** | Python-Umgebung (`pipeline/generate_voices.py`) | Google (`googleapis/python-genai`) | Apache-2.0 | Geprüft (Build-Tool) |
 | **Vitest, Vite, TypeScript, Playwright, Ajv** | `devDependencies` | Open-Source-Projekte | MIT / Apache-2.0 | Geprüft (Dev/Test-Tools) |
+| **Webfont `Playfair Display`** (WOFF2 latin & latin-ext, 400–700) | `public/fonts/playfair-display-*.woff2` | Claus Eggers Sørensen (Google Fonts) | **SIL Open Font License 1.1** | Geprüft (selbst gehostet für `ostern-live.de`-Startseite & `/timeline/`) |
+| **Webfont `Source Sans 3`** (WOFF2 latin & latin-ext, 300–600) | `public/fonts/source-sans-3-*.woff2` | Paul D. Hunt / Adobe (Google Fonts) | **SIL Open Font License 1.1** | Geprüft (selbst gehostet für `ostern-live.de`-Startseite & `/timeline/`) |
 
 ## 6. KI-generierte Art-Referenzen (`docs/art/refs/`)
 

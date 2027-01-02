@@ -43,7 +43,7 @@ async function runViewportSmoke(
   page.on('pageerror', (err) => pageErrors.push(err.message));
 
   try {
-    await page.goto(`${BASE_URL}/?debug=1${query}`, {
+    await page.goto(`${BASE_URL}/demo?debug=1${query}`, {
       waitUntil: 'domcontentloaded',
       timeout: 30_000,
     });

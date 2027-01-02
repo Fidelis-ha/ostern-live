@@ -9,7 +9,9 @@ npm install
 npm run dev
 ```
 
-Die App läuft lokal auf `http://localhost:3000/`.
+Die App läuft lokal auf:
+- **`http://localhost:3000/`** — Klassische `ostern-live.de`-Startseite (inkl. `/timeline/`, `/impressum.html`, `/datenschutz.html`)
+- **`http://localhost:3000/demo`** — Versteckte (unverlinkte) Unterseite mit der interaktiven 3D Story-Cam Demo-App
 
 - **Echtes Smartphone-Gyroskop (Android / iOS):** Bewegungssensoren erfordern **HTTPS** und einen **eigenen Browser-Tab** (in eingebetteten Preview-iFrames blockieren Browser `DeviceOrientationEvent` aus Sicherheitsgründen). In den Einstellungen lässt sich das Gyroskop jederzeit manuell ein-/ausschalten und die Blickrichtung neu zentrieren.
 
