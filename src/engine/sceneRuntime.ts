@@ -106,6 +106,13 @@ export class SceneRuntime {
   private loadedEnvUrl: string | null = null;
   private groundAoTex: THREE.Texture | null = null;
   private activeLightmapTextures = new Set<THREE.Texture>();
+  private groundLightmapEntries: Array<{
+    mesh: THREE.Mesh;
+    lightmapTex: THREE.Texture;
+    lightmapIntensity: number;
+    wetProbeMap: THREE.Texture | null;
+    hasRealtimeShadow: boolean;
+  }> = [];
   private onEnvironmentUpgraded?: (manifest: SceneManifest, tier: QualityTier) => void;
 
   constructor(
@@ -212,6 +219,11 @@ export class SceneRuntime {
     );
     if (this.disposed || generation !== this.loadGeneration) return manifest;
 
+    // Apply target tier shadow mode BEFORE mounting environment materials so TSL
+    // static-ground ShadowNodes are only attached when shadowMap.enabled is true.
+    const preset = QUALITY_PRESETS[targetTier];
+    this.lighting.applyShadowQuality(preset.shadowMode, preset.shadowFrustumRadius);
+
     await this.mountEnvironment(
       manifest,
       envResult.gltf.scene,
@@ -233,8 +245,7 @@ export class SceneRuntime {
     await this.mountCharacters(manifest, envResult.loadedTier);
     if (this.disposed || generation !== this.loadGeneration) return manifest;
 
-    // Apply quality shadow preset
-    const preset = QUALITY_PRESETS[targetTier];
+    // Finalize quality preset (LOD tier, shadows, blob visibility & anisotropy)
     this.applyQualityPreset(preset);
 
     // Progressive background upgrade when playable base was `low` and target is higher
@@ -258,9 +269,51 @@ export class SceneRuntime {
     this.lodManager.setTier(preset.tier);
     this.lighting.applyShadowQuality(preset.shadowMode, preset.shadowFrustumRadius);
 
+    const useNodes = this.engineRenderer.supportsNodeMaterials();
+    const aniso = Math.min(preset.anisotropy, this.engineRenderer.getMaxAnisotropy());
+    const wantRealtimeShadow = this.lighting.sunLight.castShadow;
+
+    // Sync TSL ground shadow nodes whenever realtime shadows are toggled (e.g. Low <-> Medium/High)
+    // so WebGPURenderer never updates a ShadowNode while shadowMap.enabled is false.
+    if (useNodes && this.groundLightmapEntries.length > 0) {
+      for (const entry of this.groundLightmapEntries) {
+        if (entry.hasRealtimeShadow === wantRealtimeShadow) continue;
+        const prevMat = entry.mesh.material;
+        applyStaticEnvLightmap(
+          entry.mesh,
+          entry.lightmapTex,
+          entry.lightmapIntensity,
+          true,
+          {
+            sunDirection: this.lighting.sunDirection,
+            sunLight: this.lighting.sunLight,
+            wetProbeMap: entry.wetProbeMap,
+            enableRealtimeShadow: wantRealtimeShadow,
+          },
+        );
+        entry.hasRealtimeShadow = wantRealtimeShadow;
+        if (prevMat && prevMat !== entry.mesh.material) {
+          const toDispose = Array.isArray(prevMat) ? prevMat : [prevMat];
+          const disposePrev = () => {
+            for (const mat of toDispose) {
+              try {
+                mat.dispose();
+              } catch {
+                // Ignore already-released WebGPU node materials
+              }
+            }
+          };
+          if (typeof requestAnimationFrame !== 'undefined') {
+            requestAnimationFrame(() => requestAnimationFrame(disposePrev));
+          } else {
+            disposePrev();
+          }
+        }
+      }
+    }
+
     // Update texture anisotropy on active scene materials
     if (this.environmentRoot) {
-      const aniso = Math.min(preset.anisotropy, this.engineRenderer.getMaxAnisotropy());
       this.environmentRoot.traverse((obj) => {
         if ((obj as THREE.Mesh).isMesh) {
           const m = obj as THREE.Mesh;
@@ -491,6 +544,7 @@ export class SceneRuntime {
     tier: QualityTier,
   ): Promise<void> {
     this.environmentRoot = root;
+    this.groundLightmapEntries = [];
     this.scene.add(root);
 
     for (const tex of lightmapBundle.textures.values()) {
@@ -658,11 +712,29 @@ export class SceneRuntime {
       const cleanName = name.replace(/\.\d+$/, '');
       const lmTex = meshToLightmap.get(name) ?? meshToLightmap.get(cleanName);
       if (lmTex) {
+        const enableRealtimeShadow = this.lighting.sunLight.castShadow;
+        const origMat = Array.isArray(m.material) ? m.material[0] : m.material;
+        const origMatName = origMat?.name || '';
+        const isEarth =
+          origMatName.includes('Earth') ||
+          origMatName.includes('Paving') ||
+          name.includes('Ground');
+
         applyStaticEnvLightmap(m, lmTex, lmIntensity, useNodes, {
           sunDirection: this.lighting.sunDirection,
           sunLight: this.lighting.sunLight,
           wetProbeMap: troughProbe,
+          enableRealtimeShadow,
         });
+        if (useNodes && isEarth) {
+          this.groundLightmapEntries.push({
+            mesh: m,
+            lightmapTex: lmTex,
+            lightmapIntensity: lmIntensity,
+            wetProbeMap: troughProbe,
+            hasRealtimeShadow: enableRealtimeShadow,
+          });
+        }
         const mats = Array.isArray(m.material) ? m.material : [m.material];
         for (const mat of mats) {
           calibrateMaterialSurface(mat, aniso);
@@ -1079,6 +1151,9 @@ export class SceneRuntime {
         const lmIntensity =
           (manifest.environment.lightmapIntensity ?? 1.0) *
           (highLm.metadata.lightmapScale ?? 1.0);
+        const troughProbe = this.lighting.getReflectionProbe('WaterTrough');
+        const enableRealtimeShadow = this.lighting.sunLight.castShadow;
+        this.groundLightmapEntries = [];
         for (const [atlasName, meshNames] of Object.entries(highLm.metadata.atlases)) {
           const tex = highLm.textures.get(atlasName);
           if (!tex) continue;
@@ -1086,7 +1161,33 @@ export class SceneRuntime {
           for (const mn of meshNames) {
             const obj = this.environmentRoot.getObjectByName(mn);
             if (obj && (obj as THREE.Mesh).isMesh) {
-              applyStaticEnvLightmap(obj as THREE.Mesh, tex, lmIntensity, useNodes);
+              const meshObj = obj as THREE.Mesh;
+              const prevMat = meshObj.material;
+              const matRef = Array.isArray(prevMat) ? prevMat[0] : prevMat;
+              const matName =
+                (matRef?.userData?.__staticEnvSrc as { name?: string } | undefined)?.name ??
+                matRef?.name ??
+                '';
+              const isEarth =
+                matName.includes('Earth') ||
+                matName.includes('Paving') ||
+                meshObj.name.includes('Ground');
+
+              applyStaticEnvLightmap(meshObj, tex, lmIntensity, useNodes, {
+                sunDirection: this.lighting.sunDirection,
+                sunLight: this.lighting.sunLight,
+                wetProbeMap: troughProbe,
+                enableRealtimeShadow,
+              });
+              if (useNodes && isEarth) {
+                this.groundLightmapEntries.push({
+                  mesh: meshObj,
+                  lightmapTex: tex,
+                  lightmapIntensity: lmIntensity,
+                  wetProbeMap: troughProbe,
+                  hasRealtimeShadow: enableRealtimeShadow,
+                });
+              }
             }
           }
         }
@@ -1425,6 +1526,7 @@ export class SceneRuntime {
     this.currentSceneId = null;
     this.loadedEnvUrl = null;
     this.groundAoTex = null;
+    this.groundLightmapEntries = [];
     this.clothMeshes = [];
     this.foliageMeshes = [];
     this.lodManager.clear();

@@ -177,15 +177,20 @@ export async function detectDeviceQualityTier(
     gpuResult = null;
   }
 
+  const isFallbackDesktop =
+    gpuResult !== null &&
+    gpuResult.type === 'FALLBACK' &&
+    !gpuResult.isMobile;
+
   const hints: GpuDetectionHints = gpuResult
     ? {
-        tier: gpuResult.tier,
+        tier: isFallbackDesktop ? Math.max(gpuResult.tier, 2) : gpuResult.tier,
         isMobile: gpuResult.isMobile,
         gpu: gpuResult.gpu,
         fps: gpuResult.fps,
       }
     : {
-        tier: typeof window !== 'undefined' && window.innerWidth > window.innerHeight ? 2 : 2,
+        tier: 2,
         isMobile: typeof navigator !== 'undefined' && /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent),
         gpu: 'Detected Fallback',
       };

@@ -275,6 +275,8 @@ export class LightingSystem {
 
     this.engineRenderer.setShadowsEnabled(enableRealtimeShadow);
     this.sunLight.castShadow = enableRealtimeShadow;
+    this.sunLight.shadow.autoUpdate = enableRealtimeShadow;
+    this.sunLight.shadow.needsUpdate = enableRealtimeShadow;
 
     if (enableRealtimeShadow) {
       const size =
@@ -284,8 +286,12 @@ export class LightingSystem {
         this.sunLight.shadow.mapSize.y !== size
       ) {
         this.sunLight.shadow.mapSize.set(size, size);
-        this.sunLight.shadow.map?.dispose();
-        this.sunLight.shadow.map = null;
+        // Classic WebGLRenderer needs manual shadow map disposal to reallocate;
+        // WebGPURenderer's ShadowNode owns & resizes its shadowMap render target itself.
+        if (!this.engineRenderer.supportsNodeMaterials()) {
+          this.sunLight.shadow.map?.dispose();
+          this.sunLight.shadow.map = null;
+        }
       }
       this.applyShadowFrustumRadius(frustumRadius);
     }

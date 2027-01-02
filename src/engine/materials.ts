@@ -541,13 +541,25 @@ export function applyStaticEnvLightmap(
     sunDirection?: THREE.Vector3;
     sunLight?: THREE.DirectionalLight | null;
     wetProbeMap?: THREE.Texture | null;
+    enableRealtimeShadow?: boolean;
   },
 ): void {
   const srcMat = Array.isArray(mesh.material) ? mesh.material[0] : mesh.material;
   if (!srcMat) return;
 
+  const savedSrc = (srcMat.userData?.__staticEnvSrc as
+    | {
+        name: string;
+        color?: THREE.Color;
+        map?: THREE.Texture | null;
+        normalMap?: THREE.Texture | null;
+      }
+    | undefined);
   const std = srcMat as THREE.MeshStandardMaterial;
-  const matName = std.name || '';
+  const matName = savedSrc?.name ?? (std.name || '');
+  const srcColor = savedSrc?.color ?? std.color;
+  const srcMap = savedSrc !== undefined ? savedSrc.map : std.map;
+  const srcNormalMap = savedSrc !== undefined ? savedSrc.normalMap : std.normalMap;
   const meshName = mesh.name || '';
 
   const hasUV0 = Boolean(mesh.geometry.getAttribute('uv'));
@@ -559,6 +571,12 @@ export function applyStaticEnvLightmap(
   if (useNodeMaterials) {
     const nodeMat = new THREE_WEBGPU.MeshStandardNodeMaterial();
     nodeMat.name = `${matName || meshName}_TSLLightmapped`;
+    nodeMat.userData.__staticEnvSrc = {
+      name: matName,
+      color: srcColor ? srcColor.clone() : undefined,
+      map: srcMap ?? null,
+      normalMap: srcNormalMap ?? null,
+    };
     nodeMat.lightsNode = lights([]);
     nodeMat.roughness = 0.9;
     nodeMat.metalness = 0.0;
@@ -566,11 +584,11 @@ export function applyStaticEnvLightmap(
     const uv0 = hasUV0 ? uv(0) : null;
     const uv1 = hasUV1 || hasUV0 ? uv(1) : null;
 
-    let baseCol = std.map && uv0
-      ? meshName.startsWith('ENV_Aliyah_') && std.color
-        ? texture(std.map, uv0).rgb.mul(color(std.color))
-        : texture(std.map, uv0).rgb
-      : color(std.color ?? new THREE.Color(0xc4bcae));
+    let baseCol = srcMap && uv0
+      ? meshName.startsWith('ENV_Aliyah_') && srcColor
+        ? texture(srcMap, uv0).rgb.mul(color(srcColor))
+        : texture(srcMap, uv0).rgb
+      : color(srcColor ?? new THREE.Color(0xc4bcae));
 
     // Subtle macro world-space mineral variation (eliminates flat repetitive tiling on plaster/stone)
     const macroNoise = mx_noise_float(positionWorld.mul(0.85));
@@ -601,8 +619,8 @@ export function applyStaticEnvLightmap(
       clamp(vCol.y.mul(isTrough || isEarth ? 0.56 : isAliyah ? 0.52 : 0.34), float(0.0), float(0.68)),
     );
 
-    if (std.normalMap && uv0) {
-      nodeMat.normalNode = safeNormalMap(texture(std.normalMap, uv0), uv0, vec2(1.08, 1.08));
+    if (srcNormalMap && uv0) {
+      nodeMat.normalNode = safeNormalMap(texture(srcNormalMap, uv0), uv0, vec2(1.08, 1.08));
     } else {
       const reconstructedNormal = normalize(cross(dFdx(positionWorld), dFdy(positionWorld)));
       nodeMat.normalNode = normalize(mix(normalWorld, reconstructedNormal, float(0.18)));
@@ -634,8 +652,10 @@ export function applyStaticEnvLightmap(
 
     let emissiveOut = baseCol.mul(lmIrr).mul(detailRatio);
 
-    // Dynamic real-time shadow attenuation on sunlit ground so characters/props ground crisply
-    if (isEarth && options?.sunLight) {
+    // Dynamic real-time shadow attenuation on sunlit ground so characters/props ground crisply.
+    // Guard against WebGPURenderer's ShadowNode null-shadowMap crash when shadowMap.enabled === false (low/blob tier).
+    const allowDynShadow = options?.enableRealtimeShadow ?? Boolean(options?.sunLight?.castShadow);
+    if (isEarth && options?.sunLight && allowDynShadow) {
       const dynShadowNode = shadow(options.sunLight);
       const dynShadowAtten = mix(float(1.0), mix(float(0.40), float(1.0), dynShadowNode), sunPresence);
       emissiveOut = emissiveOut.mul(dynShadowAtten);
